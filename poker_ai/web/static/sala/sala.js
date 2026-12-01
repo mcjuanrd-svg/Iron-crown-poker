@@ -1,0 +1,582 @@
+/* Reyes Poker: entrada, lobby y mesa en tiempo real. El servidor decide todo; aquí solo se muestra y se pide. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("es-ES");
+
+async function api(path, {method = "GET", body} = {}) {
+  const write = method !== "GET";
+  const res = await fetch(path, {method, credentials: "same-origin",
+    headers: write ? {"Content-Type": "application/json"} : {}, body: write ? JSON.stringify(body || {}) : undefined});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || (Array.isArray(data.detail) ? "Revisa los datos del formulario" : `Error ${res.status}`));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------- ilustraciones originales por modalidad
+const ARTE = {
+  cash: `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M30 92h60M38 92V18a22 22 0 0 1 44 0v74" fill="none" stroke="url(#g-gold)" stroke-width="3"/>
+    <g class="pendulo" style="transform-origin:60px 22px"><line x1="60" y1="22" x2="60" y2="70" stroke="#c9a45c" stroke-width="2"/><circle cx="60" cy="75" r="7" fill="url(#g-gold)"/></g>
+    <circle cx="60" cy="22" r="4" fill="#f4ecdc"/><circle cx="96" cy="30" r="9" fill="none" stroke="#c9a45c" stroke-width="2" stroke-dasharray="3 2"/></svg>`,
+  omaha: `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M50 12h20M54 12v24L30 82a8 8 0 0 0 7 12h46a8 8 0 0 0 7-12L66 36V12" fill="none" stroke="url(#g-gold)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M38 70h44l6 12a6 6 0 0 1-5 9H37a6 6 0 0 1-5-9z" fill="rgba(201,164,92,.35)"/>
+    <g transform="rotate(-12 52 72)"><rect x="46" y="58" width="14" height="20" rx="2" fill="#f4ecdc"/></g><g transform="rotate(10 66 72)"><rect x="60" y="58" width="14" height="20" rx="2" fill="#f4ecdc"/></g>
+    <circle cx="86" cy="30" r="2.5" fill="#e8d3a3"/><circle cx="94" cy="20" r="1.6" fill="#e8d3a3"/><circle cx="30" cy="34" r="2" fill="#e8d3a3"/></svg>`,
+  sitgo: `<svg viewBox="0 0 120 100" aria-hidden="true"><line x1="6" y1="58" x2="114" y2="50" stroke="#c9a45c" stroke-width="2.5"/>
+    <path d="M12 58v34M108 50v42" stroke="#a8843f" stroke-width="3"/>
+    <g transform="rotate(-4 60 40)"><rect x="52" y="24" width="18" height="26" rx="2.5" fill="#f4ecdc"/><text x="56" y="42" font-size="13" font-family="Georgia" fill="#b3261e">K</text></g>
+    <line x1="30" y1="34" x2="92" y2="30" stroke="#e8d3a3" stroke-width="2" stroke-linecap="round"/>
+    <g fill="url(#g-gold)"><ellipse cx="30" cy="34" rx="6" ry="2.5"/><ellipse cx="30" cy="31" rx="6" ry="2.5"/><ellipse cx="92" cy="30" rx="6" ry="2.5"/></g></svg>`,
+};
+const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
+  small_blind: "Ciega pequeña", big_blind: "Ciega grande"};
+const FASES = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River"};
+
+// ---------------------------------------------------------------- sesión y navegación
+let YO = null;  // usuario y saldo, siempre del servidor
+
+async function cargarYo() {
+  try { YO = await api("/api/me"); } catch (err) { YO = null; if (err.status !== 401) throw err; }
+  pintarCabecera();
+  return YO;
+}
+
+function pintarCabecera() {
+  if (!YO) return;
+  $("#saldo").textContent = $("#saldo-tienda").textContent = fmt(YO.balance);
+  $("#usuario").textContent = YO.display_name;
+  // fieltro y dorso elegidos: solo cambian tu vista
+  const sufijo = (id, pref) => (id || "").replace(pref, "");
+  document.body.className = `dorso-${sufijo(YO.equipped?.card_back, "dorso-")}`;
+  $("#mesa").className = `mesa tema-${sufijo(YO.equipped?.theme, "fieltro-")}`;
+}
+
+// ---------------------------------------------------------------- cosméticos
+const GLIFOS = {tinta: "✒", espejo: "◐", insomnio: "☾", subconsciente: "◉"};
+function avatar(cosmetics, bot) {
+  if (bot) return `<svg aria-hidden="true"><use href="#bot-face"/></svg>`;
+  const av = (cosmetics?.avatar || "avatar-clasico").replace("avatar-", "");
+  const at = (cosmetics?.outfit || "atuendo-ninguno").replace("atuendo-", "");
+  if (av === "clasico") return `<svg aria-hidden="true" class="at-${at}" style="border-radius:50%"><use href="#human-face"/></svg>`;
+  return `<span class="av av-${av} at-${at}" aria-hidden="true">${GLIFOS[av] || ""}</span>`;
+}
+
+function ir(ruta) { if (location.hash !== ruta) location.hash = ruta; else mostrar(); }
+async function mostrar() {
+  if (YO === null) await cargarYo().catch(() => null);
+  let ruta = location.hash || "#/lobby";
+  if (!YO && ruta !== "#/normas") ruta = "#/entrar";
+  document.querySelectorAll(".view").forEach(v => v.hidden = true);
+  if (ruta !== "#/mesa") cerrarSocket();
+  if (ruta === "#/entrar") { $("#view-entrar").hidden = false; return; }
+  if (ruta === "#/mesa") { $("#view-mesa").hidden = false; return abrirMesa(); }
+  if (ruta === "#/normas") { $("#view-normas").hidden = false; $("#view-normas a").href = YO ? "#/lobby" : "#/entrar"; return; }
+  if (ruta.startsWith("#/tienda")) { $("#view-tienda").hidden = false; return cargarTienda(); }
+  $("#view-lobby").hidden = false;
+  return cargarLobby();
+}
+addEventListener("hashchange", mostrar);
+
+// ---------------------------------------------------------------- entrar: invitado, iniciar sesión, crear cuenta
+let modo = "invitado";
+$("#entrar-form .pestanas").addEventListener("click", e => {
+  const b = e.target.closest("[data-modo]");
+  if (!b) return;
+  modo = b.dataset.modo;
+  document.querySelectorAll(".pestana").forEach(x => x.setAttribute("aria-selected", x === b));
+  $("#campos-cuenta").hidden = modo === "invitado";
+  $("#fila-edad").hidden = modo === "entrar";
+  $("#nota-clave").hidden = modo !== "registro";
+  $("#entrar-clave").autocomplete = modo === "registro" ? "new-password" : "current-password";
+  $("#entrar-boton").textContent = {invitado: "Entrar como invitado", entrar: "Iniciar sesión", registro: "Crear cuenta"}[modo];
+  $("#entrar-error").textContent = "";
+});
+$("#entrar-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const edad = $("#entrar-edad").checked;
+  if (modo !== "entrar" && !edad) { $("#entrar-error").textContent = "Debes confirmar que tienes 18 años o más."; return; }
+  const cuenta = {username: $("#entrar-usuario").value.trim(), password: $("#entrar-clave").value};
+  $("#entrar-boton").disabled = true;
+  try {
+    YO = modo === "invitado" ? await api("/api/auth/guest", {method: "POST", body: {age_confirmed: true}})
+      : modo === "entrar" ? await api("/api/auth/login", {method: "POST", body: cuenta})
+      : await api("/api/auth/register", {method: "POST", body: {...cuenta, age_confirmed: edad}});
+    $("#entrar-clave").value = "";
+    pintarCabecera();
+    ir(YO.table_id ? "#/mesa" : "#/lobby");
+  } catch (err) { $("#entrar-error").textContent = err.message; }
+  finally { $("#entrar-boton").disabled = false; }
+});
+$("#salir").addEventListener("click", async () => {
+  await api("/api/auth/logout", {method: "POST"}).catch(() => {});
+  YO = null;
+  ir("#/entrar");
+});
+// ---------------------------------------------------------------- tienda
+let TIENDA = null;
+const TIPOS = {"avatar": "Avatar", "outfit": "Atuendo", "theme": "Fieltro", "card_back": "Dorso"};
+
+function aviso(texto) {
+  $("#tienda-aviso").textContent = texto;
+  $("#tienda-aviso").hidden = !texto;
+}
+
+function vistaPrevia(item) {
+  const key = item.id.split("-").slice(1).join("-");
+  if (item.slot === "avatar") return avatar({avatar: item.id}, false);
+  if (item.slot === "outfit") return avatar({outfit: item.id}, false);
+  if (item.slot === "theme") return `<span class="swatch tema-${key}" style="background: radial-gradient(ellipse, var(--felt-2), var(--felt))"></span>`;
+  return `<span class="prev-dorso dorso-${key}"></span>`;
+}
+
+async function cargarTienda() {
+  try { [TIENDA] = await Promise.all([api("/api/store"), cargarYo()]); }
+  catch (err) { aviso(`No se pudo cargar la tienda: ${err.message}`); return; }
+  const f = TIENDA.free_chips;
+  $("#t-reglas").innerHTML = f.rules.map(r => `<li>${esc(r)}</li>`).join("");
+  $("#t-diario").disabled = !f.daily_available;
+  $("#t-diario").textContent = f.daily_available ? `Recoger bono diario (+${fmt(f.daily_amount)})` : "Bono de hoy recogido";
+  $("#t-rescate").disabled = !f.rescue_available;
+  $("#t-rescate").textContent = f.rescue_available ? `Pedir rescate (+${fmt(f.rescue_amount)})`
+    : `Rescate: solo con menos de ${fmt(f.rescue_below)} fichas`;
+
+  const grupos = {};
+  for (const it of TIENDA.items) (grupos[it.collection] ||= []).push(it);
+  $("#t-items").innerHTML = Object.entries(grupos).map(([col, items]) => `<h3 class="coleccion">${esc(col)}</h3>
+    <div class="articulos">${items.map(it => `<div class="articulo ${it.equipped ? "equipado" : ""}">
+      <div class="preview">${vistaPrevia(it)}</div>
+      <span class="tipo-art">${esc(TIPOS[it.slot])}</span><strong>${esc(it.name)}</strong>
+      ${it.blurb ? `<span class="nota">${esc(it.blurb)}</span>` : ""}
+      ${it.equipped ? `<button class="btn ghost small" disabled>Equipado</button>`
+        : it.owned ? `<button class="btn gold small" data-equipar="${esc(it.id)}" data-slot="${esc(it.slot)}">Equipar</button>`
+        : `<span class="precio">${fmt(it.price)} fichas</span><button class="btn gold small" data-comprar="${esc(it.id)}"
+            ${TIENDA.balance < it.price ? "disabled title='No tienes fichas suficientes'" : ""}>Comprar</button>`}
+    </div>`).join("")}</div>`).join("");
+
+  $("#t-pagos-nota").textContent = TIENDA.payments_note || "Pago seguro en la página del proveedor: aquí nunca se guardan datos de tarjeta.";
+  $("#t-packs").innerHTML = TIENDA.packs.map(p => `<div class="paquete"><strong>${esc(p.name)}</strong>
+    ${fmt(p.chips)} fichas virtuales<div class="precio">${(p.amount_cents / 100).toLocaleString("es-ES", {style: "currency", currency: p.currency.toUpperCase()})}</div>
+    <button class="btn ${TIENDA.payments_enabled ? "gold" : "ghost"} small" data-paquete="${esc(p.id)}" ${TIENDA.payments_enabled ? "" : "disabled"}>
+      ${TIENDA.payments_enabled ? "Comprar" : "No disponible"}</button></div>`).join("");
+
+  const w = await api("/api/wallet");
+  $("#t-movimientos").innerHTML = `<thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Fichas</th></tr></thead><tbody>${
+    w.entries.map(e => `<tr><td>${esc(new Date(e.created_at.replace(" ", "T") + "Z").toLocaleString("es-ES"))}</td>
+      <td>${esc(e.label)}</td><td class="num ${e.amount > 0 ? "pos" : "neg"}">${e.amount > 0 ? "+" : ""}${fmt(e.amount)}</td></tr>`).join("")}</tbody>`;
+  if (location.hash.includes("pago=ok")) aviso("Pago recibido por el proveedor. Las fichas aparecen cuando el proveedor confirma el cobro.");
+}
+
+$("#t-diario").addEventListener("click", async () => {
+  try { await api("/api/wallet/daily", {method: "POST"}); aviso("Bono diario recogido."); } catch (err) { aviso(err.message); }
+  cargarTienda();
+});
+$("#t-rescate").addEventListener("click", async () => {
+  try { await api("/api/wallet/rescue", {method: "POST"}); aviso("Rescate recibido."); } catch (err) { aviso(err.message); }
+  cargarTienda();
+});
+$("#t-items").addEventListener("click", async e => {
+  const comprar = e.target.closest("[data-comprar]"), equipar = e.target.closest("[data-equipar]");
+  if (!comprar && !equipar) return;
+  try {
+    if (comprar) {
+      const it = TIENDA.items.find(x => x.id === comprar.dataset.comprar);
+      if (!confirm(`¿Comprar ${it.name} por ${fmt(it.price)} fichas virtuales?`)) return;
+      comprar.disabled = true;
+      await api(`/api/store/cosmetics/${encodeURIComponent(it.id)}/buy`, {method: "POST"});
+      aviso(`${it.name} es tuyo. Equípalo cuando quieras.`);
+    } else {
+      await api("/api/store/equip", {method: "POST", body: {slot: equipar.dataset.slot, item_id: equipar.dataset.equipar}});
+      aviso("Equipado.");
+    }
+  } catch (err) { aviso(err.message); }
+  cargarTienda();
+});
+$("#t-packs").addEventListener("click", async e => {
+  const b = e.target.closest("[data-paquete]");
+  if (!b || !TIENDA.payments_enabled) return;
+  try { location.href = (await api("/api/store/checkout", {method: "POST", body: {pack_id: b.dataset.paquete}})).url; }
+  catch (err) { aviso(err.message); }
+});
+
+// ---------------------------------------------------------------- lobby
+let LOBBY = null;
+let categoria = sessionStorage.getItem("reyes.categoria") || "cash";
+
+async function cargarLobby() {
+  try { [LOBBY] = await Promise.all([api("/api/lobby"), cargarYo()]); }
+  catch (err) { $("#lista-mesas").innerHTML = `<div class="vacio">No se pudo cargar el lobby: ${esc(err.message)}</div>`; return; }
+  pintarNiveles();
+  pintarLobby();
+}
+
+function pintarNiveles() {
+  $("#niveles").innerHTML = Object.values(LOBBY.levels).map(l =>
+    `<div class="nivel"><h3>${esc(l.name)} · ${esc(l.label)}</h3><p>${esc(l.description)}</p></div>`).join("");
+  $("#f-nivel").innerHTML = `<option value="">Todos</option>` + Object.entries(LOBBY.levels).map(([k, l]) =>
+    `<option value="${k}">${esc(l.name)} · ${esc(l.label)}</option>`).join("");
+}
+
+function pintarLobby() {
+  const sentado = LOBBY.tables.find(t => t.you_are_seated);
+  $("#aviso-mesa").innerHTML = sentado ? `<div class="aviso"><span>Estás en <strong>${esc(nombreMesa(sentado))}</strong>.</span>
+    <a class="btn gold small" href="#/mesa">Volver a la mesa</a></div>` : "";
+  $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria" role="tab" aria-selected="${c.id === categoria}" aria-controls="lista-mesas" data-cat="${c.id}">
+      <span class="etiqueta abierta">Disponible</span>
+      <div class="arte">${ARTE[c.id]}</div>
+      <div class="texto"><span class="tipo">${esc(c.kind)}</span><h3>${esc(c.name)}</h3><div class="juego">${esc(c.game)}</div></div>
+    </button>`).join("");
+  const cat = LOBBY.categories.find(c => c.id === categoria);
+  $("#categoria-desc").textContent = cat ? cat.blurb : "";
+  const delaCat = LOBBY.tables.filter(t => t.category === categoria);
+  const sel = $("#f-ciegas"), actual = sel.value;
+  const opciones = [...new Map(delaCat.map(t => [t.stakes || t.stakes_name, t])).values()];
+  sel.innerHTML = `<option value="">Todas</option>` + opciones.map(t =>
+    `<option value="${esc(t.stakes || t.stakes_name)}">${esc(t.stakes_name)} (${t.small_blind}/${t.big_blind})</option>`).join("");
+  sel.value = opciones.some(t => (t.stakes || t.stakes_name) === actual) ? actual : "";
+  pintarMesas();
+}
+
+function nombreMesa(t) {
+  const c = LOBBY.categories.find(x => x.id === t.category);
+  return `${c.name} · ${t.stakes_name}`;
+}
+
+function pintarMesas() {
+  const ciegas = $("#f-ciegas").value, nivel = $("#f-nivel").value, abiertas = $("#f-abiertas").checked;
+  const mesas = LOBBY.tables.filter(t => t.category === categoria
+    && (!ciegas || (t.stakes || t.stakes_name) === ciegas) && (!nivel || String(t.level) === nivel)
+    && (!abiertas || t.humans < t.seats));
+  if (!mesas.length) { $("#lista-mesas").innerHTML = `<div class="vacio">Ninguna mesa coincide con los filtros.</div>`; return; }
+  $("#lista-mesas").innerHTML = mesas.map(t => {
+    const barra = Array.from({length: t.seats}, (_, i) => `<i class="${i < t.humans ? "lleno" : ""}"></i>`).join("");
+    const buyin = t.category === "sitgo" ? `Inscripción ${fmt(t.min_buy_in)} · premio ${fmt(t.prize)}` : `Buy-in ${fmt(t.min_buy_in)} – ${fmt(t.max_buy_in)}`;
+    const gente = t.category === "sitgo"
+      ? (t.registered ? `${t.registered}/3 inscritos esperando` : "Sin inscritos ahora")
+      : `${t.humans} ${t.humans === 1 ? "persona" : "personas"} · ${t.bots} bots`;
+    const boton = t.you_are_seated ? `<a class="btn gold small" href="#/mesa">Volver</a>`
+      : `<button class="btn gold small" data-unirse="${t.id}">${t.mode === "sitgo" ? "Inscribirse" : "Sentarse"}</button>`;
+    return `<div class="fila-mesa ${t.you_are_seated ? "sentado" : ""}">
+      <div><div class="nombre">${esc(nombreMesa(t))}</div><div class="sub">${t.category === "sitgo" ? "Ciegas dobles cada 2 manos" : `Mesa ${esc(t.id.split("-")[1])}`}</div></div>
+      <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant === "omaha" ? "Pot-Limit" : "No-Limit"}</div></div>
+      <div class="dato">${buyin}</div>
+      <div class="dato" aria-label="${gente}">${gente}<div class="asientos-barra" aria-hidden="true">${barra}</div></div>
+      <div><span class="bot-tag">BOT</span> ${esc(t.level_name)}<div class="sub" title="Bots de IA en esta mesa">${esc(t.level_label)} · IA: ${esc((t.bot_lineup || []).join(", "))}</div></div>
+      <div class="unirse">${boton}</div>
+    </div>`;
+  }).join("");
+}
+
+$("#categorias").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if (!b) return;
+  categoria = b.dataset.cat;
+  sessionStorage.setItem("reyes.categoria", categoria);
+  pintarLobby();
+});
+$("#categorias").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const ids = LOBBY.categories.map(c => c.id);
+  categoria = ids[(ids.indexOf(categoria) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
+  pintarLobby();
+  $(`[data-cat="${categoria}"]`).focus();
+});
+document.querySelectorAll("[data-ir-categoria]").forEach(b => b.addEventListener("click", () => {
+  categoria = b.dataset.irCategoria;
+  pintarLobby();
+  $("#lista-mesas").scrollIntoView({behavior: "smooth", block: "start"});
+}));
+["#f-ciegas", "#f-nivel", "#f-abiertas"].forEach(s => $(s).addEventListener("change", pintarMesas));
+
+// ---------------------------------------------------------------- sentarse / inscribirse
+let mesaElegida = null;
+$("#lista-mesas").addEventListener("click", e => {
+  const b = e.target.closest("[data-unirse]");
+  if (!b) return;
+  const t = mesaElegida = LOBBY.tables.find(x => x.id === b.dataset.unirse);
+  $("#dlg-titulo").textContent = nombreMesa(t);
+  $("#dlg-detalle").textContent = t.mode === "sitgo"
+    ? `Hold'em · 3 jugadores · stack ${fmt(t.starting_stack)} · ciegas ${t.small_blind}/${t.big_blind} que se duplican cada 2 manos · bots ${t.level_name}. El ganador se lleva ${fmt(t.prize)} fichas virtuales; si faltan personas, los bots completan la mesa.`
+    : `${t.variant === "omaha" ? "Pot-Limit Omaha · " : ""}Ciegas ${t.small_blind}/${t.big_blind} · ${t.seats} asientos · bots ${t.level_name} (${t.level_label})`;
+  const tope = Math.min(t.max_buy_in, YO?.balance ?? t.max_buy_in);
+  for (const id of ["#dlg-rango", "#dlg-buyin"]) {
+    Object.assign($(id), {min: t.min_buy_in, max: Math.max(t.min_buy_in, tope), step: t.big_blind,
+                          value: Math.max(t.min_buy_in, tope), disabled: t.min_buy_in === t.max_buy_in});
+  }
+  $("#dlg-saldo").textContent = `Tienes ${fmt(YO?.balance ?? 0)} fichas virtuales. Al levantarte, las fichas de la mesa vuelven a tu saldo.`;
+  $("#dlg-ok").textContent = t.mode === "sitgo" ? `Inscribirme (${fmt(t.min_buy_in)})` : "Sentarme";
+  $("#dlg-error").textContent = "";
+  $("#dlg-entrar").showModal();
+});
+$("#dlg-rango").addEventListener("input", e => $("#dlg-buyin").value = e.target.value);
+$("#dlg-buyin").addEventListener("input", e => $("#dlg-rango").value = e.target.value);
+$("#dlg-form").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  $("#dlg-ok").disabled = true;
+  try {
+    const t = mesaElegida;
+    if (t.mode === "sitgo") await api(`/api/sitgo/${encodeURIComponent(t.id)}/register`, {method: "POST"});
+    else await api(`/api/tables/${encodeURIComponent(t.id)}/join`, {method: "POST", body: {buy_in: +$("#dlg-buyin").value}});
+    $("#dlg-entrar").close();
+    ir("#/mesa");
+  } catch (err) { $("#dlg-error").textContent = err.message; }
+  finally { $("#dlg-ok").disabled = false; }
+});
+
+// ---------------------------------------------------------------- mesa en tiempo real (WebSocket)
+let socket = null, estado = null, anuncioPrevio = "", reintento = 0, relojTimer = null;
+
+function cerrarSocket() {
+  if (socket) { socket.onclose = null; socket.close(); socket = null; }
+  clearInterval(relojTimer);
+}
+
+async function abrirMesa() {
+  if (!LOBBY) LOBBY = await api("/api/lobby").catch(() => null);
+  conectar();
+}
+
+function conectar() {
+  cerrarSocket();
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  socket.onopen = () => { reintento = 0; $("#aviso-red").hidden = true; };
+  socket.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "error") { if (!msg.stale) avisar(msg.error); return; }
+    if (!msg.started) { cargarYo(); ir("#/lobby"); return; }
+    estado = msg;
+    pintarMesa(estado);
+  };
+  socket.onclose = ev => {  // reconexión automática: el asiento se conserva en el servidor
+    if (ev.code === 4401) { YO = null; ir("#/entrar"); return; }
+    if (location.hash !== "#/mesa") return;
+    reintento = Math.min(reintento + 1, 6);
+    $("#aviso-red").textContent = "Conexión perdida. Reconectando…";
+    $("#aviso-red").hidden = false;
+    setTimeout(() => { if (location.hash === "#/mesa") conectar(); }, 500 * 2 ** reintento);
+  };
+}
+
+function avisar(texto) { $("#anuncio").textContent = texto; alert(texto); }
+
+function carta(c, clase = "") {
+  if (!c) return `<span class="carta ${clase} dorso" aria-label="carta oculta"></span>`;
+  const rango = c.slice(0, -1) === "T" ? "10" : c.slice(0, -1);
+  const palo = c.slice(-1);
+  return `<span class="carta ${clase} ${/[♥♦]/.test(palo) ? "roja" : ""}" aria-label="${esc(rango + palo)}">${esc(rango)}${esc(palo)}</span>`;
+}
+
+function geometria(n, yo) {
+  const movil = matchMedia("(max-width: 640px)").matches;
+  const rx = movil ? 40 : 45, ry = movil ? 45 : 44;
+  return Array.from({length: n}, (_, i) => {
+    const rel = ((i - (yo ?? 0)) % n + n) % n;  // tu asiento siempre abajo en el centro
+    const a = (90 + rel * 360 / n) * Math.PI / 180;
+    const x = 50 + rx * Math.cos(a), y = 50 + ry * Math.sin(a);
+    const lerp = f => [50 + (x - 50) * f, 50 + (y - 50) * f];
+    return {x, y, apuesta: lerp(0.55), dealer: [50 + (x - 50) * 0.7 + 5 * Math.sin(a), 50 + (y - 50) * 0.7 - 5 * Math.cos(a)]};
+  });
+}
+
+function pintarMesa(t) {
+  const def = LOBBY?.tables.find(x => x.id === t.catalog_id);
+  const torneo = t.tournament;
+  const ciegas = torneo
+    ? (t.status === "waiting" ? `Esperando jugadores: ${torneo.registered}/${torneo.seats}`
+      : `Nivel ${torneo.level} · ciegas ${torneo.blinds.join("/")} · suben a ${torneo.next_blinds.join("/")} en ${torneo.hands_to_next_level} ${torneo.hands_to_next_level === 1 ? "mano" : "manos"}`)
+    : `${t.pot_limit ? "Pot-Limit · " : ""}Ciegas ${t.blinds[0]}/${t.blinds[1]}`;
+  $("#mesa-info").innerHTML = `<strong>${esc(def ? nombreMesa(def) : "Mesa")}</strong>${ciegas}${def ? ` · <span class="bot-tag">BOT</span> ${esc(def.level_name)}` : ""} · Mano ${t.hand_number}`;
+
+  const geo = geometria(t.players.length, t.my_seat);
+  const ultimas = {};
+  const calle = t.history.length ? t.history[t.history.length - 1].street : null;
+  for (const h of t.history) if (h.street === calle) ultimas[h.seat] = h;
+  const final = t.result;
+
+  $("#asientos").innerHTML = t.players.map((p, i) => {
+    const g = geo[i];
+    if (p.empty) return `<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
+    const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
+    const enMano = t.status !== "waiting" && t.hand_number > 0;
+    const cartas = !enMano || p.out || (p.folded && !p.hero) ? "" : p.hole && p.hole.length
+      ? p.hole.map(c => carta(c, tam)).join("")
+      : Array.from({length: t.hole_cards || 2}, () => carta(null, "mini")).join("");
+    const u = ultimas[i];
+    const neto = final ? final.net[i] : null;
+    const dealer = enMano && p.position === "BTN" ? `<span class="dealer" style="--dx:${g.dealer[0]}%;--dy:${g.dealer[1]}%" aria-label="botón del dealer">D</span>` : "";
+    const apuesta = p.bet ? `<span class="apuesta" style="--bx:${g.apuesta[0]}%;--by:${g.apuesta[1]}%">${fmt(p.bet)}</span>` : "";
+    const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
+      : p.acting && !p.hero ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
+      : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
+    return `${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
+        style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}, ${fmt(p.stack)} fichas">
+      <div class="cartas">${cartas}</div>
+      <div class="placa">${avatar(p.cosmetics, p.bot)}
+        <div class="n">${p.bot ? `<span class="bot-tag">BOT</span>${esc(p.name.replace(/^Bot\s*/, ""))}` : esc(p.name)}</div>
+        ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
+        <div class="s">${fmt(p.stack)}</div></div>
+      <div class="ultima">${nota}</div>
+    </div>`;
+  }).join("");
+
+  $("#bote").textContent = `Bote ${fmt(t.pot)}`;
+  $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");
+  $("#fase").textContent = final ? (final.showdown ? "Showdown" : "Mano terminada") : t.status === "waiting" ? "En espera" : FASES[calle] || "Preflop";
+  $("#registro").innerHTML = t.history.map(h =>
+    `<li>${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}</li>`).join("");
+  pintarAcciones(t);
+  pintarChat(t);
+  arrancarReloj(t);
+}
+
+// ---------------------------------------------------------------- chat, bloquear y denunciar
+let chatVisto = "";
+function pintarChat(t) {
+  const msgs = t.chat || [];
+  const firma = msgs.map(m => m.id).join(",");
+  if (firma === chatVisto) return;
+  chatVisto = firma;
+  const lista = $("#chat-lista");
+  lista.innerHTML = msgs.length ? msgs.map(m => `<li><span class="quien">${esc(m.name)}:</span> <span>${esc(m.text)}</span>
+    ${YO && m.user_id !== YO.id ? `<span class="acciones-msg">
+      <button type="button" data-bloquear="${m.user_id}" data-nombre="${esc(m.name)}">Bloquear</button>
+      <button type="button" data-denunciar="${m.user_id}" data-msg="${m.id}" data-nombre="${esc(m.name)}">Denunciar</button></span>` : ""}</li>`).join("")
+    : `<li class="nota">Aún no hay mensajes.</li>`;
+  lista.scrollTop = lista.scrollHeight;
+}
+
+$("#chat-ocultar").checked = localStorage.getItem("chat-oculto") === "1";
+$(".chat").classList.toggle("oculto", $("#chat-ocultar").checked);
+$("#chat-ocultar").addEventListener("change", e => {
+  localStorage.setItem("chat-oculto", e.target.checked ? "1" : "0");
+  $(".chat").classList.toggle("oculto", e.target.checked);
+});
+
+$("#chat-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const texto = $("#chat-texto").value.trim();
+  if (!texto || !socket || socket.readyState !== 1) return;
+  socket.send(JSON.stringify({type: "chat", text: texto}));
+  $("#chat-texto").value = "";
+});
+
+let denuncia = null;
+$("#chat-lista").addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.bloquear) {
+    if (!confirm(`¿Bloquear a ${b.dataset.nombre}? Dejarás de ver sus mensajes.`)) return;
+    try { await api("/api/blocks", {method: "POST", body: {user_id: +b.dataset.bloquear}}); chatVisto = ""; avisar(`Has bloqueado a ${b.dataset.nombre}.`); }
+    catch (err) { avisar(err.message); }
+  } else if (b.dataset.denunciar) {
+    denuncia = {target_user_id: +b.dataset.denunciar, message_id: +b.dataset.msg};
+    $("#den-quien").textContent = `Vas a denunciar a ${b.dataset.nombre}. El mensaje queda adjunto a la denuncia.`;
+    $("#den-error").textContent = "";
+    $("#den-detalle").value = "";
+    $("#dlg-denuncia").showModal();
+  }
+});
+
+$("#dlg-denuncia").addEventListener("close", async () => {
+  if ($("#dlg-denuncia").returnValue !== "ok" || !denuncia) return;
+  try {
+    const r = await api("/api/reports", {method: "POST", body: {...denuncia, reason: $("#den-motivo").value, details: $("#den-detalle").value || null}});
+    avisar(r.message);
+  } catch (err) { avisar(err.message); }
+  denuncia = null;
+});
+
+function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor es quien decide el tiempo
+  clearInterval(relojTimer);
+  if (t.seconds_left == null) return;
+  const fin = Date.now() + t.seconds_left * 1000;
+  relojTimer = setInterval(() => {
+    const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+    document.querySelectorAll("[data-reloj]").forEach(el => { el.textContent = s; el.classList.toggle("urgente", s <= 5); });
+  }, 250);
+}
+
+function pintarAcciones(t) {
+  const panel = $("#panel-accion");
+  const yo = t.my_seat != null ? t.players[t.my_seat] : null;
+  let anuncio = "";
+  if (t.your_turn) {
+    const subir = t.legal.includes("raise");
+    const tope = t.max_raise || t.hero_stack;
+    const preset = f => Math.max(t.min_raise, Math.min(tope, Math.round(t.to_call + f * (t.pot + t.to_call))));
+    panel.innerHTML = `<span class="estado">Te toca · <span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span> s. ${t.to_call ? `Para igualar: ${fmt(t.to_call)}` : "Puedes pasar."}</span>
+      ${t.to_call ? `<button class="btn ghost" data-accion="fold">Retirarse</button>` : ""}
+      <button class="btn gold" data-accion="${t.to_call ? "call" : "check"}">${t.to_call ? `Igualar ${fmt(t.to_call)}` : "Pasar"}</button>
+      ${subir ? `<div class="subida">
+        <div class="presets">
+          <button class="btn ghost" data-preset="${preset(0.5)}">½ bote</button>
+          <button class="btn ghost" data-preset="${preset(0.75)}">¾</button>
+          <button class="btn ghost" data-preset="${t.pot_limit ? tope : preset(1)}">Bote</button>
+        </div>
+        <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-label="Fichas para subir">
+        <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="Fichas para subir">
+        <button class="btn gold" data-accion="raise">Subir a <span id="subida-total">${fmt(yo.bet + t.min_raise)}</span></button>
+      </div>` : ""}
+      ${tope >= t.hero_stack ? `<button class="btn ghost" data-accion="all_in">All-in ${fmt(t.hero_stack)}</button>` : ""}`;
+    anuncio = `Te toca. ${t.to_call ? `Para igualar ${t.to_call} fichas.` : "Puedes pasar."}`;
+  } else if (t.tournament && t.tournament.finished) {
+    const puesto = t.tournament.hero_place;
+    const final = puesto === 1 ? `¡Has ganado el Sit & Go! +${fmt(t.tournament.prize)} fichas virtuales.` : puesto ? `Terminaste en ${puesto}.º lugar.` : "El torneo ha terminado.";
+    panel.innerHTML = `<span class="banner-resultado">${final}</span><button class="btn gold" data-accion="salir">Volver al lobby</button>`;
+    anuncio = final;
+  } else if (t.queued) {
+    panel.innerHTML = `<span class="estado">Te sentarás al empezar la próxima mano.</span>`;
+  } else if (t.status === "waiting" && t.tournament) {
+    panel.innerHTML = `<span class="estado">Inscrito. Esperando a otros jugadores (${t.tournament.registered}/${t.tournament.seats}); si no llegan, los bots completarán la mesa.</span>
+      <button class="btn ghost" data-accion="salir">Anular inscripción</button>`;
+  } else if (t.result && t.my_seat != null) {
+    const neto = t.result.net[t.my_seat];
+    anuncio = neto > 0 ? `Ganaste ${fmt(neto)} fichas.` : neto < 0 ? `Perdiste ${fmt(-neto)} fichas.` : "Mano terminada.";
+    panel.innerHTML = `<span class="banner-resultado">${anuncio}</span><span class="estado">La siguiente mano empieza enseguida.</span>`;
+  } else if (yo && yo.leaving) {
+    panel.innerHTML = `<span class="estado">Te levantarás al terminar esta mano.</span>`;
+  } else {
+    const quien = t.players.find(p => p.acting);
+    panel.innerHTML = `<span class="estado">${quien ? `Le toca a ${esc(quien.name)}…` : "Repartiendo…"}</span>`;
+  }
+  if (anuncio && anuncio !== anuncioPrevio) $("#anuncio").textContent = anuncio;
+  anuncioPrevio = anuncio;
+  if (t.your_turn) panel.querySelector("[data-accion]")?.focus({preventScroll: true});
+}
+
+$("#panel-accion").addEventListener("input", e => {
+  if (!["subida-rango", "subida-valor"].includes(e.target.id)) return;
+  const v = e.target.value;
+  $("#subida-rango").value = v;
+  $("#subida-valor").value = v;
+  $("#subida-total").textContent = fmt(estado.players[estado.my_seat].bet + +v);
+});
+$("#panel-accion").addEventListener("click", async e => {
+  const p = e.target.closest("[data-preset]");
+  if (p) {
+    $("#subida-valor").value = $("#subida-rango").value = p.dataset.preset;
+    $("#subida-total").textContent = fmt(estado.players[estado.my_seat].bet + +p.dataset.preset);
+    return;
+  }
+  const b = e.target.closest("[data-accion]");
+  if (!b) return;
+  const accion = b.dataset.accion;
+  if (accion === "salir") { await levantarse(); return; }
+  $("#panel-accion").querySelectorAll("button").forEach(x => x.disabled = true);
+  socket?.send(JSON.stringify({type: "action", action_id: estado.action_id, action: accion,
+                               amount: accion === "raise" ? +$("#subida-valor").value : 0}));
+});
+
+async function levantarse() {
+  try {
+    const r = await api("/api/tables/leave", {method: "POST"});
+    if (r.status === "left") { await cargarYo(); ir("#/lobby"); }
+  } catch (err) { avisar(err.message); }
+}
+$("#levantarse").addEventListener("click", levantarse);
+addEventListener("resize", () => { if (estado && !$("#view-mesa").hidden) pintarMesa(estado); });
+
+mostrar();

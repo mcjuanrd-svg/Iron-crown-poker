@@ -1,0 +1,3 @@
+-r requirements.txt
+# pruebas de integración de la sala online
+httpx==0.29.0

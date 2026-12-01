@@ -1,0 +1,12 @@
+data/
+__pycache__/
+.venv/
+# nunca al repositorio: bases de datos, sal de IP, copias, secretos
+*.db
+*.db-wal
+*.db-shm
+ip_salt
+backups/
+.env
+.env.*
+*.pyc

@@ -1,0 +1,530 @@
+"""API de la sala online Reyes Poker: cuentas, cartera, lobby, mesas y WebSocket en tiempo real.
+
+Seguridad: sesión en cookie HttpOnly + SameSite; las peticiones que cambian datos exigen JSON y un Origin
+propio (CSRF); hosts permitidos por configuración (DNS rebinding); límites de frecuencia por IP y por usuario.
+No se guardan datos de tarjetas: no hay pagos en esta fase.
+"""
+import asyncio
+import os
+import time
+from contextlib import asynccontextmanager
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from urllib.parse import urlparse
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, ValidationError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import accounts, audit, db, economy, ledger, moderation, payments
+from .tables import GameError, InsufficientChips, Registry, Settings, TurnError
+
+COOKIE = "rp_session"
+SALA = Path(__file__).resolve().parent.parent / "web" / "static" / "sala"
+
+
+# ---------------------------------------------------------------- límites de frecuencia
+class RateLimiter:
+    def __init__(self, limit, seconds):
+        self.limit, self.seconds, self.hits = limit, seconds, defaultdict(deque)
+
+    def check(self, key):
+        now = time.monotonic()
+        q = self.hits[key]
+        while q and now - q[0] > self.seconds:
+            q.popleft()
+        if len(q) >= self.limit:
+            raise HTTPException(429, "Demasiadas peticiones: espera un momento")
+        q.append(now)
+
+
+# ---------------------------------------------------------------- modelos de entrada
+class GuestIn(BaseModel):
+    age_confirmed: bool
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(min_length=3, max_length=20)
+    password: str = Field(min_length=10, max_length=200)
+    age_confirmed: bool
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=20)
+    password: str = Field(max_length=200)
+
+
+class EquipIn(BaseModel):
+    slot: str = Field(max_length=20)
+    item_id: str | None = Field(default=None, max_length=40)
+
+
+class CheckoutIn(BaseModel):
+    pack_id: str = Field(max_length=20)
+
+
+class JoinIn(BaseModel):
+    buy_in: int = Field(ge=1, le=10_000_000)
+
+
+class ChatIn(BaseModel):
+    type: str
+    text: str = Field(max_length=1000)
+
+
+class ReportIn(BaseModel):
+    target_user_id: int
+    reason: str = Field(pattern="^(chat|cheating|name|other)$")
+    details: str | None = Field(default=None, max_length=500)
+    message_id: int | None = None
+
+
+class BlockIn(BaseModel):
+    user_id: int
+
+
+class ActionIn(BaseModel):
+    type: str
+    action_id: int
+    action: str = Field(pattern="^(fold|check|call|raise|all_in)$")
+    amount: int = Field(default=0, ge=0, le=10_000_000)
+
+
+def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=None, bots_config=None,
+               payment_provider=None, accounts_per_connection_day=accounts.MAX_ACCOUNTS_PER_CONNECTION_DAY):
+    db_path = str(db_path or os.environ.get("POKER_ONLINE_DB") or db.DEFAULT_ONLINE_DB)
+    if db_path == ":memory:":
+        raise ValueError("La sala necesita una base en disco")
+    db.init(db_path)
+    # bots del operador: data/bots.json junto a la base (opcional); las estrategias aprobadas, en la propia base
+    bots_config = bots_config or os.environ.get("POKER_BOTS_CONFIG") or Path(db_path).parent / "bots.json"
+    registry = Registry(db_path, settings or Settings(), bots_config)
+    registry.recover()
+    hosts = allowed_hosts or os.environ.get("POKER_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    secure = secure_cookies if secure_cookies is not None else os.environ.get("POKER_SECURE_COOKIES") == "1"
+
+    loop_ref = {}
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        loop_ref["loop"] = asyncio.get_running_loop()  # las mesas (hilos) avisan a los WebSockets por aquí
+        yield
+
+    app = FastAPI(title="Reyes Poker", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts])
+    app.state.registry = registry
+    auth_limit, action_limit, ws_limit = RateLimiter(10, 60), RateLimiter(30, 60), RateLimiter(20, 10)
+    chat_limit, report_limit = RateLimiter(5, 10), RateLimiter(5, 3600)
+    app.state.limiters = (auth_limit, action_limit, ws_limit, chat_limit, report_limit)
+    data_dir = str(Path(db_path).parent)
+    blocklist = moderation.load_blocklist(os.path.join(data_dir, "chat_blocklist.txt"))
+    started_at = time.monotonic()
+
+    def ip_of(request):
+        return audit.ip_hash(request.client.host if request.client else None, data_dir)
+
+    def log(event, request=None, **kw):
+        with db.transaction(db_path) as conn:
+            audit.log(conn, event, ip=ip_of(request) if request else None, **kw)
+
+    def check_banned(user_id):
+        with db.connect(db_path) as conn:
+            s = moderation.sanctions(conn, user_id)
+        if s["banned"]:
+            raise HTTPException(403, f"Cuenta suspendida hasta {s['banned_until'][:16].replace('T', ' ')} UTC: {s['ban_reason']}")
+    sockets = defaultdict(set)  # user_id -> websockets abiertos
+
+    # ------------------------------------------------------------ dependencias
+    def same_origin(request: Request):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            origin = request.headers.get("origin")
+            if origin and urlparse(origin).netloc != request.headers.get("host"):
+                raise HTTPException(403, "Origen no permitido")
+            if not request.headers.get("content-type", "").startswith("application/json"):
+                raise HTTPException(415, "Se requiere Content-Type: application/json")
+
+    def current_user(request: Request):
+        with db.connect(db_path) as conn:
+            user = accounts.user_for_token(conn, request.cookies.get(COOKIE))
+        if not user:
+            raise HTTPException(401, "Inicia sesión para continuar")
+        check_banned(user["id"])
+        return {**user, "ip_hash": ip_of(request)}
+
+    def start_session(response, user_id):
+        with db.transaction(db_path) as conn:
+            token = accounts.new_session(conn, user_id)
+        response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure,
+                            max_age=accounts.SESSION_DAYS * 86400)
+
+    def me_payload(user):
+        with db.connect(db_path) as conn:
+            balance = ledger.balance(conn, user["id"])
+            chosen = economy.equipped(conn, user["id"])
+            sanction = moderation.sanctions(conn, user["id"])
+        table = registry.table_of(user["id"])
+        public = {k: v for k, v in user.items() if k != "ip_hash"}
+        return {**public, "balance": balance, "table_id": table.id if table else None, "equipped": chosen,
+                "chat_muted_until": sanction["muted_until"]}
+
+    def with_cosmetics(user):
+        """Lo que los demás ven de ti en la mesa: avatar y atuendo (el fieltro y el dorso son solo para ti)."""
+        with db.connect(db_path) as conn:
+            chosen = economy.equipped(conn, user["id"])
+        return {**user, "cosmetics": {"avatar": chosen["avatar"], "outfit": chosen["outfit"]}}
+
+    @app.exception_handler(GameError)
+    async def game_error(request, exc):
+        return JSONResponse({"error": str(exc)}, status_code=409 if isinstance(exc, TurnError) else 400)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request, exc):
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+    # ------------------------------------------------------------ cuentas
+    @app.post("/api/auth/guest", dependencies=[Depends(same_origin)])
+    def guest(body: GuestIn, request: Request, response: Response):
+        auth_limit.check(("guest", request.client.host))
+        if not body.age_confirmed:
+            raise HTTPException(400, "Debes confirmar que tienes 18 años o más")
+        try:
+            with db.transaction(db_path) as conn:
+                user_id = accounts.create_guest(conn, ip_of(request), accounts_per_connection_day)
+                audit.log(conn, "auth.guest", actor_user_id=user_id, ip=ip_of(request))
+        except accounts.AuthError as exc:
+            log("auth.guest_refused", request, details={"reason": str(exc)})
+            raise HTTPException(429, str(exc))
+        start_session(response, user_id)
+        with db.connect(db_path) as conn:
+            return me_payload(_user(conn, user_id))
+
+    @app.post("/api/auth/register", dependencies=[Depends(same_origin)])
+    def register(body: RegisterIn, request: Request, response: Response):
+        auth_limit.check(("register", request.client.host))
+        if not body.age_confirmed:
+            raise HTTPException(400, "Debes confirmar que tienes 18 años o más")
+        try:
+            with db.transaction(db_path) as conn:
+                user_id = accounts.register(conn, body.username, body.password, ip_of(request), accounts_per_connection_day)
+                audit.log(conn, "auth.register", actor_user_id=user_id, ip=ip_of(request))
+        except accounts.AuthError as exc:
+            if "demasiadas" in str(exc):
+                log("auth.register_refused", request, details={"reason": str(exc)})
+                raise HTTPException(429, str(exc))
+            raise HTTPException(400, str(exc))
+        start_session(response, user_id)
+        with db.connect(db_path) as conn:
+            return me_payload(_user(conn, user_id))
+
+    @app.post("/api/auth/login", dependencies=[Depends(same_origin)])
+    def login(body: LoginIn, request: Request, response: Response):
+        auth_limit.check(("login", request.client.host))
+        auth_limit.check(("login-user", body.username.lower()))
+        try:
+            with db.connect(db_path) as conn:
+                user_id = accounts.login(conn, body.username, body.password)
+        except accounts.AuthError as exc:
+            log("auth.login_failed", request, details={"username": body.username[:20]})
+            raise HTTPException(401, str(exc))
+        check_banned(user_id)
+        log("auth.login", request, actor_user_id=user_id)
+        start_session(response, user_id)
+        with db.connect(db_path) as conn:
+            return me_payload(_user(conn, user_id))
+
+    @app.post("/api/auth/logout", dependencies=[Depends(same_origin)])
+    def logout(request: Request, response: Response):
+        with db.transaction(db_path) as conn:
+            user = accounts.user_for_token(conn, request.cookies.get(COOKIE))
+            accounts.end_session(conn, request.cookies.get(COOKIE))
+            if user:
+                audit.log(conn, "auth.logout", actor_user_id=user["id"], ip=ip_of(request))
+        response.delete_cookie(COOKIE)
+        return {"ok": True}
+
+    @app.get("/api/me")
+    def me(user=Depends(current_user)):
+        return me_payload(user)
+
+    # ------------------------------------------------------------ cartera (solo la propia)
+    @app.get("/api/wallet")
+    def wallet(user=Depends(current_user)):
+        with db.connect(db_path) as conn:
+            return {"balance": ledger.balance(conn, user["id"]), "entries": ledger.history(conn, user["id"])}
+
+    @app.post("/api/wallet/daily", dependencies=[Depends(same_origin)])
+    def daily(user=Depends(current_user)):
+        with db.transaction(db_path) as conn:
+            credited = ledger.claim_daily(conn, user["id"])
+        if not credited:
+            raise HTTPException(400, "Ya has recogido el bono de hoy")
+        return me_payload(user)
+
+    @app.post("/api/wallet/rescue", dependencies=[Depends(same_origin)])
+    def rescue(user=Depends(current_user)):
+        if registry.table_of(user["id"]):
+            raise HTTPException(400, "Levántate de la mesa para pedir el rescate: cuentan también las fichas de la mesa")
+        try:
+            with db.transaction(db_path) as conn:
+                credited = ledger.claim_rescue(conn, user["id"])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        if not credited:
+            raise HTTPException(400, "Ya has usado el rescate de hoy")
+        return me_payload(user)
+
+    # ------------------------------------------------------------ tienda
+    @app.get("/api/store")
+    def store(user=Depends(current_user)):
+        with db.connect(db_path) as conn:
+            return economy.store_view(conn, user["id"], payments.enabled())
+
+    @app.post("/api/store/cosmetics/{item_id}/buy", dependencies=[Depends(same_origin)])
+    def buy(item_id: str, user=Depends(current_user)):
+        action_limit.check(("buy", user["id"]))
+        try:
+            with db.transaction(db_path) as conn:
+                economy.buy_cosmetic(conn, user["id"], item_id)
+        except (economy.StoreError, ledger.InsufficientChips) as exc:
+            raise HTTPException(400, str(exc))
+        with db.connect(db_path) as conn:
+            return economy.store_view(conn, user["id"], payments.enabled())
+
+    @app.post("/api/store/equip", dependencies=[Depends(same_origin)])
+    def equip(body: EquipIn, user=Depends(current_user)):
+        try:
+            with db.transaction(db_path) as conn:
+                economy.equip(conn, user["id"], body.slot, body.item_id)
+        except economy.StoreError as exc:
+            raise HTTPException(400, str(exc))
+        with db.connect(db_path) as conn:
+            return economy.store_view(conn, user["id"], payments.enabled())
+
+    @app.post("/api/store/checkout", dependencies=[Depends(same_origin)])
+    def checkout(body: CheckoutIn, request: Request, user=Depends(current_user)):
+        if not payments.enabled():
+            raise HTTPException(403, "La compra de fichas con dinero está desactivada")
+        action_limit.check(("checkout", user["id"]))
+        provider = payment_provider or payments.StripeCheckout(os.environ.get("STRIPE_SECRET_KEY"))
+        base = str(request.base_url).rstrip("/")
+        try:
+            return payments.start_checkout(db_path, user["id"], body.pack_id, provider,
+                                           f"{base}/sala/#/tienda?pago=ok", f"{base}/sala/#/tienda?pago=cancelado")
+        except payments.PaymentError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.post("/api/payments/webhook")
+    async def webhook(request: Request):
+        # sin cookie ni Origin: lo llama el proveedor. La firma es la única prueba de que el aviso es auténtico.
+        if not payments.enabled():
+            raise HTTPException(404, "No encontrado")
+        payload = await request.body()
+        try:
+            event = payments.verify_signature(payload, request.headers.get("stripe-signature", ""),
+                                              os.environ.get("STRIPE_WEBHOOK_SECRET", ""))
+        except payments.PaymentError as exc:
+            raise HTTPException(400, str(exc))
+        result = await asyncio.to_thread(payments.handle_event, db_path, event)
+        return {"result": result}
+
+    @app.get("/api/me/hands")
+    def my_hands(user=Depends(current_user), limit: int = 50):
+        limit = max(1, min(limit, 200))
+        with db.connect(db_path) as conn:
+            rows = conn.execute(
+                "SELECT h.id, h.table_id, h.hand_no, h.variant, h.mode, h.played_at, hp.net, hp.seat FROM hand_players hp"
+                " JOIN hands h ON h.id = hp.hand_id WHERE hp.user_id = ? ORDER BY h.id DESC LIMIT ?",
+                (user["id"], limit)).fetchall()
+        return {"hands": [dict(r) for r in rows]}
+
+    # ------------------------------------------------------------ lobby y mesas
+    @app.get("/api/lobby")
+    def get_lobby(user=Depends(current_user)):
+        out = registry.lobby()
+        table = registry.table_of(user["id"])
+        for t in out["tables"]:
+            t["you_are_seated"] = bool(table and table.catalog["id"] == t["id"])
+        return out
+
+    @app.post("/api/tables/{catalog_id}/join", dependencies=[Depends(same_origin)])
+    def join(catalog_id: str, body: JoinIn, user=Depends(current_user)):
+        action_limit.check(("join", user["id"]))
+        try:
+            table = registry.join_cash(with_cosmetics(user), catalog_id, body.buy_in)
+        except InsufficientChips as exc:
+            raise HTTPException(400, str(exc))
+        log("table.join", actor_user_id=user["id"], table_id=table.id, details={"buy_in": body.buy_in})
+        return registry.view_for(table, user["id"])
+
+    @app.post("/api/sitgo/{catalog_id}/register", dependencies=[Depends(same_origin)])
+    def sitgo_register(catalog_id: str, user=Depends(current_user)):
+        action_limit.check(("join", user["id"]))
+        try:
+            table = registry.register_sitgo(with_cosmetics(user), catalog_id)
+        except InsufficientChips as exc:
+            raise HTTPException(400, str(exc))
+        log("sitgo.register", actor_user_id=user["id"], table_id=table.id)
+        return registry.view_for(table, user["id"])
+
+    @app.post("/api/tables/leave", dependencies=[Depends(same_origin)])
+    def leave(user=Depends(current_user)):
+        table = registry.table_of(user["id"])
+        status = registry.leave(user)
+        log("table.leave", actor_user_id=user["id"], table_id=table.id if table else None, details={"status": status})
+        return {"status": status}
+
+    # ------------------------------------------------------------ denuncias y bloqueos
+    @app.post("/api/reports", dependencies=[Depends(same_origin)])
+    def create_report(body: ReportIn, user=Depends(current_user)):
+        report_limit.check(("report", user["id"]))
+        table = registry.table_of(user["id"])
+        try:
+            with db.transaction(db_path) as conn:
+                rid = moderation.report(conn, user["id"], body.target_user_id, body.reason, body.details,
+                                        body.message_id, table.id if table else None)
+        except moderation.ModerationError as exc:
+            raise HTTPException(400, str(exc))
+        return {"report_id": rid, "message": "Denuncia recibida. La revisará un moderador."}
+
+    @app.get("/api/blocks")
+    def list_blocks(user=Depends(current_user)):
+        with db.connect(db_path) as conn:
+            return {"blocked": sorted(moderation.blocked_by(conn, user["id"]))}
+
+    @app.post("/api/blocks", dependencies=[Depends(same_origin)])
+    def add_block(body: BlockIn, user=Depends(current_user)):
+        try:
+            with db.transaction(db_path) as conn:
+                moderation.block(conn, user["id"], body.user_id)
+        except moderation.ModerationError as exc:
+            raise HTTPException(400, str(exc))
+        return list_blocks(user)
+
+    @app.delete("/api/blocks/{other_id}", dependencies=[Depends(same_origin)])
+    def remove_block(other_id: int, user=Depends(current_user)):
+        with db.transaction(db_path) as conn:
+            moderation.unblock(conn, user["id"], other_id)
+        return list_blocks(user)
+
+    # ------------------------------------------------------------ monitorización
+    @app.get("/healthz")
+    def healthz():
+        """Para el monitor de disponibilidad: sin datos personales."""
+        with db.connect(db_path) as conn:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        running = sum(1 for t in list(registry.tables.values()) if t.status not in ("finished", "closed"))
+        return {"status": "ok", "schema_version": version, "expected_schema": db.SCHEMA_VERSION,
+                "tables_running": running, "uptime_s": round(time.monotonic() - started_at)}
+
+    @app.get("/api/tables/current")
+    def current(user=Depends(current_user)):
+        table = registry.table_of(user["id"])
+        return registry.view_for(table, user["id"]) if table else {"started": False}
+
+    @app.post("/api/tables/action", dependencies=[Depends(same_origin)])
+    def http_action(body: ActionIn, user=Depends(current_user)):
+        action_limit.check(("act", user["id"]))
+        registry.act(user, body.action_id, body.action, body.amount)
+        return {"ok": True}
+
+    # ------------------------------------------------------------ tiempo real
+    async def push(table_id, only_user=None):
+        table = registry.tables.get(table_id)
+        users = [only_user] if only_user else registry.viewers(table_id)
+        for uid in users:
+            if not sockets.get(uid):
+                continue
+            mine = registry.table_of(uid)
+            payload = registry.view_for(mine, uid) if mine else {"started": False}  # ya no está sentado: al lobby
+            for ws in list(sockets[uid]):
+                try:
+                    await ws.send_json({"type": "state", **payload})
+                except Exception:
+                    sockets[uid].discard(ws)
+
+    def notifier(table_id, user_id=None):
+        loop = loop_ref.get("loop")
+        if loop and not loop.is_closed():
+            loop.call_soon_threadsafe(lambda: asyncio.ensure_future(push(table_id, user_id)))
+
+    registry.notifier = notifier
+
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket):
+        origin = ws.headers.get("origin")
+        if origin and urlparse(origin).netloc != ws.headers.get("host"):
+            await ws.close(code=4403)
+            return
+        with db.connect(db_path) as conn:
+            user = accounts.user_for_token(conn, ws.cookies.get(COOKIE))
+        if not user:
+            await ws.close(code=4401)
+            return
+        with db.connect(db_path) as conn:
+            if moderation.sanctions(conn, user["id"])["banned"]:
+                await ws.close(code=4403)
+                return
+        await ws.accept()
+        sockets[user["id"]].add(ws)  # varias pestañas o una reconexión: todas reciben la mesa
+        try:
+            table = registry.table_of(user["id"])
+            await ws.send_json({"type": "state", **(registry.view_for(table, user["id"]) if table else {"started": False})})
+            while True:
+                raw = await ws.receive_json()
+                try:
+                    ws_limit.check(("ws", user["id"]))
+                    with db.connect(db_path) as conn:  # una suspensión surte efecto en el siguiente mensaje
+                        if moderation.sanctions(conn, user["id"])["banned"]:
+                            await asyncio.to_thread(registry.leave, user)
+                            await ws.close(code=4403)
+                            return
+                    if isinstance(raw, dict) and raw.get("type") == "chat":
+                        chat_limit.check(("chat", user["id"]))
+                        msg = ChatIn.model_validate(raw)
+                        await asyncio.to_thread(registry.chat, user, msg.text, blocklist)
+                        continue
+                    msg = ActionIn.model_validate(raw)
+                    if msg.type != "action":
+                        raise GameError("Mensaje desconocido")
+                    await asyncio.to_thread(registry.act, user, msg.action_id, msg.action, msg.amount)
+                except (GameError, ValidationError, HTTPException) as exc:
+                    detail = exc.detail if isinstance(exc, HTTPException) else (
+                        "Mensaje no válido" if isinstance(exc, ValidationError) else str(exc))
+                    await ws.send_json({"type": "error", "error": detail,
+                                        "stale": isinstance(exc, TurnError)})
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            sockets[user["id"]].discard(ws)
+
+    # ------------------------------------------------------------ web del jugador
+    app.mount("/sala", StaticFiles(directory=SALA, html=True), name="sala")
+
+    @app.middleware("http")
+    async def revalidate_static(request, call_next):
+        response = await call_next(request)
+        # sin marcos de otros sitios (clickjacking sobre los botones de la mesa) y sin scripts ajenos
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if request.url.path.startswith("/sala"):  # tras actualizar la sala, nadie se queda con CSS/JS viejos
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.get("/")
+    def root():
+        return RedirectResponse("/sala/")
+
+    return app
+
+
+def _user(conn, user_id):
+    row = conn.execute("SELECT id, username, display_name, is_guest FROM users WHERE id = ?", (user_id,)).fetchone()
+    return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
+            "is_guest": bool(row["is_guest"])}

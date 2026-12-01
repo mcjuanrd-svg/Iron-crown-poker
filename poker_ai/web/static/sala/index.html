@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reyes Poker</title>
+<link rel="stylesheet" href="/sala/sala.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0dca8"/><stop offset=".5" stop-color="#c9a45c"/><stop offset="1" stop-color="#8f6d2f"/>
+    </linearGradient>
+    <symbol id="emblem" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" fill="#111a33" stroke="url(#g-gold)" stroke-width="2.5"/>
+      <path d="M14 40 L17 20 L25 29 L32 15 L39 29 L47 20 L50 40 Z" fill="none" stroke="url(#g-gold)" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="15" y="40" width="34" height="5" rx="1.5" fill="url(#g-gold)"/>
+      <rect x="22" y="27" width="10" height="14" rx="1.5" fill="#f4ecdc" transform="rotate(-10 27 34)"/>
+      <rect x="32" y="27" width="10" height="14" rx="1.5" fill="#f4ecdc" transform="rotate(10 37 34)"/>
+      <circle cx="32" cy="12" r="2.2" fill="url(#g-gold)"/>
+    </symbol>
+    <symbol id="bot-face" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="18" fill="#18244a" stroke="#c9a45c" stroke-width="1.5"/>
+      <circle cx="20" cy="20" r="9" fill="none" stroke="#c9a45c" stroke-width="1.6" stroke-dasharray="3 2.2"/>
+      <circle cx="20" cy="20" r="3.4" fill="#c9a45c"/>
+      <path d="M20 2v6M20 32v6M2 20h6M32 20h6" stroke="#c9a45c" stroke-width="1.4"/>
+    </symbol>
+    <symbol id="human-face" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="18" fill="#223260" stroke="#e8d3a3" stroke-width="1.5"/>
+      <circle cx="20" cy="16" r="6" fill="#e8d3a3"/>
+      <path d="M9 32c2-7 7-9 11-9s9 2 11 9" fill="#e8d3a3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- INICIO DE SESIÓN -->
+<section id="view-entrar" class="view entrar" hidden>
+  <div class="entrar-card">
+    <img src="/sala/logo-reyes-poker.jpg" alt="Reyes Poker" class="entrar-logo">
+    <h1 class="sr-only">Reyes Poker</h1>
+    <p class="entrar-lema">Póker social con fichas virtuales. Precisión, calma y un poco de alquimia.</p>
+    <form id="entrar-form" class="entrar-form">
+      <div class="pestanas" role="tablist" aria-label="Forma de entrar">
+        <button type="button" role="tab" class="pestana" aria-selected="true" data-modo="invitado">Invitado</button>
+        <button type="button" role="tab" class="pestana" aria-selected="false" data-modo="entrar">Iniciar sesión</button>
+        <button type="button" role="tab" class="pestana" aria-selected="false" data-modo="registro">Crear cuenta</button>
+      </div>
+      <div class="campos" id="campos-cuenta" hidden>
+        <label>Usuario <input id="entrar-usuario" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+"></label>
+        <label>Contraseña <input id="entrar-clave" type="password" autocomplete="current-password" maxlength="200"></label>
+        <p class="nota" id="nota-clave" hidden>Mínimo 10 caracteres.</p>
+      </div>
+      <label class="check" id="fila-edad">
+        <input type="checkbox" id="entrar-edad">
+        <span>Confirmo que tengo <strong>18 años o más</strong> y entiendo que las fichas son virtuales:
+          no tienen valor real, no se pueden canjear por dinero ni transferir.</span>
+      </label>
+      <p class="error" id="entrar-error" role="alert"></p>
+      <button class="btn gold" type="submit" id="entrar-boton">Entrar como invitado</button>
+      <p class="nota" id="entrar-nota">Como invitado recibes 10.000 fichas de bienvenida. Con una cuenta conservas tus fichas y tu historial en cualquier dispositivo.</p>
+    </form>
+    <p class="aviso-ia"><span class="bot-tag">BOT</span> Juegas contra <strong>bots de IA</strong>, siempre marcados como BOT; en una mesa también pueden coincidir otras personas.
+      Las fichas son <strong>virtuales</strong>: no se pueden canjear por dinero ni transferir. <a href="#/normas">Normas y avisos</a></p>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="view-lobby" class="view" hidden>
+  <header class="topbar">
+    <a class="marca" href="#/lobby" aria-label="Reyes Poker, inicio">
+      <svg class="emblema" aria-hidden="true"><use href="#emblem"/></svg>
+      <span><strong>REYES</strong> POKER</span>
+    </a>
+    <div class="topbar-der">
+      <span class="saldo" id="saldo" aria-label="Tus fichas"></span>
+      <a class="btn ghost small" href="#/tienda">Tienda</a>
+      <span class="usuario" id="usuario"></span>
+      <button class="btn ghost small" id="salir">Salir</button>
+    </div>
+  </header>
+
+  <main class="lobby">
+    <p class="aviso-ia"><span class="bot-tag">BOT</span> Los rivales marcados como BOT son <strong>programas de IA, no personas</strong>.
+      Las fichas son virtuales: sin valor, no se canjean por dinero ni se transfieren. <a href="#/normas">Normas y avisos</a></p>
+    <div id="aviso-mesa" aria-live="polite"></div>
+
+    <section class="destacado" aria-labelledby="destacado-titulo">
+      <div class="destacado-texto">
+        <p class="sobretitulo">Mesas Péndulo · Cash</p>
+        <h2 id="destacado-titulo">Siéntate cuando quieras. Levántate cuando quieras.</h2>
+        <p>Texas Hold'em No-Limit contra bots con dificultad fija y publicada. Cada bot lleva su insignia: aquí nadie finge ser quien no es.</p>
+        <div class="acciones">
+          <button class="btn gold" data-ir-categoria="cash">Jugar ahora</button>
+          <a class="btn ghost" href="#como-funciona">Cómo funcionan los bots</a>
+        </div>
+      </div>
+      <div class="destacado-ilustracion" aria-hidden="true">
+        <svg viewBox="0 0 320 200">
+          <ellipse cx="160" cy="120" rx="140" ry="62" fill="#0c3b29" stroke="url(#g-gold)" stroke-width="6"/>
+          <ellipse cx="160" cy="120" rx="118" ry="47" fill="none" stroke="#1d6b4a" stroke-width="1.5"/>
+          <g class="pendulo">
+            <line x1="160" y1="0" x2="160" y2="86" stroke="#c9a45c" stroke-width="2"/>
+            <circle cx="160" cy="92" r="9" fill="url(#g-gold)"/>
+          </g>
+          <g transform="translate(118 104)"><rect width="22" height="30" rx="3" fill="#f4ecdc"/><text x="5" y="19" font-size="13" fill="#b3261e" font-family="Georgia">A</text></g>
+          <g transform="translate(144 102)"><rect width="22" height="30" rx="3" fill="#f4ecdc"/><text x="5" y="19" font-size="13" fill="#111" font-family="Georgia">K</text></g>
+          <g transform="translate(170 104)"><rect width="22" height="30" rx="3" fill="#f4ecdc"/><text x="5" y="19" font-size="13" fill="#b3261e" font-family="Georgia">Q</text></g>
+          <g transform="translate(214 128)" fill="url(#g-gold)"><ellipse cx="10" cy="10" rx="10" ry="4"/><ellipse cx="10" cy="6" rx="10" ry="4"/><ellipse cx="10" cy="2" rx="10" ry="4"/></g>
+        </svg>
+      </div>
+    </section>
+
+    <h2 class="seccion-titulo">Modalidades</h2>
+    <div class="categorias" role="tablist" aria-label="Modalidades de juego" id="categorias"></div>
+
+    <section class="mesas" aria-labelledby="mesas-titulo">
+      <div class="mesas-cabecera">
+        <h2 id="mesas-titulo" class="seccion-titulo">Mesas</h2>
+        <div class="filtros" role="group" aria-label="Filtros">
+          <label>Ciegas
+            <select id="f-ciegas"><option value="">Todas</option></select>
+          </label>
+          <label>Nivel de los bots
+            <select id="f-nivel"><option value="">Todos</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="f-abiertas"> Solo mesas disponibles</label>
+        </div>
+      </div>
+      <p class="categoria-desc" id="categoria-desc"></p>
+      <div id="lista-mesas" class="lista-mesas"></div>
+    </section>
+
+    <section id="como-funciona" class="como-funciona">
+      <h2 class="seccion-titulo">Cómo funcionan los bots</h2>
+      <div class="niveles" id="niveles"></div>
+      <p class="nota">Los bots juegan solo con lo que ve su asiento: nunca conocen tus cartas ni las del mazo.
+        No se adaptan a ti: cada mesa tiene una dificultad fija.</p>
+    </section>
+  </main>
+</section>
+
+<!-- TIENDA -->
+<section id="view-tienda" class="view" hidden>
+  <header class="topbar">
+    <a class="btn ghost small" href="#/lobby">← Lobby</a>
+    <div class="mesa-info"><strong>Tienda</strong>Fichas virtuales y cosméticos</div>
+    <span class="saldo" id="saldo-tienda" aria-label="Tus fichas"></span>
+  </header>
+  <main class="lobby">
+    <p class="aviso-ia">Las fichas son <strong>virtuales</strong>: solo sirven para jugar en Reyes Poker. No se pueden canjear por dinero
+      ni por premios, retirar ni transferir a otras personas. Los cosméticos no dan ninguna ventaja en el juego. <a href="#/normas">Normas y avisos</a></p>
+    <p class="aviso-tienda" id="tienda-aviso" role="status" hidden></p>
+    <section aria-labelledby="t-gratis">
+      <h2 id="t-gratis" class="seccion-titulo">Fichas gratis</h2>
+      <div class="gratis">
+        <ul id="t-reglas" class="reglas"></ul>
+        <div class="acciones">
+          <button class="btn gold" id="t-diario">Recoger bono diario</button>
+          <button class="btn ghost" id="t-rescate">Pedir rescate</button>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="t-cosmeticos">
+      <h2 id="t-cosmeticos" class="seccion-titulo">Cosméticos</h2>
+      <p class="nota">Solo cambian el aspecto: ningún cosmético da ventaja en el juego. Tu avatar y tu atuendo los ven los demás en la mesa; el fieltro y el dorso de las cartas, solo tú.</p>
+      <div id="t-items"></div>
+    </section>
+    <section aria-labelledby="t-paquetes">
+      <h2 id="t-paquetes" class="seccion-titulo">Paquetes de fichas</h2>
+      <p class="nota" id="t-pagos-nota"></p>
+      <div class="paquetes" id="t-packs"></div>
+    </section>
+    <section aria-labelledby="t-mov">
+      <h2 id="t-mov" class="seccion-titulo">Movimientos de tu cartera</h2>
+      <div class="table-wrap"><table class="movimientos" id="t-movimientos"></table></div>
+    </section>
+  </main>
+</section>
+
+<!-- MESA -->
+<section id="view-mesa" class="view mesa-vista" hidden>
+  <header class="topbar">
+    <a class="btn ghost small" href="#/lobby">← Lobby</a>
+    <div class="mesa-info" id="mesa-info"></div>
+    <button class="btn ghost small" id="levantarse">Levantarse</button>
+  </header>
+  <main class="mesa-main">
+    <div class="mesa" id="mesa">
+      <div class="fieltro">
+        <div class="centro">
+          <div class="bote" id="bote" aria-live="off"></div>
+          <div class="comunitarias" id="comunitarias" aria-label="Cartas comunitarias"></div>
+          <div class="fase" id="fase"></div>
+        </div>
+      </div>
+      <div id="asientos"></div>
+    </div>
+    <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
+    <p class="sr-only" id="anuncio" aria-live="polite"></p>
+    <p class="aviso-red" id="aviso-red" role="status" hidden></p>
+    <section class="chat" aria-labelledby="chat-titulo">
+      <div class="chat-cabecera"><h2 id="chat-titulo">Chat de la mesa</h2>
+        <label class="check"><input type="checkbox" id="chat-ocultar"> Ocultar chat</label></div>
+      <ol id="chat-lista" class="chat-lista" aria-live="polite"></ol>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-texto" maxlength="200" autocomplete="off" aria-label="Mensaje para la mesa" placeholder="Escribe a la mesa (sin enlaces)">
+        <button class="btn gold small">Enviar</button>
+      </form>
+      <p class="nota">Los bots no leen ni escriben en el chat. Puedes bloquear o denunciar a cualquier persona desde sus mensajes.</p>
+    </section>
+    <details class="registro">
+      <summary>Acciones de la mano</summary>
+      <ol id="registro"></ol>
+    </details>
+  </main>
+</section>
+
+<!-- NORMAS Y AVISOS -->
+<section id="view-normas" class="view" hidden>
+  <header class="topbar">
+    <a class="btn ghost small" href="#/lobby">← Volver</a>
+    <div class="mesa-info"><strong>Normas y avisos</strong>Reyes Poker</div><span></span>
+  </header>
+  <main class="lobby normas">
+    <h2 class="seccion-titulo">Bots de IA</h2>
+    <p>La mayoría de tus rivales son <strong>bots: programas de inteligencia artificial</strong>. Siempre llevan la insignia <span class="bot-tag">BOT</span>,
+      un avatar de engranaje y un nivel publicado (Contrapeso I, II o III). Nunca se presentan como personas, no ven tus cartas
+      ni las del mazo y no se adaptan a ti: cada mesa tiene una dificultad fija. En una mesa también pueden coincidir otras personas.</p>
+    <h2 class="seccion-titulo">Fichas virtuales</h2>
+    <p>Las fichas <strong>no tienen valor</strong>: no se pueden canjear por dinero ni por premios, no se pueden retirar y no se pueden
+      transferir a otras personas. Los premios de Sit &amp; Go también son fichas virtuales. Puedes conseguir fichas gratis cada día en la Tienda.</p>
+    <h2 class="seccion-titulo">Edad</h2>
+    <p>Reyes Poker es solo para mayores de 18 años.</p>
+    <h2 class="seccion-titulo">Normas de conducta</h2>
+    <ul>
+      <li>Respeta a las demás personas en el chat: nada de insultos, acoso, spam ni enlaces.</li>
+      <li>Una persona, una cuenta. No se permite jugar con varias cuentas ni ponerse de acuerdo para pasar fichas a otra cuenta.</li>
+      <li>No uses programas que jueguen por ti.</li>
+    </ul>
+    <h2 class="seccion-titulo">Bloquear y denunciar</h2>
+    <p>En el chat de la mesa, junto a cada mensaje de otra persona, puedes <strong>bloquearla</strong> (dejas de ver sus mensajes) o
+      <strong>denunciarla</strong>. Las denuncias las revisa el equipo de moderación, que puede silenciar el chat o suspender cuentas.</p>
+    <h2 class="seccion-titulo">Qué datos guardamos</h2>
+    <p>Tu nombre de usuario, tu contraseña cifrada (nunca en claro), tus manos, tus movimientos de fichas, tus mensajes de chat y un
+      registro de acciones para seguridad. De tu conexión solo guardamos un código cifrado, no tu dirección IP.</p>
+  </main>
+</section>
+
+<dialog id="dlg-denuncia" aria-labelledby="den-titulo">
+  <form method="dialog" id="den-form">
+    <h2 id="den-titulo">Denunciar</h2>
+    <p class="nota" id="den-quien"></p>
+    <label>Motivo
+      <select id="den-motivo">
+        <option value="chat">Lenguaje en el chat</option>
+        <option value="cheating">Trampas o colusión</option>
+        <option value="name">Nombre ofensivo</option>
+        <option value="other">Otro motivo</option>
+      </select>
+    </label>
+    <label>Detalles (opcional) <input id="den-detalle" maxlength="500"></label>
+    <p class="error" id="den-error" role="alert"></p>
+    <div class="acciones">
+      <button class="btn ghost" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn gold" value="ok">Enviar denuncia</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-entrar" aria-labelledby="dlg-titulo">
+  <form method="dialog" id="dlg-form">
+    <h2 id="dlg-titulo">Sentarse a la mesa</h2>
+    <p id="dlg-detalle" class="nota"></p>
+    <label for="dlg-buyin">Fichas con las que te sientas</label>
+    <div class="buyin">
+      <input type="range" id="dlg-rango">
+      <input type="number" id="dlg-buyin" required>
+    </div>
+    <p class="nota" id="dlg-saldo"></p>
+    <p class="error" id="dlg-error" role="alert"></p>
+    <div class="acciones">
+      <button class="btn ghost" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn gold" id="dlg-ok" value="ok">Sentarme</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/sala/sala.js"></script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POKER AI TRAINER</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar" aria-label="Secciones">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">♠</span><div><strong>POKER AI</strong><small>TRAINER</small></div></div>
+    <a href="#panel" data-section="panel">Panel principal</a>
+    <a href="#entrenador" data-section="entrenador">Entrenador</a>
+    <a href="#cerebro" data-section="cerebro">Cerebro</a>
+    <a href="#simulador" data-section="simulador">Simulador</a>
+    <a href="#mesa" data-section="mesa">Mesa activa</a>
+    <a href="#memoria" data-section="memoria">Memoria</a>
+    <a href="#estadisticas" data-section="estadisticas">Estadísticas</a>
+    <a href="#propuestas" data-section="propuestas">Propuestas de mejora <span id="badge-proposals" class="badge" hidden></span></a>
+    <a href="#historial" data-section="historial">Historial</a>
+    <div class="sidebar-foot">
+      <div class="job" id="job" aria-live="polite"></div>
+      <small class="muted">Solo simulación local. Sin dinero real.</small>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- 1. PANEL PRINCIPAL -->
+    <section id="panel" class="view">
+      <header class="view-head"><h1>Panel principal</h1><p class="muted">Estado de la IA y resumen de todo lo aprendido.</p></header>
+      <div class="kpis" id="panel-kpis"></div>
+      <div class="grid-2">
+        <div class="card"><h2>Evolución en simulaciones</h2><p class="muted small">Ciegas grandes acumuladas por la IA. EV ajustado = sin la suerte de los all-in.</p><div id="panel-evolution"></div></div>
+        <div class="card"><h2>Progreso de aprendizaje</h2><div id="panel-learning"></div></div>
+      </div>
+    </section>
+
+    <!-- 2. ENTRENADOR -->
+    <section id="entrenador" class="view" hidden>
+      <header class="view-head"><h1>Entrenador</h1><p class="muted">Enseña estrategias con frases. La IA pregunta si algo es ambiguo y avisa si contradice otra regla.</p></header>
+      <div class="card">
+        <form id="teach-form" class="stack">
+          <label for="teach-text">Instrucción</label>
+          <textarea id="teach-text" rows="3" placeholder="Cuando tenga una pareja de ases quiero que juegues agresivamente." required></textarea>
+          <div class="examples" id="teach-examples"></div>
+          <div class="row">
+            <label>Prioridad <input type="number" id="teach-priority" min="1" max="10" value="5"></label>
+            <label>Tipo
+              <select id="teach-kind">
+                <option value="">Detectar automáticamente</option>
+                <option value="mandatory">Obligatoria</option>
+                <option value="preference">Preferencia</option>
+                <option value="experimental">Experimental</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="teach-force"> Guardar aunque haya conflicto</label>
+            <button class="btn primary" type="submit">Enseñar</button>
+          </div>
+        </form>
+        <div id="teach-result" aria-live="polite"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Reglas aprendidas</h2>
+          <label>Si dos reglas chocan:
+            <select id="policy">
+              <option value="ask">Preguntarme</option>
+              <option value="priority">Gana la de mayor prioridad</option>
+              <option value="newest">Gana la más reciente</option>
+            </select>
+          </label>
+        </div>
+        <div id="rules-conflicts"></div>
+        <div class="table-wrap"><table class="table" id="rules-table"></table></div>
+      </div>
+    </section>
+
+    <!-- 3. CEREBRO -->
+    <section id="cerebro" class="view" hidden>
+      <header class="view-head"><h1>Cerebro</h1><p class="muted">Describe una situación y mira cómo la analiza la IA, paso a paso.</p></header>
+      <div class="grid-brain">
+        <form id="brain-form" class="card stack">
+          <h2>Situación</h2>
+          <label>Tus cartas <input id="b-hole" value="As Ks" placeholder="As Ks" required></label>
+          <label>Cartas comunitarias <input id="b-board" placeholder="vacío = preflop, p. ej. Kh 7s 2d"></label>
+          <div class="row">
+            <label>Posición <select id="b-position"></select></label>
+            <label>Jugadores <input type="number" id="b-players" min="2" max="9" value="3"></label>
+          </div>
+          <div class="row">
+            <label>Bote <input type="number" id="b-pot" min="0" value="150"></label>
+            <label>Para igualar <input type="number" id="b-call" min="0" value="50"></label>
+            <label>Stack <input type="number" id="b-stack" min="1" value="1000"></label>
+          </div>
+          <label>Acciones previas de rivales <input id="b-history" placeholder="raise, call"></label>
+          <div class="row">
+            <label>Tipo de rival <select id="b-opponent"></select></label>
+            <label>Simulaciones <input type="number" id="b-iter" min="100" max="20000" step="100" value="3000"></label>
+          </div>
+          <button class="btn primary" type="submit">Analizar</button>
+        </form>
+        <div id="brain-result" class="stack"><div class="card empty">El análisis aparecerá aquí.</div></div>
+      </div>
+    </section>
+
+    <!-- 4. SIMULADOR -->
+    <section id="simulador" class="view" hidden>
+      <header class="view-head"><h1>Simulador</h1><p class="muted">Mesas de 2 a 9 jugadores contra rivales simulados, y entrenamiento autónomo.</p></header>
+      <div class="grid-2">
+        <form id="sim-form" class="card stack">
+          <h2>Mesa</h2>
+          <div class="row">
+            <label>Jugadores <input type="number" id="s-players" min="2" max="9" value="6"></label>
+            <label>Manos <input type="number" id="s-hands" min="1" max="20000" value="500"></label>
+            <label>Semilla <input type="number" id="s-seed" min="0" value="0"></label>
+          </div>
+          <div id="s-rivals" class="rivals"></div>
+          <label>Precisión del cerebro (simulaciones por decisión) <input type="number" id="s-iter" min="30" max="2000" value="100"></label>
+          <button class="btn primary" type="submit">Simular</button>
+        </form>
+        <form id="train-form" class="card stack">
+          <h2>Entrenamiento autónomo</h2>
+          <p class="muted small">Q-learning con self-play, evaluación de estrategias y búsqueda de propuestas de mejora.</p>
+          <div class="row">
+            <label>Manos de entrenamiento <input type="number" id="t-hands" min="100" max="500000" value="20000"></label>
+            <label>Método
+              <select id="t-method"><option value="mc">Monte Carlo</option><option value="q">Q-learning</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <label>Jugadores por mesa <input type="number" id="t-players" min="2" max="9" value="6"></label>
+            <label>Manos por comparación <input type="number" id="t-deals" min="2" max="1000" value="150"></label>
+            <label class="check"><input type="checkbox" id="t-self" checked> Self-play</label>
+          </div>
+          <button class="btn primary" type="submit">Entrenar</button>
+        </form>
+      </div>
+      <div id="sim-result"></div>
+    </section>
+
+    <!-- MESA ACTIVA LOCAL -->
+    <section id="mesa" class="view" hidden>
+      <header class="view-head"><h1>Mesa activa</h1><p class="muted">Juega mano a mano contra rivales simulados en una mesa local.</p></header>
+      <form id="live-start-form" class="card stack">
+        <h2>Nueva mesa</h2>
+        <div class="row">
+          <label>Jugadores <input type="number" id="live-players" min="2" max="9" value="6"></label>
+          <label>Fichas iniciales <input type="number" id="live-stack" min="100" value="1000"></label>
+          <label>Estilo de los rivales <select id="live-profile"></select></label>
+          <button class="btn primary" type="submit">Iniciar mesa</button>
+        </div>
+      </form>
+      <div id="live-message" aria-live="polite"></div>
+      <div id="live-table"></div>
+    </section>
+
+    <!-- 5. MEMORIA -->
+    <section id="memoria" class="view" hidden>
+      <header class="view-head"><h1>Memoria</h1><p class="muted">Todo lo que la IA recuerda: tus instrucciones y las manos que jugó o analizó.</p></header>
+      <div class="card"><h2>Instrucciones del entrenador</h2><div class="table-wrap"><table class="table" id="mem-instructions"></table></div></div>
+      <div class="card">
+        <div class="card-head"><h2>Manos</h2>
+          <label>Tipo <select id="mem-mode"><option value="">Todas</option><option value="simulation">Simuladas</option><option value="analysis">Analizadas</option></select></label>
+        </div>
+        <div class="table-wrap"><table class="table" id="mem-hands"></table></div>
+        <div id="mem-detail"></div>
+      </div>
+    </section>
+
+    <!-- 6. ESTADÍSTICAS -->
+    <section id="estadisticas" class="view" hidden>
+      <header class="view-head"><h1>Estadísticas</h1><p class="muted">Rendimiento real del motor en las simulaciones guardadas.</p></header>
+      <div class="card"><h2>Evolución</h2><p class="muted small">Ciegas grandes acumuladas por la IA en manos simuladas.</p><div id="st-evolution"></div></div>
+      <div class="grid-2">
+        <div class="card"><h2>Rentabilidad por posición</h2><p class="muted small">BB/100 de la IA.</p><div id="st-position"></div></div>
+        <div class="card"><h2>Rentabilidad por tipo de mano</h2><p class="muted small">BB/100 de la IA.</p><div id="st-hand"></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><h2>Rentabilidad de cada regla</h2><p class="muted small">Ciegas grandes por vez aplicada (EV ajustado).</p><div id="st-rules"></div></div>
+        <div class="card"><h2>Evaluaciones de estrategias</h2><div class="table-wrap"><table class="table" id="st-sims"></table></div></div>
+      </div>
+      <div class="card"><h2>Errores detectados</h2><div class="table-wrap"><table class="table" id="st-errors"></table></div></div>
+    </section>
+
+    <!-- 7. PROPUESTAS -->
+    <section id="propuestas" class="view" hidden>
+      <header class="view-head"><h1>Propuestas de mejora</h1><p class="muted">La IA nunca cambia tus reglas por su cuenta. Tú decides cada propuesta.</p></header>
+      <div id="prop-pending" class="stack"></div>
+      <div class="card"><h2>Resueltas</h2><div class="table-wrap"><table class="table" id="prop-resolved"></table></div></div>
+    </section>
+
+    <!-- 8. HISTORIAL -->
+    <section id="historial" class="view" hidden>
+      <header class="view-head"><h1>Historial</h1><p class="muted">Reproduce paso a paso las manos simuladas.</p></header>
+      <div class="grid-history">
+        <div class="card"><h2>Manos</h2><div id="hist-list" class="hist-list"></div></div>
+        <div class="card" id="replay"><div class="empty">Elige una mano para reproducirla.</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="tooltip" class="tooltip" role="status" hidden></div>
+<script src="/charts.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,751 @@
+"""Mesas online con estado autoritativo en el servidor.
+
+El servidor tiene la baraja, las cartas, los stacks, el bote, el orden de turno, las acciones legales y el
+resultado. Un cliente solo puede pedir una acción cuando es su turno, citando el action_id vigente; el servidor
+la valida con las mismas reglas que el motor. Cada persona recibe solo sus cartas (las ajenas, en el showdown).
+
+Cada mesa juega en su propio hilo con el motor existente (Game.play); las personas esperan su turno con un
+tiempo límite y, si no responden, el servidor pasa o se retira por ellas.
+"""
+import json
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+
+from .. import analysis as A
+from .. import lobby as LOBBY
+from ..engine import Game, deal, format_history, seat_positions, shuffled_deck
+from .. import bots as BOTS
+from ..interactive import _Paced, legal_actions, validate_action
+from ..simulator import replay_json
+from ..tournament import RULES as SITGO_RULES, blinds_for_hand, next_button, record_eliminations
+from . import audit, db, ledger, moderation, strategies
+from .ledger import InsufficientChips
+
+
+class GameError(ValueError):
+    """Petición no válida (400)."""
+
+
+class TurnError(GameError):
+    """Acción fuera de turno, duplicada o caducada (409)."""
+
+
+@dataclass
+class Settings:
+    turn_seconds: float = 25.0      # tiempo para actuar
+    bot_delay: float = 0.6          # pausa de los bots, para poder seguir la mano
+    hand_pause: float = 2.5         # pausa entre manos, para ver el resultado
+    sitgo_fill_seconds: float = 20  # espera de otros jugadores antes de completar el Sit & Go con bots
+    max_timeouts: int = 2           # turnos seguidos sin responder antes de levantar a la persona (cash)
+    one_connection_per_table: bool = True  # anticolusión: dos cuentas de la misma conexión, nunca en la misma mesa
+
+
+class _Empty:
+    """Asiento vacío o eliminado: el motor nunca le da el turno (stack 0)."""
+
+    def act(self, obs):
+        raise RuntimeError("Un asiento vacío no puede actuar")
+
+    def end_hand(self, result, seat):
+        pass
+
+
+class Seat:
+    def __init__(self, user=None, bot_id=None, agent=None, stack=0, session_id=None, entry_id=None):
+        self.user, self.bot_id, self.agent, self.stack = user, bot_id, agent, stack
+        self.session_id, self.entry_id = session_id, entry_id
+        self.leaving = False
+        self.timeouts = 0
+
+    @property
+    def is_bot(self):
+        return self.user is None
+
+
+class _Logged:
+    """Envuelve un bot y anota cada decisión con la explicación que da su propio agente."""
+
+    def __init__(self, table, seat_no, bot_id, agent):
+        self.table, self.seat_no, self.bot_id, self.agent = table, seat_no, bot_id, agent
+
+    def act(self, obs):
+        choice = self.agent.act(obs)
+        self.table.decisions.append({"seat": self.seat_no, "bot_id": self.bot_id, "street": obs.street,
+                                     "to_call": obs.to_call, "pot": obs.pot,
+                                     "info": dict(getattr(self.agent, "last", None) or {})})
+        return choice
+
+    def end_hand(self, result, seat):
+        self.agent.end_hand(result, seat)
+
+
+class _Human:
+    def __init__(self, table, seat_no):
+        self.table, self.seat_no = table, seat_no
+
+    def act(self, obs):
+        return self.table._wait_for_human(self.seat_no, obs)
+
+    def end_hand(self, result, seat):
+        pass
+
+
+class OnlineTable:
+    def __init__(self, table_id, catalog, settings, db_path, registry):
+        self.id, self.catalog, self.settings, self.db_path, self.registry = table_id, catalog, settings, db_path, registry
+        self.mode, self.variant = catalog["mode"], catalog["variant"]
+        self.n = catalog["seats"]
+        self.seats = [None] * self.n
+        self.cond = threading.Condition(threading.RLock())
+        self.rng = secrets.SystemRandom()
+        self.base_blinds = (catalog["small_blind"], catalog["big_blind"])
+        self.blinds = self.base_blinds
+        self.button = self.rng.randrange(self.n)
+        self.hand_no = 0
+        self.status = "waiting"          # waiting | playing | between | finished | closed
+        self.pending, self.reply, self.action_seq = None, None, 0
+        self.events, self.result, self.holes, self.hand_start = [], None, {}, [0] * self.n
+        self.join_queue = []             # personas que se sientan al acabar la mano en curso
+        self.places = {}
+        self.thread = None
+        self.fill_timer = None
+        # Orden de cerrojos: registry.lock y después table.cond, nunca al revés. Por eso las devoluciones de fichas
+        # (que toman registry.lock) se apuntan aquí con cond tomado y se pagan al soltarlo, en _pay_out.
+        self.payouts = []
+        self.chat = []                    # últimos mensajes del chat de la mesa (el historial completo está en la base)
+
+    # ------------------------------------------------------------ consultas
+    def shares_connection(self, user):
+        """Anticolusión: ¿hay ya en la mesa otra cuenta desde la misma conexión?"""
+        h = user.get("ip_hash")
+        if not self.settings.one_connection_per_table:
+            return False
+        people = [s.user for s in self.seats if s and s.user] + [s.user for s in self.join_queue]
+        return bool(h) and any(u.get("ip_hash") == h and u["id"] != user["id"] for u in people)
+
+    def humans(self):
+        return [s for s in self.seats if s and not s.is_bot]
+
+    def seat_of(self, user_id):
+        return next((i for i, s in enumerate(self.seats) if s and s.user and s.user["id"] == user_id), None)
+
+    def occupancy(self):
+        with self.cond:
+            humans = len(self.humans()) + len(self.join_queue)
+            bots = sum(1 for s in self.seats if s and s.is_bot)
+            return {"humans": humans, "bots": bots, "status": self.status}
+
+    # ------------------------------------------------------------ entrar y salir (llamado desde la API)
+    def add_cash_player(self, user, stack, session_id):
+        with self.cond:
+            if self.status in ("finished", "closed"):
+                raise GameError("La mesa está cerrada")
+            if len(self.humans()) + len(self.join_queue) >= self.n:
+                raise GameError("La mesa está llena")
+            self.join_queue.append(Seat(user=user, stack=stack, session_id=session_id))
+            if self.thread is None:
+                self._start()
+            self._notify()
+
+    def register_sitgo(self, user, entry_id):
+        with self.cond:
+            if self.status != "waiting":
+                raise GameError("El torneo ya empezó")
+            free = [i for i, s in enumerate(self.seats) if s is None]
+            self.seats[free[0]] = Seat(user=user, stack=SITGO_RULES["starting_stack"], entry_id=entry_id)
+            if not [i for i, s in enumerate(self.seats) if s is None]:
+                self._start()
+            elif self.fill_timer is None:
+                self.fill_timer = threading.Timer(self.settings.sitgo_fill_seconds, self._fill_and_start)
+                self.fill_timer.daemon = True
+                self.fill_timer.start()
+            self._notify()
+
+    def unregister_sitgo(self, user_id):
+        with self.cond:
+            if self.status != "waiting":
+                raise GameError("El torneo ya empezó: no puedes retirar la inscripción")
+            seat = self.seat_of(user_id)
+            if seat is None:
+                raise GameError("No estás inscrito en este torneo")
+            entry = self.seats[seat].entry_id
+            self.seats[seat] = None
+            if not self.humans() and self.fill_timer:
+                self.fill_timer.cancel()
+                self.fill_timer = None
+            self._notify()
+            return entry
+
+    def request_leave(self, user_id):
+        """Cash: te levantas al acabar la mano (o ya, si no estás jugándola). Sit & Go: te retiras del torneo."""
+        queued, status = self._request_leave(user_id)
+        if queued:
+            self.registry._cash_out(queued, self.id)
+            return "left"
+        return status
+
+    def _request_leave(self, user_id):
+        with self.cond:
+            queued = next((s for s in self.join_queue if s.user["id"] == user_id), None)
+            if queued:
+                self.join_queue.remove(queued)
+                return queued, "left"
+            seat = self.seat_of(user_id)
+            if seat is None:
+                raise GameError("No estás sentado en esta mesa")
+            self.seats[seat].leaving = True
+            if self.pending and self.pending["seat"] == seat:
+                self.cond.notify_all()  # deja de esperar su acción: el servidor se retira por él
+            self._notify()
+            return None, "leaving"
+
+    def submit(self, user_id, action_id, action, amount=0):
+        with self.cond:
+            p = self.pending
+            seat = self.seat_of(user_id)
+            if p is None or seat is None or p["seat"] != seat:
+                raise TurnError("No es tu turno")
+            if action_id != p["action_id"] or self.reply is not None:
+                raise TurnError("Acción duplicada o caducada")
+            try:
+                self.reply = validate_action(p["obs"], action, amount)
+            except ValueError as exc:
+                raise GameError(str(exc))
+            self.cond.notify_all()
+
+    # ------------------------------------------------------------ bucle de juego (hilo de la mesa)
+    def _start(self):
+        self.thread = threading.Thread(target=self._run, name=f"mesa-{self.id}", daemon=True)
+        self.thread.start()
+
+    def _fill_and_start(self):
+        with self.cond:
+            if self.status == "waiting" and self.thread is None and self.humans():
+                self._start()
+
+    def _fill_bots(self):
+        bot_ids = self.registry.lineup(self.catalog)
+        for i, seat in enumerate(self.seats):
+            if seat is None:
+                bot_id = bot_ids[i % len(bot_ids)]
+                stack = SITGO_RULES["starting_stack"] if self.mode == "sitgo" else self.catalog["max_buy_in"]
+                agent = _Logged(self, i, bot_id, self.registry.make_bot(bot_id, self.variant, self.rng))
+                if self.settings.bot_delay:
+                    agent = _Paced(agent, self.settings.bot_delay)
+                self.seats[i] = Seat(bot_id=bot_id, agent=agent, stack=stack)
+
+    def _between_hands(self):
+        """Aplica salidas, entradas, recompras de bots y bots de relleno. Devuelve False si la mesa termina."""
+        humans = [s for s in self.seats if s and not s.is_bot]
+        if humans:  # la moderación trabaja en otro proceso: una cuenta suspendida se levanta al acabar la mano
+            with db.connect(self.db_path) as conn:
+                for seat in humans:
+                    if not seat.leaving and moderation.sanctions(conn, seat.user["id"])["banned"]:
+                        seat.leaving = True
+        if self.mode == "cash":
+            for i, seat in enumerate(self.seats):
+                if seat and not seat.is_bot and (seat.leaving or seat.stack <= 0):
+                    self.payouts.append(seat)
+                    self.seats[i] = None
+            for seat in list(self.join_queue):  # una persona ocupa un asiento vacío o el de un bot
+                target = next((i for i, s in enumerate(self.seats) if s is None), None)
+                if target is None:
+                    target = next((i for i, s in enumerate(self.seats) if s and s.is_bot), None)
+                if target is None:
+                    break
+                self.seats[target] = seat
+                self.join_queue.remove(seat)
+            if not self.humans():
+                return False
+            for i, seat in enumerate(self.seats):
+                if seat and seat.is_bot and seat.stack < self.blinds[1]:
+                    seat.stack = self.catalog["max_buy_in"]  # el bot recompra
+            self._fill_bots()
+            self.button = (self.button + 1) % self.n if self.hand_no else self.button
+            return True
+        # Sit & Go
+        if self.hand_no == 0:
+            self._fill_bots()
+            with db.transaction(self.db_path) as conn:
+                for s in self.humans():
+                    conn.execute("UPDATE sitgo_entries SET status = 'playing' WHERE id = ?", (s.entry_id,))
+        stacks = [s.stack for s in self.seats]
+        if sum(1 for x in stacks if x > 0) <= 1:
+            return False
+        if self.hand_no:
+            self.button = next_button(stacks, self.button)
+        self.blinds = blinds_for_hand(self.hand_no, *self.base_blinds, SITGO_RULES["double_every"])
+        return True
+
+    def _run(self):
+        try:
+            while True:
+                with self.cond:
+                    playing = self._between_hands()
+                self._pay_out()
+                if not playing:
+                    break
+                with self.cond:
+                    agents = [(_Human(self, i) if not s.is_bot else s.agent) if s and s.stack > 0 else _Empty()
+                              for i, s in enumerate(self.seats)]
+                    stacks = [s.stack if s else 0 for s in self.seats]
+                    game = Game(small_blind=self.blinds[0], big_blind=self.blinds[1], variant=self.variant)
+                    deck = shuffled_deck(self.rng)
+                    self.holes, _ = deal(deck, stacks, game.hole_count)
+                    self.hand_start = stacks
+                    self.hand_no += 1
+                    self.events, self.result, self.status = [], None, "playing"
+                    self.decisions = []
+                    self._notify()
+                res = game.play(agents, deck, button=self.button, rng=self.rng, stacks=stacks,
+                                on_action=self._on_action)
+                with self.cond:
+                    for i, seat in enumerate(self.seats):
+                        if seat:
+                            seat.stack = stacks[i] + res.net[i]
+                    self.result, self.status, self.button = res, "between", res.button
+                    if self.mode == "sitgo":
+                        record_eliminations(self.places, stacks, [s.stack if s else 0 for s in self.seats])
+                    self._persist_hand(res)
+                    self._notify()
+                time.sleep(self.settings.hand_pause)
+            self._finish()
+        except Exception as exc:  # una mesa rota no debe tumbar el servidor ni perder fichas
+            with self.cond:
+                self.status, self.error = "closed", str(exc)
+            self._pay_out()
+            for seat in [s for s in self.seats if s and not s.is_bot] + self.join_queue:
+                self.registry._cash_out(seat, self.id)
+            self.registry._table_closed(self)
+            raise
+
+    def _finish(self):
+        with self.cond:
+            if self.mode == "sitgo":
+                self.status = "finished"
+                self.registry._sitgo_finished(self)
+            else:
+                self.status = "closed"
+                self.payouts.extend(self.join_queue)
+                self.join_queue = []
+            self._notify()
+        self._pay_out()
+        self.registry._table_closed(self)
+
+    def _pay_out(self):
+        """Devuelve a la cartera las fichas de quien dejó la mesa. Se llama sin cond tomado (ver self.payouts)."""
+        with self.cond:
+            seats, self.payouts = self.payouts, []
+        for seat in seats:
+            self.registry._cash_out(seat, self.id)
+
+    def _on_action(self, event):
+        with self.cond:
+            self.events.append(event)
+            self._notify()
+
+    def _wait_for_human(self, seat_no, obs):
+        with self.cond:
+            seat = self.seats[seat_no]
+            auto = validate_action(obs, "check" if obs.to_call == 0 else "fold")
+            if seat.leaving:
+                return auto
+            self.action_seq += 1
+            deadline = time.monotonic() + self.settings.turn_seconds
+            self.pending = {"seat": seat_no, "obs": obs, "action_id": self.action_seq, "deadline": deadline}
+            self.reply = None
+            self._notify()
+            while self.reply is None and not seat.leaving:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cond.wait(left)
+            answer = self.reply
+            if answer is None:
+                answer = auto
+                if not seat.leaving:
+                    seat.timeouts += 1
+                    with db.transaction(self.db_path) as conn:
+                        audit.log(conn, "game.timeout", actor="system", target_user_id=seat.user["id"], table_id=self.id,
+                                  details={"hand": self.hand_no, "auto": answer[0].value})
+                    if self.mode == "cash" and seat.timeouts >= self.settings.max_timeouts:
+                        seat.leaving = True  # dos turnos sin responder: se levanta al acabar la mano
+            else:
+                seat.timeouts = 0
+            self.pending, self.reply = None, None
+            return answer
+
+    def _persist_hand(self, res):
+        names = [self._name(i) for i in range(self.n)]
+        # cada decisión de bot se empareja con la acción final que aplicó el motor (mismo asiento, mismo orden)
+        final = {}
+        for seat, _street, action, chips, _tc in res.log:
+            final.setdefault(seat, []).append((action.value, chips))
+        with db.transaction(self.db_path) as conn:
+            hand_id = conn.execute(
+                "INSERT INTO hands (table_id, hand_no, variant, mode, history, replay) VALUES (?, ?, ?, ?, ?, ?)",
+                (self.id, self.hand_no, self.variant, self.mode, format_history(res, names),
+                 replay_json(res, names))).lastrowid
+            for d in self.decisions:
+                action, chips = final[d["seat"]].pop(0)
+                conn.execute("INSERT INTO bot_decisions (hand_id, seat, bot_id, street, action, chips, to_call, pot, info)"
+                             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                             (hand_id, d["seat"], d["bot_id"], d["street"], action, chips, d["to_call"], d["pot"],
+                              json.dumps(d["info"], ensure_ascii=False, default=str)))
+            for i, seat in enumerate(self.seats):
+                if seat and not seat.is_bot and self.hand_start[i] > 0:
+                    conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net) VALUES (?, ?, ?, ?)",
+                                 (hand_id, seat.user["id"], i, res.net[i]))
+                elif seat and seat.is_bot and self.hand_start[i] > 0:
+                    conn.execute("INSERT INTO bot_results (hand_id, seat, bot_id, net, big_blind) VALUES (?, ?, ?, ?, ?)",
+                                 (hand_id, i, seat.bot_id, res.net[i], self.blinds[1]))
+                    if seat.session_id:  # el stack queda guardado tras cada mano
+                        conn.execute("UPDATE table_sessions SET stack = ? WHERE id = ?", (seat.stack, seat.session_id))
+
+    def _notify(self):
+        self.registry._notify(self.id)
+
+    # ------------------------------------------------------------ vista de cada persona
+    def _name(self, i):
+        seat = self.seats[i]
+        if seat is None:
+            return "Libre"
+        return seat.user["display_name"] if seat.user else f"Bot {i + 1}"
+
+    def view(self, user_id, blocked=(), hidden=()):
+        """Vista de una persona. blocked: personas cuyo chat no quiere ver; hidden: mensajes ocultados por moderación."""
+        with self.cond:
+            me = self.seat_of(user_id)
+            queued = any(s.user["id"] == user_id for s in self.join_queue)
+            event = self.events[-1] if self.events else None
+            p = self.pending
+            my_turn = bool(p and me is not None and p["seat"] == me and self.reply is None)
+            obs = p["obs"] if my_turn else None
+            res = self.result if self.status in ("between", "finished", "closed") else None
+            stacks = [s.stack if s else 0 for s in self.seats]
+            live_stacks = event["stacks"] if event and not res else stacks
+            bets = event["bets"] if event and not res else [0] * self.n
+            folded = event["folded"] if event and not res else [s == 0 for s in self.hand_start]
+            positions = event["positions"] if event else seat_positions(
+                self.hand_start if any(self.hand_start) else [1] * self.n, self.button)[1]
+            board = list(event["board"]) if event and not res else []
+            if p:
+                board = list(p["obs"].board)
+            if res:
+                board = res.board if res.showdown else board
+            players = []
+            for i, seat in enumerate(self.seats):
+                hole = None
+                if res and res.showdown and not res.folded[i] and res.holes[i]:
+                    hole = [A.card_str(c) for c in res.holes[i]]
+                elif i == me and i in self.holes and self.hand_start[i] > 0:
+                    hole = [A.card_str(c) for c in self.holes[i]]
+                players.append({
+                    "seat": i, "name": self._name(i), "empty": seat is None, "bot": bool(seat and seat.is_bot),
+                    "style": BOTS.label(seat.bot_id, self.registry.roster) if seat and seat.is_bot else None,
+                    "hero": i == me, "stack": live_stacks[i], "bet": bets[i], "folded": bool(folded[i]),
+                    "out": self.mode == "sitgo" and seat is not None and stacks[i] == 0 and self.hand_no > 0,
+                    "position": positions.get(i, "") if isinstance(positions, dict) else positions[i],
+                    "acting": bool(p and p["seat"] == i), "hole": hole,
+                    "player_id": seat.user["id"] if seat and seat.user else None,  # para bloquear o denunciar
+                    "leaving": bool(seat and seat.leaving),
+                    "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None})
+            return {
+                "started": True, "table_id": self.id, "catalog_id": self.catalog["id"], "mode": self.mode,
+                "variant": self.variant, "hole_cards": 4 if self.variant == "omaha" else 2,
+                "pot_limit": self.variant == "omaha", "blinds": list(self.blinds), "hand_number": self.hand_no,
+                "status": self.status, "my_seat": me, "queued": queued, "players": players,
+                "board": [A.card_str(c) for c in board],
+                "pot": (p["obs"].pot if p else event["pot"] if event and not res else 0),
+                "your_turn": my_turn, "action_id": p["action_id"] if my_turn else None,
+                "seconds_left": max(0.0, round(p["deadline"] - time.monotonic(), 1)) if p else None,
+                "to_call": obs.to_call if obs else 0, "min_raise": obs.min_raise if obs else 0,
+                "max_raise": (obs.stack if obs.max_raise is None else obs.max_raise) if obs else 0,
+                "hero_stack": obs.stack if obs else (stacks[me] if me is not None else 0),
+                "legal": legal_actions(obs) if obs else [],
+                "history": [{"seat": e["seat"], "name": self._name(e["seat"]), "position": e["positions"].get(e["seat"], ""),
+                             "street": e["street"], "action": e["action"], "chips": e["chips"]} for e in self.events],
+                "result": {"net": res.net, "showdown": res.showdown} if res else None,
+                "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
+                "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],
+            }
+
+    def _tournament_view(self, user_id):
+        rules = SITGO_RULES
+        hand = max(self.hand_no - 1, 0)
+        to_next = rules["double_every"] - hand % rules["double_every"]
+        me = self.seat_of(user_id)
+        registered = sum(1 for s in self.seats if s and not s.is_bot)
+        return {"level": hand // rules["double_every"] + 1, "blinds": list(self.blinds),
+                "next_blinds": list(blinds_for_hand(hand + to_next, *self.base_blinds, rules["double_every"])),
+                "hands_to_next_level": to_next, "finished": self.status == "finished",
+                "places": self.places, "hero_place": self.places.get(me) if me is not None else None,
+                "registered": registered, "seats": self.n, "prize": self.catalog["prize"],
+                "fee": self.catalog["min_buy_in"]}
+
+
+class Registry:
+    """Todas las mesas en juego, la mesa de cada persona y las operaciones que tocan la cartera."""
+
+    def __init__(self, db_path, settings=None, bots_config=None):
+        self.db_path, self.settings = db_path, settings or Settings()
+        config = BOTS.load_config(bots_config)
+        self.roster, self.assignments = config["roster"], config["tables"]
+        self.rulesets, self.qtables = strategies.load_approved(db_path)
+        self._check_lineups()
+        self.tables, self.user_table = {}, {}
+        self.lock = threading.RLock()
+        self.counter = 0
+        self.notifier = None  # la API lo conecta al bucle asyncio de los WebSockets
+
+    # ------------------------------------------------------------ bots
+    def lineup(self, catalog):
+        return LOBBY.bot_profiles(catalog, self.assignments)
+
+    def make_bot(self, bot_id, variant, rng):
+        return BOTS.build_bot(bot_id, self.roster, variant, rng, self.rulesets, self.qtables)
+
+    def _check_lineups(self):
+        """Al arrancar: cada mesa solo tiene bots que saben jugar su variante y cuyas estrategias existen."""
+        import random
+        for table in LOBBY.TABLES:
+            for bot_id in set(self.lineup(table)):
+                self.make_bot(bot_id, table["variant"], random.Random(0))
+
+    # ------------------------------------------------------------ lobby
+    def lobby(self):
+        with self.lock:
+            live = list(self.tables.values())
+        out = LOBBY.catalog()
+        for t in out["tables"]:
+            humans = bots = 0
+            waiting = None
+            for table in live:
+                if table.catalog["id"] != t["id"] or table.status in ("finished", "closed"):
+                    continue
+                occ = table.occupancy()
+                humans += occ["humans"]
+                bots += occ["bots"]
+                if table.mode == "sitgo" and occ["status"] == "waiting":
+                    waiting = occ["humans"]
+            t["bot_lineup"] = sorted({BOTS.label(b, self.roster) for b in self.lineup(t)})
+            t.update({"humans": humans, "bots": bots, "occupied": min(t["seats"], humans + bots),
+                      "open": max(0, t["seats"] - humans - bots), "you_are_seated": False,
+                      "tables_running": sum(1 for x in live if x.catalog["id"] == t["id"]
+                                            and x.status not in ("finished", "closed")),
+                      "registered": waiting})
+        return out
+
+    # ------------------------------------------------------------ cash
+    def join_cash(self, user, catalog_id, buy_in):
+        catalog = self._catalog(catalog_id, buy_in)
+        if catalog["mode"] != "cash":
+            raise GameError("Para un Sit & Go usa la inscripción")
+        with self.lock:
+            self._ensure_free(user["id"])
+            with db.transaction(self.db_path) as conn:
+                session_id = conn.execute("INSERT INTO table_sessions (user_id, table_id, buy_in, stack) VALUES (?, ?, ?, ?)",
+                                          (user["id"], catalog_id, buy_in, buy_in)).lastrowid
+                ledger.post(conn, user["id"], -buy_in, "buy_in", ref=catalog_id, idem_key=f"buyin:{session_id}")
+            table = self._open_instance(catalog, lambda t: len(t.humans()) + len(t.join_queue) < t.n
+                                        and not t.shares_connection(user))
+            try:
+                table.add_cash_player(user, buy_in, session_id)
+            except GameError:
+                self._cash_out(Seat(user=user, stack=buy_in, session_id=session_id), catalog_id)
+                raise
+            self.user_table[user["id"]] = table.id
+            return table
+
+    def _cash_out(self, seat, table_id):
+        """Devuelve a la cartera las fichas de la mesa y cierra la sesión (idempotente)."""
+        with db.transaction(self.db_path) as conn:
+            row = conn.execute("SELECT closed_at FROM table_sessions WHERE id = ?", (seat.session_id,)).fetchone()
+            if row is None or row["closed_at"]:
+                return
+            if seat.stack > 0:
+                ledger.post(conn, seat.user["id"], seat.stack, "cash_out", ref=table_id,
+                            idem_key=f"cashout:{seat.session_id}")
+            conn.execute("UPDATE table_sessions SET stack = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?",
+                         (seat.stack, seat.session_id))
+        with self.lock:
+            if self.user_table.get(seat.user["id"]) == table_id or table_id not in self.tables:
+                self.user_table.pop(seat.user["id"], None)
+        self._notify(table_id, seat.user["id"])
+
+    # ------------------------------------------------------------ Sit & Go
+    def register_sitgo(self, user, catalog_id):
+        catalog = self._catalog(catalog_id, LOBBY.TABLE_BY_ID.get(catalog_id, {}).get("min_buy_in", 0))
+        if catalog["mode"] != "sitgo":
+            raise GameError("Esta mesa no es un Sit & Go")
+        with self.lock:
+            self._ensure_free(user["id"])
+            table = self._open_instance(catalog, lambda t: t.status == "waiting" and any(s is None for s in t.seats)
+                                        and not t.shares_connection(user))
+            fee = catalog["min_buy_in"]
+            with db.transaction(self.db_path) as conn:
+                entry_id = conn.execute(
+                    "INSERT INTO sitgo_entries (sitgo_id, catalog_id, user_id, fee, status) VALUES (?, ?, ?, ?, 'registered')",
+                    (table.id, catalog_id, user["id"], fee)).lastrowid
+                ledger.post(conn, user["id"], -fee, "sitgo_fee", ref=table.id, idem_key=f"sitgo:{entry_id}:fee")
+            table.register_sitgo(user, entry_id)
+            self.user_table[user["id"]] = table.id
+            return table
+
+    def unregister_sitgo(self, user):
+        table = self.table_of(user["id"])
+        if table is None or table.mode != "sitgo":
+            raise GameError("No estás inscrito en ningún Sit & Go")
+        entry_id = table.unregister_sitgo(user["id"])
+        self._refund_entry(entry_id)
+        with self.lock:
+            self.user_table.pop(user["id"], None)
+
+    def _refund_entry(self, entry_id):
+        with db.transaction(self.db_path) as conn:
+            e = conn.execute("SELECT * FROM sitgo_entries WHERE id = ?", (entry_id,)).fetchone()
+            if e and e["status"] in ("registered", "playing"):
+                ledger.post(conn, e["user_id"], e["fee"], "sitgo_refund", ref=e["sitgo_id"],
+                            idem_key=f"sitgo:{entry_id}:refund")
+                conn.execute("UPDATE sitgo_entries SET status = 'refunded' WHERE id = ?", (entry_id,))
+
+    def _sitgo_finished(self, table):
+        """Puestos finales y premio en fichas virtuales para quien gana (si es una persona)."""
+        prize = table.catalog["prize"]
+        with db.transaction(self.db_path) as conn:
+            for i, seat in enumerate(table.seats):
+                if not seat or seat.is_bot:
+                    continue
+                place = table.places.get(i)
+                won = place == 1
+                conn.execute("UPDATE sitgo_entries SET status = 'finished', place = ?, prize = ? WHERE id = ?",
+                             (place, prize if won else 0, seat.entry_id))
+                if won:
+                    ledger.post(conn, seat.user["id"], prize, "sitgo_prize", ref=table.id,
+                                idem_key=f"sitgo:{seat.entry_id}:prize")
+
+    # ------------------------------------------------------------ comunes
+    def leave(self, user):
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("No estás en ninguna mesa")
+        if table.mode == "sitgo" and table.status == "waiting":
+            self.unregister_sitgo(user)
+            return "left"
+        if table.mode == "sitgo" and table.status == "finished":
+            with self.lock:
+                self.user_table.pop(user["id"], None)
+            return "left"
+        status = table.request_leave(user["id"])
+        if table.mode == "sitgo":  # su asiento se retira solo hasta quedar eliminado; él ya puede ir a otra mesa
+            with self.lock:
+                self.user_table.pop(user["id"], None)
+            return "left"
+        return status
+
+    def table_of(self, user_id):
+        with self.lock:
+            tid = self.user_table.get(user_id)
+            return self.tables.get(tid) if tid else None
+
+    def act(self, user, action_id, action, amount=0):
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("No estás en ninguna mesa")
+        try:
+            table.submit(user["id"], action_id, action, amount)
+        except GameError as exc:
+            with db.transaction(self.db_path) as conn:
+                audit.log(conn, "game.action_rejected", actor_user_id=user["id"], table_id=table.id,
+                          details={"action_id": action_id, "action": action, "amount": amount, "error": str(exc)})
+            raise
+        with db.transaction(self.db_path) as conn:
+            audit.log(conn, "game.action", actor_user_id=user["id"], table_id=table.id,
+                      details={"hand": table.hand_no, "action_id": action_id, "action": action, "amount": amount})
+
+    # ------------------------------------------------------------ chat
+    def chat(self, user, text, blocklist):
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("Siéntate en una mesa para usar su chat")
+        clean, problem = moderation.clean_chat(text, blocklist)
+        with db.transaction(self.db_path) as conn:
+            if moderation.sanctions(conn, user["id"])["muted"]:
+                problem = "Tu chat está silenciado por moderación"
+            if problem:  # se registra y se confirma; el error se lanza fuera de la transacción
+                audit.log(conn, "chat.rejected", actor_user_id=user["id"], table_id=table.id, details={"reason": problem})
+        if problem:
+            raise GameError(problem)
+        with db.transaction(self.db_path) as conn:
+            mid = conn.execute("INSERT INTO chat_messages (table_id, user_id, text) VALUES (?, ?, ?)",
+                               (table.id, user["id"], clean)).lastrowid
+        with table.cond:
+            table.chat = (table.chat + [{"id": mid, "user_id": user["id"], "name": user["display_name"],
+                                         "text": clean, "at": time.time()}])[-50:]
+        self._notify(table.id)
+        return mid
+
+    def view_for(self, table, user_id):
+        """Vista de la mesa para una persona, sin el chat de quien bloqueó ni los mensajes ocultados."""
+        ids = [m["id"] for m in table.chat]
+        with db.connect(self.db_path) as conn:
+            blocked = moderation.blocked_by(conn, user_id)
+            hidden = {r[0] for r in conn.execute(
+                f"SELECT id FROM chat_messages WHERE hidden = 1 AND id IN ({','.join('?' * len(ids))})", ids)} if ids else set()
+        return table.view(user_id, blocked, hidden)
+
+    def recover(self):
+        """Tras un reinicio: devuelve las fichas de las mesas abiertas y la inscripción de los torneos sin terminar."""
+        with db.transaction(self.db_path) as conn:
+            for s in conn.execute("SELECT * FROM table_sessions WHERE closed_at IS NULL").fetchall():
+                if s["stack"] > 0:
+                    ledger.post(conn, s["user_id"], s["stack"], "cash_out", ref=s["table_id"],
+                                idem_key=f"cashout:{s['id']}")
+                conn.execute("UPDATE table_sessions SET closed_at = CURRENT_TIMESTAMP WHERE id = ?", (s["id"],))
+            entries = conn.execute("SELECT id FROM sitgo_entries WHERE status IN ('registered', 'playing')").fetchall()
+        for e in entries:
+            self._refund_entry(e["id"])
+
+    def _catalog(self, catalog_id, buy_in):
+        try:
+            return LOBBY.validate_join(catalog_id, buy_in)
+        except KeyError as exc:
+            raise GameError(str(exc).strip("'\""))
+        except ValueError as exc:
+            raise GameError(str(exc))
+
+    def _ensure_free(self, user_id):
+        if self.user_table.get(user_id) in self.tables:
+            raise GameError("Ya estás en una mesa: levántate antes de entrar en otra")
+
+    def _open_instance(self, catalog, has_room):
+        for table in self.tables.values():
+            if table.catalog["id"] == catalog["id"] and table.status not in ("finished", "closed") and has_room(table):
+                return table
+        self.counter += 1
+        table = OnlineTable(f"{catalog['id']}#{self.counter}", catalog, self.settings, self.db_path, self)
+        self.tables[table.id] = table
+        return table
+
+    def _table_closed(self, table):
+        def drop():  # se conserva un momento para que todos vean el resultado final
+            with self.lock:
+                self.tables.pop(table.id, None)
+                for uid in [u for u, t in self.user_table.items() if t == table.id and table.mode == "cash"]:
+                    self.user_table.pop(uid, None)
+        timer = threading.Timer(60 if table.mode == "sitgo" else 0, drop)
+        timer.daemon = True
+        timer.start()
+
+    def _notify(self, table_id, user_id=None):
+        if self.notifier:
+            self.notifier(table_id, user_id)
+
+    def viewers(self, table_id):
+        with self.lock:
+            return [u for u, t in self.user_table.items() if t == table_id]
+
+
+InsufficientChips = InsufficientChips  # reexportado para la API
