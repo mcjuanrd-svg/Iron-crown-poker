@@ -390,6 +390,7 @@ let socket = null, estado = null, anuncioPrevio = "", reintento = 0, relojTimer 
 function cerrarSocket() {
   if (socket) { socket.onclose = null; socket.close(); socket = null; }
   clearInterval(relojTimer);
+  $("#alerta-tiempo").hidden = true;
 }
 
 async function abrirMesa() {
@@ -596,21 +597,31 @@ $("#dlg-denuncia").addEventListener("close", async () => {
   denuncia = null;
 });
 
+const memoriaAlerta = {};
+function pintarAlerta(a, heroe) {
+  const el = $("#alerta-tiempo");
+  el.hidden = !a;
+  if (!a) return;
+  el.textContent = a.texto;
+  el.classList.toggle("tuya", heroe);
+  if (a.nuevo) $("#anuncio").textContent = a.texto;  // una vez por turno, también sin ver la pantalla
+}
+
 function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor es quien decide el tiempo
   clearInterval(relojTimer);
-  if (t.seconds_left == null) return;
-  const fin = Date.now() + t.seconds_left * 1000;
-  let avisado = t.seconds_left <= 3;
-  relojTimer = setInterval(() => {
-    const resto = Math.max(0, fin - Date.now());
+  const tick = () => {
+    const resto = t.seconds_left == null ? 0 : Math.max(0, fin - Date.now());
     const s = Math.ceil(resto / 1000);
-    document.querySelectorAll("[data-reloj]").forEach(el => { el.textContent = s; el.classList.toggle("urgente", s <= 3); });
+    document.querySelectorAll("[data-reloj]").forEach(el => { el.textContent = s; el.classList.toggle("urgente", s <= AVISO_SEGUNDOS); });
     document.querySelectorAll("[data-barra]").forEach(el => {
       el.style.setProperty("--resto", (resto / 1000 / (t.turn_seconds || 1)).toFixed(3));
-      el.classList.toggle("urgente", s <= 3);
+      el.classList.toggle("urgente", s <= AVISO_SEGUNDOS);
     });
-    if (t.your_turn && !avisado && s <= 3) { avisado = true; $("#anuncio").textContent = tr("turno.quedan", {s}); }
-  }, 100);
+    pintarAlerta(alertaTiempo(t, s, memoriaAlerta), !!t.your_turn);
+  };
+  const fin = Date.now() + (t.seconds_left || 0) * 1000;
+  tick();  // con cada estado nuevo: si el turno cambió o terminó, el aviso se va ya
+  if (t.seconds_left != null) relojTimer = setInterval(tick, 100);
 }
 
 function pintarAcciones(t) {
