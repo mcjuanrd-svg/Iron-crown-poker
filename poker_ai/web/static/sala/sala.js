@@ -431,9 +431,38 @@ function pintarMesa(t) {
   $("#registro").innerHTML = t.history.map(h =>
     `<li>${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}</li>`).join("");
   pintarAcciones(t);
+  celebrarAllIn(t);
   pintarChat(t);
   arrancarReloj(t);
 }
+
+// ---------------------------------------------------------------- all-in: rótulo, fanfarria y fuegos (una vez por evento)
+const memoriaAllIn = {};
+let sonido = leerSonido(localStorage.getItem("rp_sonido"));
+function celebrarAllIn(t) {
+  const nuevos = nuevosAllIn(t, memoriaAllIn);
+  if (!nuevos.length) return;
+  // el aviso de texto va siempre, aunque no haya sonido ni animación; si además te toca, se dice después
+  $("#anuncio").textContent = nuevos.map(anuncioAllIn).join(" ") + (t.your_turn ? " " + turnoAnuncio(t) : "");
+  tocarFanfarria(sonido);
+  const mesa = $("#mesa");
+  mesa.querySelector(".allin-capa")?.remove();
+  mesa.insertAdjacentHTML("beforeend", efectoAllInHTML(nuevos[nuevos.length - 1]));
+  const capa = mesa.lastElementChild;
+  setTimeout(() => capa.remove(), DURACION_ALLIN);
+}
+function pintarSonido() {
+  const b = $("#sonido-silencio");
+  b.setAttribute("aria-pressed", String(sonido.silencio));
+  b.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
+  $("#sonido-volumen").value = sonido.volumen;
+  $("#sonido-volumen").disabled = sonido.silencio;
+}
+function guardarSonido() { localStorage.setItem("rp_sonido", JSON.stringify(sonido)); pintarSonido(); }
+$("#sonido-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
+$("#sonido-volumen").addEventListener("input", e => { sonido.volumen = +e.target.value; guardarSonido(); });
+$("#sonido-volumen").addEventListener("change", () => tocarFanfarria(sonido));  // al soltar: se oye el nivel elegido
+pintarSonido();
 
 // ---------------------------------------------------------------- reacciones, bloquear y denunciar
 let chatVisto = "";
@@ -456,6 +485,7 @@ function pintarIdioma() {
     `<option value="${c}" lang="${c}" ${c === IDIOMA ? "selected" : ""}>${esc(TEXTOS[c]["idioma.nombre"])}</option>`).join("");
   aplicarTextos(document);
   $("#reacciones").innerHTML = botonesReaccion(IDIOMA);
+  pintarSonido();
 }
 pintarIdioma();
 $("#idioma").addEventListener("change", e => {

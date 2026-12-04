@@ -13,6 +13,12 @@ const TEXTOS = {
     "turno.anuncio_igualar": "Te toca. Para igualar {fichas} fichas.",
     "turno.anuncio_pasar": "Te toca. Puedes pasar.",
     "turno.quedan": "Quedan {s} segundos.",
+    "allin.rotulo": "ALL IN",
+    "allin.anuncio": "¡All-in! {nombre} apuesta todas sus fichas ({fichas}).",
+    "sonido.grupo": "Sonido",
+    "sonido.silenciar": "Silenciar",
+    "sonido.silenciado": "Silenciado",
+    "sonido.volumen": "Volumen de los sonidos",
     "accion.basicas": "Acciones básicas",
     "accion.retirarse": "Retirarse",
     "accion.retirarse_aria": "Retirarse: abandonar la mano",
@@ -109,6 +115,7 @@ function tr(clave, vars = {}, idioma = IDIOMA) {
 // Textos fijos de index.html: <span data-i18n="clave">texto de reserva</span>
 function aplicarTextos(raiz) {
   raiz.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
+  raiz.querySelectorAll("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", tr(el.dataset.i18nAria)));
 }
 
 if (typeof module !== "undefined") {

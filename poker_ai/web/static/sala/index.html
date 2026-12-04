@@ -183,6 +183,11 @@
   <header class="topbar">
     <a class="btn ghost small" href="#/lobby">← Lobby</a>
     <div class="mesa-info" id="mesa-info"></div>
+    <div class="sonido" role="group" aria-labelledby="sonido-etiqueta">
+      <span id="sonido-etiqueta" class="sr-only" data-i18n="sonido.grupo">Sonido</span>
+      <button type="button" class="btn ghost small" id="sonido-silencio" aria-pressed="false"></button>
+      <input type="range" id="sonido-volumen" min="0" max="100" step="5" data-i18n-aria="sonido.volumen">
+    </div>
     <button class="btn ghost small" id="levantarse">Levantarse</button>
   </header>
   <main class="mesa-main">
@@ -290,6 +295,7 @@
 <script src="/sala/acciones.js"></script>
 <script src="/sala/reacciones.js"></script>
 <script src="/sala/celebracion.js"></script>
+<script src="/sala/allin.js"></script>
 <script src="/sala/sala.js"></script>
 </body>
 </html>

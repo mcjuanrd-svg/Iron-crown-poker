@@ -372,3 +372,52 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .reaccion .icono { font-size: 16px; line-height: 1; }
 .chat.oculto .chat-lista, .chat.oculto .reacciones { display: none; }
 @media (prefers-reduced-motion: reduce) { .reaccion { transition: none; } .reaccion:active { transform: none; } }
+
+/* ---------- all-in: rótulo arriba del fieltro y fuegos en las esquinas; nunca tapa cartas ni recibe clics.
+   2,2 s (DURACION_ALLIN en allin.js). */
+.sonido { display: flex; align-items: center; gap: 6px; margin-left: auto; margin-right: 8px; }
+.sonido input[type=range] { width: 90px; accent-color: var(--gold-500); }
+.sonido input[type=range]:disabled { opacity: .4; }
+.allin-capa { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.allin-rotulo { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); display: flex; align-items: baseline; gap: 10px;
+  padding: 6px 18px; border-radius: 999px; background: linear-gradient(180deg, rgba(20,14,4,.92), rgba(40,28,8,.92));
+  border: 2px solid var(--gold-300); box-shadow: 0 0 22px rgba(243,210,122,.55); white-space: nowrap;
+  animation: allin-rotulo 2.2s ease-out both; }
+.allin-rotulo strong { font-family: var(--serif); font-size: 26px; letter-spacing: .12em; color: #f5d77a;
+  text-shadow: 0 0 10px rgba(245,215,122,.7); }
+.allin-rotulo span { font-size: 14px; color: var(--text); }
+.allin-fuego { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; opacity: 0;
+  background:
+    radial-gradient(circle at 50% 8%, #f5d77a 0 2.5px, transparent 4px), radial-gradient(circle at 50% 92%, #f5d77a 0 2.5px, transparent 4px),
+    radial-gradient(circle at 8% 50%, #fff8dc 0 2.5px, transparent 4px), radial-gradient(circle at 92% 50%, #fff8dc 0 2.5px, transparent 4px),
+    radial-gradient(circle at 20% 20%, #3fc58a 0 2px, transparent 3.5px), radial-gradient(circle at 80% 80%, #3fc58a 0 2px, transparent 3.5px),
+    radial-gradient(circle at 80% 20%, #ef6b5e 0 2px, transparent 3.5px), radial-gradient(circle at 20% 80%, #ef6b5e 0 2px, transparent 3.5px),
+    radial-gradient(circle, rgba(255,240,200,.55) 0 3px, transparent 12px);
+  animation: allin-fuego 1.3s ease-out both; }
+.allin-a { left: 4%; top: 6%; } .allin-b { left: 96%; top: 6%; animation-delay: .25s; }
+.allin-c { left: 4%; top: 94%; animation-delay: .5s; } .allin-d { left: 96%; top: 94%; animation-delay: .7s; }
+.allin-e { left: 27%; top: 3%; animation-delay: .4s; width: 80px; height: 80px; margin: -40px 0 0 -40px; }
+.allin-f { left: 73%; top: 3%; animation-delay: .85s; width: 80px; height: 80px; margin: -40px 0 0 -40px; }
+@keyframes allin-rotulo {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  22% { transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes allin-fuego {
+  0% { opacity: 0; transform: scale(.15); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+@media (max-width: 720px) {
+  .sonido input[type=range] { width: 60px; }
+  /* entre los asientos de los lados: estrecho y en dos líneas para no tapar sus placas */
+  .allin-rotulo { top: 25%; flex-direction: column; align-items: center; gap: 0; padding: 4px 10px; border-radius: 14px; max-width: 36%; }
+  .allin-rotulo strong { font-size: 18px; letter-spacing: .08em; }
+  .allin-rotulo span { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) {  /* sin movimiento: el rótulo aparece quieto y sin fuegos */
+  .allin-rotulo { animation: none; }
+  .allin-fuego { display: none; }
+}

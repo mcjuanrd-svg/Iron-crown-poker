@@ -530,7 +530,9 @@ class OnlineTable:
                 "hero_stack": obs.stack if obs else (stacks[me] if me is not None else 0),
                 "legal": legal_actions(obs) if obs else [],
                 "history": [{"seat": e["seat"], "name": self._name(e["seat"]), "position": e["positions"].get(e["seat"], ""),
-                             "street": e["street"], "action": e["action"], "chips": e["chips"]} for e in self.events],
+                             "street": e["street"], "action": e["action"], "chips": e["chips"],
+                             # all-in confirmado: puso fichas y se quedó sin ninguna (subida, igualada o ciega)
+                             "all_in": e["chips"] > 0 and e["stacks"][e["seat"]] == 0} for e in self.events],
                 "result": {"net": res.net, "showdown": res.showdown} if res else None,
                 "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
                 "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],
