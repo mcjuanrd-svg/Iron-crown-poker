@@ -46,16 +46,18 @@ function turnoAnuncio(t) {
 
 // Aviso de «se acaba el tiempo» para quien tiene el reloj en marcha (s = segundos que le quedan). Un turno es
 // mesa+mano+asiento+acciones ya hechas: cambia en cuanto alguien actúa. memoria recuerda el último turno avisado,
-// así un estado repetido o una reconexión no vuelven a avisar. Devuelve null (ocultar) o {texto, nuevo}.
+// así un estado repetido o una reconexión no vuelven a avisar. Devuelve null (ocultar) o {texto, nuevo, pitido}:
+// pitido es true una vez por cada segundo que queda (3, 2, 1), para el sonido intermitente.
 const AVISO_SEGUNDOS = 3;
 function alertaTiempo(t, s, memoria) {
   const i = t.seconds_left == null ? -1 : t.players.findIndex(p => p.acting);
   if (i < 0 || s > AVISO_SEGUNDOS) return null;
   const clave = `${t.table_id}:${t.hand_number}:${i}:${t.history.length}`;
-  const nuevo = memoria.avisado !== clave;
+  const nuevo = memoria.avisado !== clave, pitido = s > 0 && memoria.pitido !== `${clave}:${s}`;
   memoria.avisado = clave;
+  if (pitido) memoria.pitido = `${clave}:${s}`;
   const p = t.players[i];
-  return {nuevo, texto: p.hero ? tr("turno.alerta_tuya", {s}) : tr("turno.alerta_otro", {nombre: p.name, s})};
+  return {nuevo, pitido, texto: p.hero ? tr("turno.alerta_tuya", {s}) : tr("turno.alerta_otro", {nombre: p.name, s})};
 }
 
 // Lo que se manda al servidor al pulsar un botón: exactamente la acción de ese botón, nada más.

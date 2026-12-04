@@ -62,6 +62,26 @@ function tocarFanfarria(s) {
   }
 }
 
+// Pitido de «se acaba el tiempo»: doble toque corto y agudo, con el mismo silencio y volumen que la fanfarria.
+function tocarPitido(s) {
+  const g = ganancia(s);
+  if (!g || typeof AudioContext === "undefined") return;
+  audioCtx = audioCtx || new AudioContext();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const t0 = audioCtx.currentTime + .01;
+  for (const ini of [0, .16]) {
+    const osc = audioCtx.createOscillator(), env = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.value = 988;  // si agudo: se oye bien sin ser estridente a este volumen
+    env.gain.setValueAtTime(0, t0 + ini);
+    env.gain.linearRampToValueAtTime(g * .6, t0 + ini + .01);
+    env.gain.linearRampToValueAtTime(0, t0 + ini + .1);
+    osc.connect(env).connect(audioCtx.destination);
+    osc.start(t0 + ini);
+    osc.stop(t0 + ini + .12);
+  }
+}
+
 function _escAllIn(s) { return String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]); }
 
 // Capa decorativa sobre la mesa: no recibe clics y deja libres las cartas (rótulo arriba, fuegos en los bordes).

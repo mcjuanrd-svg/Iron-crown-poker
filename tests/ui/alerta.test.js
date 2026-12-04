@@ -17,7 +17,7 @@ function mesa(actua, acciones = 0, extra = {}) {
 test("aparece a los 3 s, no antes", () => {
   assert.strictEqual(AVISO_SEGUNDOS, 3);
   assert.strictEqual(alertaTiempo(mesa(1), 4, {}), null);
-  assert.deepStrictEqual(alertaTiempo(mesa(1), 3, {}), {nuevo: true, texto: "A Luis se le acaba el tiempo: 3 s."});
+  assert.deepStrictEqual(alertaTiempo(mesa(1), 3, {}), {nuevo: true, pitido: true, texto: "A Luis se le acaba el tiempo: 3 s."});
 });
 
 test("se dispara una sola vez por turno, aunque lleguen estados repetidos o reconectes", () => {
@@ -35,7 +35,7 @@ test("se oculta al acabar el turno y vuelve a estar disponible para el siguiente
   assert.strictEqual(alertaTiempo(mesa(2, 2, {seconds_left: null}), 0, m), null);  // piensa el bot: no hay reloj
   assert.strictEqual(alertaTiempo(mesa(-1, 3, {seconds_left: null}), 0, m), null); // mano terminada
   const luis = alertaTiempo(mesa(1, 1), 3, m);
-  assert.deepStrictEqual(luis, {nuevo: true, texto: "A Luis se le acaba el tiempo: 3 s."});
+  assert.deepStrictEqual(luis, {nuevo: true, pitido: true, texto: "A Luis se le acaba el tiempo: 3 s."});
 });
 
 test("el mismo jugador en otra calle o en otra mano es otro turno", () => {
@@ -43,4 +43,11 @@ test("el mismo jugador en otra calle o en otra mano es otro turno", () => {
   alertaTiempo(mesa(0, 2), 3, m);
   assert.strictEqual(alertaTiempo(mesa(0, 5), 3, m).nuevo, true);
   assert.strictEqual(alertaTiempo(mesa(0, 5, {hand_number: 10}), 3, m).nuevo, true);
+});
+
+test("el pitido suena una vez por segundo (3, 2, 1), nunca dos veces en el mismo, y no a los 0 s", () => {
+  const m = {};
+  const pitidos = [3, 3, 3, 2, 2, 1, 1, 0].map(s => alertaTiempo(mesa(0), s, m).pitido);
+  assert.deepStrictEqual(pitidos, [true, false, false, true, false, true, false, false]);
+  assert.strictEqual(alertaTiempo(mesa(1, 1), 3, m).pitido, true);  // turno siguiente: vuelve a sonar desde 3
 });

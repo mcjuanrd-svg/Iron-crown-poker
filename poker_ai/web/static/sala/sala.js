@@ -605,6 +605,7 @@ function pintarAlerta(a, heroe) {
   el.textContent = a.texto;
   el.classList.toggle("tuya", heroe);
   if (a.nuevo) $("#anuncio").textContent = a.texto;  // una vez por turno, también sin ver la pantalla
+  if (a.pitido && heroe) tocarPitido(sonido);         // suena solo en tu turno: el de los demás no te concierne
 }
 
 function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor es quien decide el tiempo
