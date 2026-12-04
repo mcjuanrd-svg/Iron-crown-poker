@@ -112,7 +112,10 @@ class OnlineTest(unittest.TestCase):
         self.assertEqual(c.me["balance"], ledger.WELCOME_BONUS)
         self.assertTrue(c.me["is_guest"])
         self.assertEqual(c.post("/api/wallet/daily", json={}).json()["balance"], ledger.WELCOME_BONUS + ledger.DAILY_BONUS)
-        self.assertEqual(c.post("/api/wallet/daily", json={}).status_code, 400)  # una vez al día
+        again = c.post("/api/wallet/daily", json={})  # reintento: mismo estado, sin acreditar otra vez
+        self.assertEqual(again.status_code, 200)
+        self.assertFalse(again.json()["daily"]["credited"])
+        self.assertEqual(again.json()["balance"], ledger.WELCOME_BONUS + ledger.DAILY_BONUS)
 
     def test_register_login_and_password_storage(self):
         c = httpx.Client(base_url=self.base, headers={"Content-Type": "application/json"})

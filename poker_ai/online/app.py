@@ -256,11 +256,13 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
 
     @app.post("/api/wallet/daily", dependencies=[Depends(same_origin)])
     def daily(user=Depends(current_user)):
+        # idempotente: reintentar no acredita dos veces y devuelve el mismo estado (credited=False y la próxima hora)
         with db.transaction(db_path) as conn:
-            credited = ledger.claim_daily(conn, user["id"])
-        if not credited:
-            raise HTTPException(400, "Ya has recogido el bono de hoy")
-        return me_payload(user)
+            claim = ledger.claim_daily_at(conn, user["id"])
+            if claim["credited"]:
+                audit.log(conn, "wallet.daily_bonus", actor="user", actor_user_id=user["id"],
+                          details={"amount": claim["amount"]})
+        return {**me_payload(user), "daily": claim}
 
     @app.post("/api/wallet/rescue", dependencies=[Depends(same_origin)])
     def rescue(user=Depends(current_user)):

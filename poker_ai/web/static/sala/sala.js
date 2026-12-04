@@ -137,8 +137,10 @@ async function cargarTienda() {
   catch (err) { aviso(`No se pudo cargar la tienda: ${err.message}`); return; }
   const f = TIENDA.free_chips;
   $("#t-reglas").innerHTML = f.rules.map(r => `<li>${esc(r)}</li>`).join("");
-  $("#t-diario").disabled = !f.daily_available;
-  $("#t-diario").textContent = f.daily_available ? `Recoger bono diario (+${fmt(f.daily_amount)})` : "Bono de hoy recogido";
+  const bono = estadoBono(f, fmt);
+  $("#t-diario").disabled = !bono.activo;
+  $("#t-diario").textContent = bono.boton;
+  $("#t-diario-estado").textContent = bono.texto;
   $("#t-rescate").disabled = !f.rescue_available;
   $("#t-rescate").textContent = f.rescue_available ? `Pedir rescate (+${fmt(f.rescue_amount)})`
     : `Rescate: solo con menos de ${fmt(f.rescue_below)} fichas`;
@@ -170,7 +172,8 @@ async function cargarTienda() {
 }
 
 $("#t-diario").addEventListener("click", async () => {
-  try { await api("/api/wallet/daily", {method: "POST"}); aviso("Bono diario recogido."); } catch (err) { aviso(err.message); }
+  $("#t-diario").disabled = true;  // evita el doble clic; el servidor tampoco acreditaría dos veces
+  try { aviso(resultadoBono((await api("/api/wallet/daily", {method: "POST"})).daily, fmt)); } catch (err) { aviso(err.message); }
   cargarTienda();
 });
 $("#t-rescate").addEventListener("click", async () => {

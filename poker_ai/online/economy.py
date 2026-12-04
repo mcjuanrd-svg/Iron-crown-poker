@@ -44,11 +44,15 @@ PACKS = {
     "tesoro": {"name": "Tesoro real", "chips": 260_000, "amount_cents": 1999, "currency": "eur"},
 }
 
+def _n(n):
+    return f"{n:,}".replace(",", ".")  # 10.000: solo el número, nunca las comas del texto
+
+
 FREE_CHIPS_RULES = [
-    f"Al crear tu cuenta o entrar como invitado recibes {ledger.WELCOME_BONUS:,} fichas.".replace(",", "."),
-    f"Cada día (UTC) puedes recoger un bono de {ledger.DAILY_BONUS:,} fichas.".replace(",", "."),
-    f"Si te quedas con menos de {ledger.RESCUE_BELOW} fichas, puedes pedir un rescate de "
-    f"{ledger.RESCUE_BONUS:,} fichas una vez al día.".replace(",", "."),
+    f"Al crear tu cuenta o entrar como invitado recibes {_n(ledger.WELCOME_BONUS)} fichas.",
+    f"Cada día (UTC) puedes recoger un bono de {_n(ledger.DAILY_BONUS)} fichas virtuales.",
+    f"Si te quedas con menos de {_n(ledger.RESCUE_BELOW)} fichas, puedes pedir un rescate de "
+    f"{_n(ledger.RESCUE_BONUS)} fichas una vez al día.",
     "Las fichas son virtuales: no tienen valor, no se canjean por dinero ni se transfieren a otros usuarios.",
 ]
 
