@@ -17,7 +17,7 @@ from .. import analysis as A
 from .. import lobby as LOBBY
 from ..engine import Game, deal, format_history, seat_positions, shuffled_deck
 from .. import bots as BOTS
-from ..interactive import _Paced, legal_actions, validate_action
+from ..interactive import legal_actions, validate_action
 from ..simulator import replay_json
 from ..tournament import RULES as SITGO_RULES, blinds_for_hand, next_button, record_eliminations
 from . import audit, db, ledger, moderation, strategies
@@ -32,14 +32,45 @@ class TurnError(GameError):
     """Acción fuera de turno, duplicada o caducada (409)."""
 
 
+MAX_TURN_SECONDS = 10.0  # tope del tiempo de decisión de cada turno
+
+
 @dataclass
 class Settings:
-    turn_seconds: float = 25.0      # tiempo para actuar
-    bot_delay: float = 0.6          # pausa de los bots, para poder seguir la mano
+    turn_seconds: float = 10.0      # tiempo para actuar (como mucho MAX_TURN_SECONDS)
+    bot_delay: tuple = (0.8, 3.2)   # pausa de los bots (mín, máx) en segundos; 0 = sin pausa (pruebas)
     hand_pause: float = 2.5         # pausa entre manos, para ver el resultado
     sitgo_fill_seconds: float = 20  # espera de otros jugadores antes de completar el Sit & Go con bots
     max_timeouts: int = 2           # turnos seguidos sin responder antes de levantar a la persona (cash)
     one_connection_per_table: bool = True  # anticolusión: dos cuentas de la misma conexión, nunca en la misma mesa
+
+    def __post_init__(self):
+        if not 0 < self.turn_seconds <= MAX_TURN_SECONDS:
+            raise ValueError(f"turn_seconds debe estar entre 0 y {MAX_TURN_SECONDS:g} s")
+        lo, hi = self.bot_delay if self.bot_delay else (0.0, 0.0)
+        if not 0 <= lo <= hi < self.turn_seconds:  # un bot siempre decide antes de que acabaría el tiempo
+            raise ValueError("bot_delay debe ser (mín, máx) con 0 ≤ mín ≤ máx < turn_seconds")
+        self.bot_delay = (float(lo), float(hi))
+
+
+class Clock:
+    """Reloj real. Las pruebas ponen uno falso (now/wait) para que los tiempos sean deterministas."""
+
+    now = staticmethod(time.monotonic)
+
+    @staticmethod
+    def wait(cond, timeout):
+        cond.wait(timeout)
+
+
+def bot_think_time(rng, lo, hi, obs, tempo=1.0):
+    """Pausa de un bot antes de actuar, muestreada de nuevo en cada decisión dentro de [lo, hi].
+
+    Triangular con la moda cerca de lo cuando la decisión es fácil (nada que igualar) y más arriba ante una
+    apuesta o en el river; tempo (propio de cada bot) desplaza la moda: unos son más rápidos que otros."""
+    hard = obs.to_call > 0 or obs.street == "river"
+    mode = lo + (hi - lo) * min(0.9, (0.45 if hard else 0.2) * tempo)
+    return rng.triangular(lo, hi, mode)
 
 
 class _Empty:
@@ -58,6 +89,7 @@ class Seat:
         self.session_id, self.entry_id = session_id, entry_id
         self.leaving = False
         self.timeouts = 0
+        self.tempo = 1.0  # ritmo propio de un bot (ver bot_think_time)
 
     @property
     def is_bot(self):
@@ -71,6 +103,7 @@ class _Logged:
         self.table, self.seat_no, self.bot_id, self.agent = table, seat_no, bot_id, agent
 
     def act(self, obs):
+        self.table._bot_pause(self.seat_no, obs)
         choice = self.agent.act(obs)
         self.table.decisions.append({"seat": self.seat_no, "bot_id": self.bot_id, "street": obs.street,
                                      "to_call": obs.to_call, "pot": obs.pot,
@@ -108,6 +141,9 @@ class OnlineTable:
         self.hand_no = 0
         self.status = "waiting"          # waiting | playing | between | finished | closed
         self.pending, self.reply, self.action_seq = None, None, 0
+        self.clock = Clock()
+        self.bot_timer = None             # pausa de bot en curso; None = cancelada o sin pausa
+        self.bot_seat = None              # asiento del bot que está «pensando», para mostrar a quién le toca
         self.events, self.result, self.holes, self.hand_start = [], None, {}, [0] * self.n
         self.join_queue = []             # personas que se sientan al acabar la mano en curso
         self.places = {}
@@ -198,8 +234,7 @@ class OnlineTable:
             if seat is None:
                 raise GameError("No estás sentado en esta mesa")
             self.seats[seat].leaving = True
-            if self.pending and self.pending["seat"] == seat:
-                self.cond.notify_all()  # deja de esperar su acción: el servidor se retira por él
+            self.cond.notify_all()  # deja de esperar su acción (el servidor se retira por él) y corta pausas de bots
             self._notify()
             return None, "leaving"
 
@@ -234,9 +269,8 @@ class OnlineTable:
                 bot_id = bot_ids[i % len(bot_ids)]
                 stack = SITGO_RULES["starting_stack"] if self.mode == "sitgo" else self.catalog["max_buy_in"]
                 agent = _Logged(self, i, bot_id, self.registry.make_bot(bot_id, self.variant, self.rng))
-                if self.settings.bot_delay:
-                    agent = _Paced(agent, self.settings.bot_delay)
                 self.seats[i] = Seat(bot_id=bot_id, agent=agent, stack=stack)
+                self.seats[i].tempo = self.rng.uniform(0.6, 1.6)
 
     def _between_hands(self):
         """Aplica salidas, entradas, recompras de bots y bots de relleno. Devuelve False si la mesa termina."""
@@ -348,6 +382,32 @@ class OnlineTable:
             self.events.append(event)
             self._notify()
 
+    def _watchers(self):
+        return any(not s.leaving for s in self.humans())
+
+    def _bot_pause(self, seat_no, obs):
+        """Pausa de un bot para que la mano se pueda seguir. Se corta si cambia la mano, la mesa deja de jugar o ya
+        no queda nadie mirando; la decisión del bot no depende de la pausa."""
+        lo, hi = self.settings.bot_delay
+        if hi <= 0:
+            return
+        with self.cond:
+            seat, hand = self.seats[seat_no], self.hand_no
+            delay = bot_think_time(self.rng, lo, hi, obs, seat.tempo if seat else 1.0)
+            self.bot_timer = token = object()
+            self.bot_seat = seat_no
+            self._notify()
+            end = self.clock.now() + delay
+            while (self.bot_timer is token and self.status == "playing" and self.hand_no == hand
+                   and self._watchers()):
+                left = end - self.clock.now()
+                if left <= 0:
+                    break
+                self.clock.wait(self.cond, left)
+            if self.bot_timer is token:
+                self.bot_timer = None
+            self.bot_seat = None
+
     def _wait_for_human(self, seat_no, obs):
         with self.cond:
             seat = self.seats[seat_no]
@@ -355,15 +415,16 @@ class OnlineTable:
             if seat.leaving:
                 return auto
             self.action_seq += 1
-            deadline = time.monotonic() + self.settings.turn_seconds
+            self.bot_timer = None  # ninguna pausa de bot sobrevive a un cambio de turno
+            deadline = self.clock.now() + self.settings.turn_seconds
             self.pending = {"seat": seat_no, "obs": obs, "action_id": self.action_seq, "deadline": deadline}
             self.reply = None
             self._notify()
             while self.reply is None and not seat.leaving:
-                left = deadline - time.monotonic()
+                left = deadline - self.clock.now()
                 if left <= 0:
                     break
-                self.cond.wait(left)
+                self.clock.wait(self.cond, left)
             answer = self.reply
             if answer is None:
                 answer = auto
@@ -450,7 +511,7 @@ class OnlineTable:
                     "hero": i == me, "stack": live_stacks[i], "bet": bets[i], "folded": bool(folded[i]),
                     "out": self.mode == "sitgo" and seat is not None and stacks[i] == 0 and self.hand_no > 0,
                     "position": positions.get(i, "") if isinstance(positions, dict) else positions[i],
-                    "acting": bool(p and p["seat"] == i), "hole": hole,
+                    "acting": bool(p and p["seat"] == i) or self.bot_seat == i, "hole": hole,
                     "player_id": seat.user["id"] if seat and seat.user else None,  # para bloquear o denunciar
                     "leaving": bool(seat and seat.leaving),
                     "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None})
@@ -462,7 +523,8 @@ class OnlineTable:
                 "board": [A.card_str(c) for c in board],
                 "pot": (p["obs"].pot if p else event["pot"] if event and not res else 0),
                 "your_turn": my_turn, "action_id": p["action_id"] if my_turn else None,
-                "seconds_left": max(0.0, round(p["deadline"] - time.monotonic(), 1)) if p else None,
+                "seconds_left": max(0.0, round(p["deadline"] - self.clock.now(), 1)) if p else None,
+                "turn_seconds": self.settings.turn_seconds,
                 "to_call": obs.to_call if obs else 0, "min_raise": obs.min_raise if obs else 0,
                 "max_raise": (obs.stack if obs.max_raise is None else obs.max_raise) if obs else 0,
                 "hero_stack": obs.stack if obs else (stacks[me] if me is not None else 0),

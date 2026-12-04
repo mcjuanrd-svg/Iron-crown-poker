@@ -249,6 +249,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   padding: 8px 14px; border-radius: 10px; color: var(--gold-300); z-index: 10; }
 .reloj { font-variant-numeric: tabular-nums; color: var(--gold-300); font-weight: 700; }
 .reloj.urgente { color: var(--danger); }
+.barra-tiempo { display: block; flex-basis: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.barra-tiempo > span { display: block; height: 100%; width: calc(var(--resto, 1) * 100%);
+  background: linear-gradient(90deg, var(--gold-300), #f5d77a); transition: width .1s linear, background-color .3s; }
+.barra-tiempo > span.urgente { background: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .barra-tiempo > span { transition: none; } }
 .asiento.actuando .placa { box-shadow: 0 0 0 2px rgba(232,211,163,.6); }
 .asiento.vacio .placa { opacity: .4; border-style: dashed; }
 @media (max-width: 640px) { .usuario, #bono { display: none; } }

@@ -5,11 +5,11 @@ const path = require("node:path");
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 globalThis.tr = require(path.join(SALA, "i18n.js")).tr;  // como en el navegador: i18n.js se carga antes
-const {turnoHTML, mensajeAccion} = require(path.join(SALA, "acciones.js"));
+const {turnoHTML, mensajeAccion, barraTiempo} = require(path.join(SALA, "acciones.js"));
 
 function turno(extra) {
   return {legal: ["fold", "check", "all_in", "raise"], to_call: 0, min_raise: 20, max_raise: 0, hero_stack: 1000,
-          pot: 30, pot_limit: false, my_seat: 0, players: [{bet: 0}], seconds_left: 25, action_id: 7, ...extra};
+          pot: 30, pot_limit: false, my_seat: 0, players: [{bet: 0}], seconds_left: 8, turn_seconds: 10, action_id: 7, ...extra};
 }
 const acciones = html => [...html.matchAll(/data-accion="(\w+)"/g)].map(m => m[1]);
 const grupo = html => html.match(/<div class="basicas"[^>]*>([\s\S]*?)<\/div>/)[1];
@@ -52,4 +52,13 @@ test("Retirarse manda exactamente fold, sin fichas, con el action_id del turno",
   assert.deepStrictEqual(mensajeAccion("fold", turno(), "500"), {type: "action", action_id: 7, action: "fold", amount: 0});
   assert.deepStrictEqual(mensajeAccion("check", turno(), "500"), {type: "action", action_id: 7, action: "check", amount: 0});
   assert.strictEqual(mensajeAccion("raise", turno(), "120").amount, 120);
+});
+
+test("cuenta atrás: número visible y barra decorativa proporcional al tiempo que da el servidor", () => {
+  const html = turnoHTML(turno({seconds_left: 7.2}));
+  assert.match(html, /<span class="reloj" data-reloj>8<\/span>/);
+  assert.match(html, /class="barra-tiempo" aria-hidden="true"/);
+  assert.match(barraTiempo({seconds_left: 5, turn_seconds: 10}), /--resto:0\.500/);
+  assert.match(barraTiempo({seconds_left: 12, turn_seconds: 10}), /--resto:1\.000/);  // nunca pasa del total
+  assert.match(barraTiempo({seconds_left: 0, turn_seconds: 10}), /--resto:0\.000/);
 });

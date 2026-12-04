@@ -409,7 +409,7 @@ function pintarMesa(t) {
     const dealer = enMano && p.position === "BTN" ? `<span class="dealer" style="--dx:${g.dealer[0]}%;--dy:${g.dealer[1]}%" aria-label="botón del dealer">D</span>` : "";
     const apuesta = p.bet ? `<span class="apuesta" style="--bx:${g.apuesta[0]}%;--by:${g.apuesta[1]}%">${fmt(p.bet)}</span>` : "";
     const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
-      : p.acting && !p.hero ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
+      : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
     return `${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}, ${fmt(p.stack)} fichas">
@@ -509,10 +509,17 @@ function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor 
   clearInterval(relojTimer);
   if (t.seconds_left == null) return;
   const fin = Date.now() + t.seconds_left * 1000;
+  let avisado = t.seconds_left <= 3;
   relojTimer = setInterval(() => {
-    const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
-    document.querySelectorAll("[data-reloj]").forEach(el => { el.textContent = s; el.classList.toggle("urgente", s <= 5); });
-  }, 250);
+    const resto = Math.max(0, fin - Date.now());
+    const s = Math.ceil(resto / 1000);
+    document.querySelectorAll("[data-reloj]").forEach(el => { el.textContent = s; el.classList.toggle("urgente", s <= 3); });
+    document.querySelectorAll("[data-barra]").forEach(el => {
+      el.style.setProperty("--resto", (resto / 1000 / (t.turn_seconds || 1)).toFixed(3));
+      el.classList.toggle("urgente", s <= 3);
+    });
+    if (t.your_turn && !avisado && s <= 3) { avisado = true; $("#anuncio").textContent = tr("turno.quedan", {s}); }
+  }, 100);
 }
 
 function pintarAcciones(t) {

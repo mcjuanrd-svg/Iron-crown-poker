@@ -12,6 +12,7 @@ const TEXTOS = {
     "turno.puedes_pasar": "Puedes pasar.",
     "turno.anuncio_igualar": "Te toca. Para igualar {fichas} fichas.",
     "turno.anuncio_pasar": "Te toca. Puedes pasar.",
+    "turno.quedan": "Quedan {s} segundos.",
     "accion.basicas": "Acciones básicas",
     "accion.retirarse": "Retirarse",
     "accion.retirarse_aria": "Retirarse: abandonar la mano",

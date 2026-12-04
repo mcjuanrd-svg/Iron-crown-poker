@@ -48,7 +48,7 @@ class ReactionsApiTest(unittest.TestCase):
     # servidor real (uvicorn): el WebSocket de TestClient no tiene tiempo de espera y se queda colgado
     def setUp(self):
         self.path = os.path.join(tempfile.mkdtemp(), "online.db")
-        self.app = create_app(self.path, Settings(turn_seconds=60, bot_delay=0, hand_pause=0, max_timeouts=10_000,
+        self.app = create_app(self.path, Settings(turn_seconds=10, bot_delay=0, hand_pause=0, max_timeouts=10_000,
                                                   one_connection_per_table=False),
                               accounts_per_connection_day=0)
         with socket.socket() as sock:

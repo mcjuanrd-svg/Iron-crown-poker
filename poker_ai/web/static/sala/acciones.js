@@ -19,6 +19,7 @@ function turnoHTML(t, fmt = fmtFichas) {
       ? `<button type="button" class="btn gold" data-accion="check" data-defecto aria-label="${tr("accion.pasar_aria")}">${tr("accion.pasar")}</button>` : "";
   return `<span class="estado">${tr("turno.estado", {reloj: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
       ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
+    ${barraTiempo(t)}
     <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>
     ${subir ? `<div class="subida">
       <div class="presets">
@@ -33,6 +34,12 @@ function turnoHTML(t, fmt = fmtFichas) {
     ${tope >= t.hero_stack ? `<button type="button" class="btn ghost" data-accion="all_in">${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}</button>` : ""}`;
 }
 
+// Barra que se vacía con el tiempo que queda; el número del reloj es el texto accesible, la barra es decorativa.
+function barraTiempo(t) {
+  const resto = t.turn_seconds ? Math.max(0, Math.min(1, t.seconds_left / t.turn_seconds)) : 0;
+  return `<span class="barra-tiempo" aria-hidden="true"><span data-barra style="--resto:${resto.toFixed(3)}"></span></span>`;
+}
+
 function turnoAnuncio(t) {
   return t.to_call ? tr("turno.anuncio_igualar", {fichas: t.to_call}) : tr("turno.anuncio_pasar");
 }
@@ -42,4 +49,4 @@ function mensajeAccion(accion, t, valorSubida) {
   return {type: "action", action_id: t.action_id, action: accion, amount: accion === "raise" ? +valorSubida : 0};
 }
 
-if (typeof module !== "undefined") module.exports = {turnoHTML, turnoAnuncio, mensajeAccion};
+if (typeof module !== "undefined") module.exports = {turnoHTML, turnoAnuncio, mensajeAccion, barraTiempo};

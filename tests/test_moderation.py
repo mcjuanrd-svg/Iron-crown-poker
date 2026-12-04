@@ -18,7 +18,7 @@ try:
 except ImportError:
     DEPS = False
 
-FAST = dict(turn_seconds=60, bot_delay=0, hand_pause=0, max_timeouts=10_000)
+FAST = dict(turn_seconds=10, bot_delay=0, hand_pause=0, max_timeouts=10_000)
 
 
 def fresh_db():
