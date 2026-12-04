@@ -236,6 +236,37 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .pendulo { animation: none; }
 }
 
+/* ---------- celebración: brillo cálido en las cartas de quien gana y destellos alrededor, nunca encima del valor.
+   2,4 s (DURACION_CELEBRACION en celebracion.js); el desfase continúa la animación si la mesa se vuelve a pintar. */
+.asiento .cartas.ganador { position: relative; }
+.cartas.ganador .carta { animation: brillo-ganador 2.4s ease-out var(--celebracion-desfase, 0ms) 1 both; }
+.cartas.ganador::before, .cartas.ganador::after { content: ""; position: absolute; inset: -12px; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(circle at 0% 20%, #fff8dc 0 1.4px, transparent 3px),
+    radial-gradient(circle at 100% 15%, #fff8dc 0 1.8px, rgba(243,210,122,.6) 2.6px, transparent 4px),
+    radial-gradient(circle at 8% 98%, #fff8dc 0 1.4px, transparent 3px),
+    radial-gradient(circle at 96% 92%, #fff8dc 0 1.6px, transparent 3.2px),
+    radial-gradient(circle at 50% 0%, #fff8dc 0 1.2px, transparent 2.8px);
+  animation: destellos 2.1s ease-in-out var(--celebracion-desfase, 0ms) 1 both; }
+.cartas.ganador::after { rotate: 180deg; animation-delay: calc(var(--celebracion-desfase, 0ms) + 300ms); }
+@keyframes brillo-ganador {
+  0% { box-shadow: 0 3px 8px rgba(0,0,0,.4); transform: none; }
+  20% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px 5px rgba(243,210,122,.7); transform: translateY(-4px); }
+  70% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 12px 3px rgba(243,210,122,.45); transform: translateY(-3px); }
+  100% { box-shadow: 0 3px 8px rgba(0,0,0,.4); transform: none; }
+}
+@keyframes destellos {
+  0% { opacity: 0; transform: scale(.85); }
+  25% { opacity: 1; transform: scale(1); }
+  50% { opacity: .35; }
+  75% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {  /* sin movimiento: solo un borde dorado fijo mientras se ve el resultado */
+  .cartas.ganador .carta { animation: none; box-shadow: 0 0 0 2px var(--gold-300), 0 3px 8px rgba(0,0,0,.4); }
+  .cartas.ganador::before, .cartas.ganador::after { content: none; animation: none; }
+}
+
 /* ---------- cuentas, saldo y red */
 .pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: rgba(10,15,30,.6); padding: 4px; border-radius: 10px; }
 .pestana { font: inherit; font-size: 13px; color: var(--text-2); background: transparent; border: 0; border-radius: 8px; padding: 8px; cursor: pointer; }

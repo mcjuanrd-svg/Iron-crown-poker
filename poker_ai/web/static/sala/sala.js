@@ -381,6 +381,7 @@ function geometria(n, yo) {
   });
 }
 
+const memoriaCelebracion = {};
 function pintarMesa(t) {
   const def = LOBBY?.tables.find(x => x.id === t.catalog_id);
   const torneo = t.tournament;
@@ -395,9 +396,11 @@ function pintarMesa(t) {
   const calle = t.history.length ? t.history[t.history.length - 1].street : null;
   for (const h of t.history) if (h.street === calle) ultimas[h.seat] = h;
   const final = t.result;
+  const celebrando = celebracion(t, Date.now(), memoriaCelebracion);
 
   $("#asientos").innerHTML = t.players.map((p, i) => {
     const g = geo[i];
+    const cel = claseCelebracion(celebrando, i);
     if (p.empty) return `<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
     const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
     const enMano = t.status !== "waiting" && t.hand_number > 0;
@@ -413,7 +416,7 @@ function pintarMesa(t) {
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
     return `${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}, ${fmt(p.stack)} fichas">
-      <div class="cartas">${cartas}</div>
+      <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa">${avatar(p.cosmetics, p.bot)}
         <div class="n">${p.bot ? `<span class="bot-tag">BOT</span>${esc(p.name.replace(/^Bot\s*/, ""))}` : esc(p.name)}</div>
         ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
