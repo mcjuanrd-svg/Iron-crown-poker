@@ -34,7 +34,11 @@ function ruedaSVG(segmentos, idioma = "es") {
     return `<path class="porcion ${clase}" d="M0 0 L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2} Z"/>`
       + `<text class="${clase}" x="${tx}" y="${ty}" transform="rotate(${grados} ${tx} ${ty})" text-anchor="middle" dominant-baseline="middle">${etiquetaPremio(chips, idioma)}</text>`;
   }).join("");
-  return `<svg viewBox="-104 -104 208 208" aria-hidden="true" focusable="false"><circle r="103" class="aro"/>${porciones}<circle r="14" class="eje"/></svg>`;
+  const bombillas = Array.from({length: n * 2}, (_, i) => {  // luces del aro, entre casilla y casilla
+    const [x, y] = punto(i * paso / 2, 101.5);
+    return `<circle class="bombilla" cx="${x}" cy="${y}" r="1.6"/>`;
+  }).join("");
+  return `<svg viewBox="-104 -104 208 208" aria-hidden="true" focusable="false"><circle r="103" class="aro"/>${porciones}${bombillas}<circle r="14" class="eje"/></svg>`;
 }
 
 function tablaProbabilidades(odds, idioma = "es") {

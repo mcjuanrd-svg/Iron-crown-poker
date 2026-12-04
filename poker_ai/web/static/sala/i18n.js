@@ -19,6 +19,7 @@ const TEXTOS = {
     "bono.proximo": "Próximo bono: {cuando} (en {h} h {min} min).",
     "bono.recibido": "Bono diario recibido: +{fichas} fichas virtuales.",
     "bono.ya_recogido": "Ya recogiste el bono de hoy. El próximo, a partir de {cuando}.",
+    "fichas.insignia": "Fichas virtuales · sin valor monetario",
     "rueda.titulo": "Rueda de premios",
     "rueda.aviso": "Cada 4 horas puedes girar la rueda y ganar de 100 a 1.000.000 de fichas virtuales. Son fichas sin valor monetario: no se pueden retirar, canjear por dinero ni por premios, ni transferir a otras personas. El premio lo sortea el servidor antes del giro; la animación solo lo muestra.",
     "rueda.girar": "Girar la rueda",

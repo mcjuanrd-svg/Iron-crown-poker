@@ -172,6 +172,14 @@ async function cargarTienda() {
   if (location.hash.includes("pago=ok")) aviso("Pago recibido por el proveedor. Las fichas aparecen cuando el proveedor confirma el cobro.");
 }
 
+// Texto de un premio con una entrada suave (sin movimiento si se pide reducirlo, ver sala.css).
+function resaltar(el, texto) {
+  el.textContent = texto;
+  el.classList.remove("nuevo");
+  void el.offsetWidth;  // reinicia la animación
+  el.classList.add("nuevo");
+}
+
 // ---------------------------------------------------------------- rueda de premios
 let RUEDA = null, anguloRueda = 0, tiradaPendiente = null;
 async function cargarRueda(girando = false) {
@@ -180,11 +188,13 @@ async function cargarRueda(girando = false) {
   $("#rueda-tabla").innerHTML = tablaProbabilidades(RUEDA.odds, IDIOMA);
   const e = estadoRueda(RUEDA);
   $("#rueda-girar").disabled = girando || !e.activo;
+  $("#rueda-girar").classList.toggle("rueda-girar-listo", !girando && e.activo);
   $("#rueda-estado").textContent = e.texto;
 }
 $("#rueda-girar").addEventListener("click", async () => {
   const boton = $("#rueda-girar");
   boton.disabled = true;
+  boton.classList.remove("rueda-girar-listo");
   boton.textContent = tr("rueda.girando");
   // el mismo identificador en cada reintento: si la respuesta se perdió, el servidor devuelve la misma tirada
   tiradaPendiente ||= crypto.randomUUID();
@@ -200,7 +210,7 @@ $("#rueda-girar").addEventListener("click", async () => {
   const rueda = $("#rueda");
   anguloRueda = anguloFinal(r.spin.segment, RUEDA.segments.length, anguloRueda);  // la casilla la dice el servidor
   const terminar = () => {
-    $("#rueda-resultado").textContent = resultadoRueda(r.spin, IDIOMA);
+    resaltar($("#rueda-resultado"), resultadoRueda(r.spin, IDIOMA));
     boton.textContent = tr("rueda.girar");
     cargarYo();
     cargarRueda();
@@ -213,7 +223,12 @@ $("#rueda-girar").addEventListener("click", async () => {
 
 $("#t-diario").addEventListener("click", async () => {
   $("#t-diario").disabled = true;  // evita el doble clic; el servidor tampoco acreditaría dos veces
-  try { aviso(resultadoBono((await api("/api/wallet/daily", {method: "POST"})).daily, fmt)); } catch (err) { aviso(err.message); }
+  try {
+    const texto = resultadoBono((await api("/api/wallet/daily", {method: "POST"})).daily, fmt);
+    aviso(texto);
+    await cargarTienda();
+    return resaltar($("#t-diario-estado"), `${texto} ${$("#t-diario-estado").textContent}`);  // resultado y próxima hora
+  } catch (err) { aviso(err.message); }
   cargarTienda();
 });
 $("#t-rescate").addEventListener("click", async () => {
@@ -497,7 +512,7 @@ function celebrarAllIn(t) {
 function pintarSonido() {
   const b = $("#sonido-silencio");
   b.setAttribute("aria-pressed", String(sonido.silencio));
-  b.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
+  b.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> <span class="sonido-texto">${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}</span>`;
   $("#sonido-volumen").value = sonido.volumen;
   $("#sonido-volumen").disabled = sonido.silencio;
 }
@@ -600,6 +615,7 @@ function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor 
 
 function pintarAcciones(t) {
   const panel = $("#panel-accion");
+  panel.classList.toggle("tu-turno", !!t.your_turn);
   const yo = t.my_seat != null ? t.players[t.my_seat] : null;
   let anuncio = "";
   if (t.your_turn) {
