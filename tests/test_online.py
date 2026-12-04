@@ -117,6 +117,26 @@ class OnlineTest(unittest.TestCase):
         self.assertFalse(again.json()["daily"]["credited"])
         self.assertEqual(again.json()["balance"], ledger.WELCOME_BONUS + ledger.DAILY_BONUS)
 
+    def test_prize_wheel_api(self):
+        from poker_ai.online import wheel
+        c = self.client()
+        st = c.get("/api/wheel").json()
+        self.assertTrue(st["available"])
+        self.assertEqual(st["segments"], list(wheel.SEGMENTS))
+        self.assertIn("sin valor monetario", st["disclosure"])
+        r = c.post("/api/wheel/spin", json={"request_id": "prueba-api-0001"})
+        self.assertEqual(r.status_code, 200, r.text)
+        spin = r.json()["spin"]
+        self.assertEqual(wheel.SEGMENTS[spin["segment"]], spin["chips"])
+        self.assertEqual(r.json()["balance"], ledger.WELCOME_BONUS + spin["chips"])
+        again = c.post("/api/wheel/spin", json={"request_id": "prueba-api-0001"}).json()["spin"]  # reintento
+        self.assertEqual((again["segment"], again["credited"]), (spin["segment"], False))
+        other = c.post("/api/wheel/spin", json={"request_id": "prueba-api-0002"})                # antes de 4 h
+        self.assertEqual(other.status_code, 409)
+        self.assertEqual(other.json()["next_at"], spin["next_at"])
+        self.assertEqual(c.post("/api/wheel/spin", json={"request_id": "a b"}).status_code, 422)
+        self.assertEqual(self.balance(c), ledger.WELCOME_BONUS + spin["chips"])
+
     def test_register_login_and_password_storage(self):
         c = httpx.Client(base_url=self.base, headers={"Content-Type": "application/json"})
         self.assertEqual(c.post("/api/auth/register", json={"username": "ana_01", "password": "corta",

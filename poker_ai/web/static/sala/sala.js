@@ -137,6 +137,7 @@ async function cargarTienda() {
   catch (err) { aviso(`No se pudo cargar la tienda: ${err.message}`); return; }
   const f = TIENDA.free_chips;
   $("#t-reglas").innerHTML = f.rules.map(r => `<li>${esc(r)}</li>`).join("");
+  cargarRueda();
   const bono = estadoBono(f, fmt);
   $("#t-diario").disabled = !bono.activo;
   $("#t-diario").textContent = bono.boton;
@@ -170,6 +171,45 @@ async function cargarTienda() {
       <td>${esc(e.label)}</td><td class="num ${e.amount > 0 ? "pos" : "neg"}">${e.amount > 0 ? "+" : ""}${fmt(e.amount)}</td></tr>`).join("")}</tbody>`;
   if (location.hash.includes("pago=ok")) aviso("Pago recibido por el proveedor. Las fichas aparecen cuando el proveedor confirma el cobro.");
 }
+
+// ---------------------------------------------------------------- rueda de premios
+let RUEDA = null, anguloRueda = 0, tiradaPendiente = null;
+async function cargarRueda(girando = false) {
+  try { RUEDA = await api("/api/wheel"); } catch (err) { aviso(`No se pudo cargar la rueda: ${err.message}`); return; }
+  if (!$("#rueda svg")) $("#rueda").innerHTML = ruedaSVG(RUEDA.segments, IDIOMA);
+  $("#rueda-tabla").innerHTML = tablaProbabilidades(RUEDA.odds, IDIOMA);
+  const e = estadoRueda(RUEDA);
+  $("#rueda-girar").disabled = girando || !e.activo;
+  $("#rueda-estado").textContent = e.texto;
+}
+$("#rueda-girar").addEventListener("click", async () => {
+  const boton = $("#rueda-girar");
+  boton.disabled = true;
+  boton.textContent = tr("rueda.girando");
+  // el mismo identificador en cada reintento: si la respuesta se perdió, el servidor devuelve la misma tirada
+  tiradaPendiente ||= crypto.randomUUID();
+  let r;
+  try { r = await api("/api/wheel/spin", {method: "POST", body: {request_id: tiradaPendiente}}); }
+  catch (err) {
+    if (err.status && err.status < 500) tiradaPendiente = null;  // rechazada (p. ej. aún no toca): no reintentar con ella
+    aviso(err.message);
+    boton.textContent = tr("rueda.girar");
+    return cargarRueda();
+  }
+  tiradaPendiente = null;
+  const rueda = $("#rueda");
+  anguloRueda = anguloFinal(r.spin.segment, RUEDA.segments.length, anguloRueda);  // la casilla la dice el servidor
+  const terminar = () => {
+    $("#rueda-resultado").textContent = resultadoRueda(r.spin, IDIOMA);
+    boton.textContent = tr("rueda.girar");
+    cargarYo();
+    cargarRueda();
+  };
+  const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  rueda.style.transform = `rotate(${anguloRueda}deg)`;
+  if (reducido) terminar();
+  else rueda.addEventListener("transitionend", terminar, {once: true});
+});
 
 $("#t-diario").addEventListener("click", async () => {
   $("#t-diario").disabled = true;  // evita el doble clic; el servidor tampoco acreditaría dos veces

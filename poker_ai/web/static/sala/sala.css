@@ -421,3 +421,23 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .allin-rotulo { animation: none; }
   .allin-fuego { display: none; }
 }
+
+/* ---------- rueda de premios: el giro dura 4,6 s y acaba en la casilla que decidió el servidor */
+.rueda-caja { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+.rueda-marco { position: relative; width: min(300px, 80vw); aspect-ratio: 1; flex: none; }
+.rueda { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 6px var(--gold-600), 0 10px 30px rgba(0,0,0,.5);
+  transition: transform 4.6s cubic-bezier(.12,.72,.16,1); }
+.rueda svg { width: 100%; height: 100%; display: block; }
+.rueda .aro { fill: #0b1222; }
+.rueda .porcion { stroke: rgba(201,164,92,.7); stroke-width: .8; }
+.rueda .porcion.impar { fill: #0f5a3d; } .rueda .porcion.par { fill: #13213f; }
+.rueda .porcion.joya { fill: #c99a3a; }
+.rueda text.joya { fill: #1a1206; }
+.rueda text { fill: #f4ecdc; font: 700 11px var(--serif); }
+.rueda .eje { fill: var(--gold-500); stroke: #f5d77a; stroke-width: 2; }
+.rueda-puntero { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 1; width: 0; height: 0;
+  border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid #f5d77a;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.rueda-lado { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.rueda-resultado { font-family: var(--serif); font-size: 20px; color: #f5d77a; min-height: 1.4em; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .rueda { transition: none; } }

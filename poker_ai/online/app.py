@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import accounts, audit, db, economy, ledger, moderation, payments
+from . import accounts, audit, db, economy, ledger, moderation, payments, wheel
 from .tables import GameError, InsufficientChips, Registry, Settings, TurnError
 
 COOKIE = "rp_session"
@@ -68,6 +68,10 @@ class CheckoutIn(BaseModel):
 
 class JoinIn(BaseModel):
     buy_in: int = Field(ge=1, le=10_000_000)
+
+
+class SpinIn(BaseModel):
+    request_id: str = Field(min_length=8, max_length=64)
 
 
 class ReactionIn(BaseModel):
@@ -276,6 +280,24 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         if not credited:
             raise HTTPException(400, "Ya has usado el rescate de hoy")
         return me_payload(user)
+
+    # ------------------------------------------------------------ rueda de premios (fichas virtuales)
+    @app.get("/api/wheel")
+    def wheel_status(user=Depends(current_user)):
+        with db.connect(db_path) as conn:
+            return {**wheel.status(conn, user["id"]), "disclosure": wheel.DISCLOSURE}
+
+    @app.post("/api/wheel/spin", dependencies=[Depends(same_origin)])
+    def wheel_spin(body: SpinIn, user=Depends(current_user)):
+        action_limit.check(("wheel", user["id"]))
+        try:
+            with db.transaction(db_path) as conn:
+                result = wheel.spin(conn, user["id"], body.request_id)
+        except wheel.Cooldown as exc:
+            return JSONResponse(status_code=409, content={"error": str(exc), "next_at": exc.next_at})
+        except wheel.WheelError as exc:
+            raise HTTPException(400, str(exc))
+        return {**me_payload(user), "spin": result}
 
     # ------------------------------------------------------------ tienda
     @app.get("/api/store")

@@ -193,6 +193,18 @@ MIGRATIONS = [
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, blocked_user_id))""",
     ]),
+    (3, "rueda de premios", [
+        # una fila por tirada; el premio se decide en el servidor y se apunta aquí y en el libro (ledger)
+        """CREATE TABLE wheel_spins (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            request_id TEXT NOT NULL,             -- lo genera el cliente; repetirlo devuelve la misma tirada
+            segment INTEGER NOT NULL,
+            chips INTEGER NOT NULL,
+            spun_at TEXT NOT NULL,                -- ISO UTC del servidor; el tiempo de espera cuenta desde aquí
+            UNIQUE (user_id, request_id))""",
+        "CREATE INDEX wheel_user ON wheel_spins(user_id, spun_at)",
+    ]),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

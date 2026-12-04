@@ -15,7 +15,7 @@ KINDS = {
     "welcome": "Fichas de bienvenida", "daily_bonus": "Bono diario (fichas virtuales)", "rescue": "Rescate de fichas",
     "buy_in": "Entrada en mesa", "cash_out": "Salida de mesa", "sitgo_fee": "Inscripción Sit & Go",
     "sitgo_refund": "Reembolso de inscripción", "sitgo_prize": "Premio Sit & Go (fichas virtuales)",
-    "cosmetic": "Compra de cosmético", "purchase": "Paquete de fichas", "purchase_refund": "Reembolso de paquete",
+    "wheel": "Rueda de premios (fichas virtuales)", "cosmetic": "Compra de cosmético", "purchase": "Paquete de fichas", "purchase_refund": "Reembolso de paquete",
 }
 
 

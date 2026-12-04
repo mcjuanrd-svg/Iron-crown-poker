@@ -100,7 +100,7 @@ Tabla `audit_log` en `data/online.db`, solo de añadir. Cada evento: fecha, acto
   `auth.guest_refused`, `auth.register_refused`.
 - **Juego**: `table.join`, `table.leave`, `sitgo.register`, `game.action`, `game.action_rejected`, `game.timeout`.
   Las manos completas están en `hands` / `hand_players` y las decisiones de los bots en `bot_decisions`.
-- **Economía**: cada movimiento de fichas es una fila del libro `ledger` (bienvenida, bonos, compras de
+- **Economía**: cada movimiento de fichas es una fila del libro `ledger` (bienvenida, bono diario, rueda de premios, compras de
   cosméticos, entradas y salidas de mesa, premios, y si se activan, compras y reembolsos de paquetes).
   Los eventos del proveedor de pagos están en `payment_events`.
 - **Reacciones y moderación**: `chat.rejected` (reacción desconocida o silenciada), `report.created`, `user.block`, `user.unblock`, `mod.*`.
@@ -194,6 +194,10 @@ cada plataforma. Hasta entonces: **pagos apagados** (`POKER_PAYMENTS_ENABLED` va
 
 **Marca**
 11. Comprobar la disponibilidad de la marca "Reyes Poker" y su registro en los mercados de lanzamiento.
+12. **Rueda de premios** (cada 4 h, de 100 a 1.000.000 fichas, tabla de probabilidades publicada en la tienda y en
+    `poker_ai/online/wheel.py`). Es gratis y solo da fichas virtuales, pero algunos reguladores miran con lupa las
+    mecánicas aleatorias con premios en casinos sociales, sobre todo si las fichas también se pueden comprar
+    (Bélgica y Países Bajos en particular). Revisarla junto con el punto 1 y antes de activar los pagos.
 
 ## 9. No implementado todavía
 

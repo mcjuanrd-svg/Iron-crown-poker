@@ -162,6 +162,26 @@
         <p class="nota" id="t-diario-estado" role="status"></p>
       </div>
     </section>
+    <section aria-labelledby="t-rueda">
+      <h2 id="t-rueda" class="seccion-titulo" data-i18n="rueda.titulo">Rueda de premios</h2>
+      <div class="rueda-caja">
+        <div class="rueda-marco">
+          <span class="rueda-puntero" aria-hidden="true"></span>
+          <div id="rueda" class="rueda"></div>
+        </div>
+        <div class="rueda-lado">
+          <p class="aviso-ia" data-i18n="rueda.aviso"></p>
+          <button type="button" class="btn gold" id="rueda-girar" data-i18n="rueda.girar">Girar la rueda</button>
+          <p class="rueda-resultado" id="rueda-resultado" role="status" aria-live="polite"></p>
+          <p class="nota" id="rueda-estado"></p>
+          <details class="rueda-probabilidades">
+            <summary data-i18n="rueda.probabilidades">Premios y probabilidades</summary>
+            <p class="nota" data-i18n="rueda.nota_casillas"></p>
+            <table class="movimientos" id="rueda-tabla"></table>
+          </details>
+        </div>
+      </div>
+    </section>
     <section aria-labelledby="t-cosmeticos">
       <h2 id="t-cosmeticos" class="seccion-titulo">Cosméticos</h2>
       <p class="nota">Solo cambian el aspecto: ningún cosmético da ventaja en el juego. Tu avatar y tu atuendo los ven los demás en la mesa; el fieltro y el dorso de las cartas, solo tú.</p>
@@ -298,6 +318,7 @@
 <script src="/sala/celebracion.js"></script>
 <script src="/sala/allin.js"></script>
 <script src="/sala/bono.js"></script>
+<script src="/sala/rueda.js"></script>
 <script src="/sala/sala.js"></script>
 </body>
 </html>
