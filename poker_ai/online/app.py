@@ -70,9 +70,9 @@ class JoinIn(BaseModel):
     buy_in: int = Field(ge=1, le=10_000_000)
 
 
-class ChatIn(BaseModel):
+class ReactionIn(BaseModel):
     type: str
-    text: str = Field(max_length=1000)
+    key: str = Field(max_length=40)
 
 
 class ReportIn(BaseModel):
@@ -120,7 +120,6 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
     chat_limit, report_limit = RateLimiter(5, 10), RateLimiter(5, 3600)
     app.state.limiters = (auth_limit, action_limit, ws_limit, chat_limit, report_limit)
     data_dir = str(Path(db_path).parent)
-    blocklist = moderation.load_blocklist(os.path.join(data_dir, "chat_blocklist.txt"))
     started_at = time.monotonic()
 
     def ip_of(request):
@@ -481,10 +480,10 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
                             await asyncio.to_thread(registry.leave, user)
                             await ws.close(code=4403)
                             return
-                    if isinstance(raw, dict) and raw.get("type") == "chat":
-                        chat_limit.check(("chat", user["id"]))
-                        msg = ChatIn.model_validate(raw)
-                        await asyncio.to_thread(registry.chat, user, msg.text, blocklist)
+                    if isinstance(raw, dict) and raw.get("type") == "reaction":
+                        chat_limit.check(("chat", user["id"]))  # 5 reacciones cada 10 s por persona
+                        msg = ReactionIn.model_validate(raw)
+                        await asyncio.to_thread(registry.react, user, msg.key)
                         continue
                     msg = ActionIn.model_validate(raw)
                     if msg.type != "action":

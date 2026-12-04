@@ -13,7 +13,7 @@ Resumen de qué hay y qué falta:
 | Área | Estado |
 |---|---|
 | Autenticación y sesiones | Hecho (§1) |
-| Chat, bloquear, denunciar, moderación | Hecho, con CLI para moderadores (§2) |
+| Reacciones, bloquear, denunciar, moderación | Hecho, con CLI para moderadores (§2) |
 | Prevención de abusos | Hecho lo básico; colusión solo con señales para revisar (§3) |
 | Auditoría de juego y economía | Hecho (§4) |
 | Copias, migraciones, monitorización, recuperación | Hecho, falta programarlo en el servidor (§5, §6) |
@@ -34,7 +34,7 @@ Resumen de qué hay y qué falta:
 - **Hosts**: `POKER_ALLOWED_HOSTS` limita los nombres aceptados (DNS rebinding).
 - **Edad**: crear cuenta o entrar como invitado exige marcar "tengo 18 años o más". Es una declaración, no una
   verificación (ver §8).
-- **Límites de intentos**: 10 por minuto en registro/entrada por conexión; acciones, WebSocket, chat y denuncias
+- **Límites de intentos**: 10 por minuto en registro/entrada por conexión; acciones, WebSocket, reacciones y denuncias
   también tienen límite.
 
 En producción: HTTPS obligatorio delante (proxy inverso), `POKER_SECURE_COOKIES=1`,
@@ -42,33 +42,35 @@ En producción: HTTPS obligatorio delante (proxy inverso), `POKER_SECURE_COOKIES
 Sin esta última, todas las personas parecerían venir de la misma conexión y el límite de cuentas y la
 anticolusión bloquearían a gente legítima.
 
-## 2. Chat, bloqueos, denuncias y moderación
+## 2. Reacciones, bloqueos, denuncias y moderación
 
 **En la mesa (para las personas):**
-- Chat por mesa, solo para quien está sentado. Máximo 200 caracteres, sin enlaces, insultos de la lista tapados
-  con `***`, 5 mensajes cada 10 s. Se puede ocultar el chat entero desde la mesa.
-- Junto a cada mensaje de otra persona: **Bloquear** (deja de ver sus mensajes, en todas las mesas) y
-  **Denunciar** (motivo + detalles; el mensaje queda adjunto). Máximo 5 denuncias por hora.
-- Los bots no escriben ni leen el chat.
+- **No hay chat de texto libre.** En la mesa solo hay reacciones predefinidas ("¡Buena mano!", "¡Suerte!", etc.).
+  Viaja una clave estable (`good_hand`) y cada persona la ve en su idioma; si falta una traducción, en español.
+  Solo para quien está sentado; 5 reacciones cada 10 s por persona. Se pueden ocultar desde la mesa.
+  Las claves permitidas están en `moderation.REACTIONS`; cualquier otra se rechaza y se audita.
+- Junto a cada reacción de otra persona: **Bloquear** (deja de ver sus reacciones, en todas las mesas) y
+  **Denunciar** (motivo + detalles; la reacción queda adjunta). Máximo 5 denuncias por hora.
+- Los bots no reciben ni envían reacciones: solo ven el estado del juego.
 
 **Para moderadores** (`python -m poker_ai.online.moderation ...`, en el servidor):
 
 | Comando | Para qué |
 |---|---|
-| `reports` | Denuncias abiertas con el mensaje denunciado |
+| `reports` | Denuncias abiertas con la reacción denunciada (su clave) |
 | `resolve ID resolved\|dismissed "nota"` | Cerrar una denuncia |
-| `mute USER_ID HORAS "motivo"` | Silenciar el chat de alguien |
+| `mute USER_ID HORAS "motivo"` | Silenciar las reacciones de alguien |
 | `suspend USER_ID DIAS "motivo"` | Suspender la cuenta (cierra sus sesiones) |
 | `unsuspend USER_ID` | Levantar la suspensión |
-| `hide MESSAGE_ID "motivo"` | Ocultar un mensaje a todo el mundo |
+| `hide MESSAGE_ID "motivo"` | Ocultar una reacción a todo el mundo |
 | `audit [USER_ID]` | Últimos eventos del registro de auditoría |
 | `flows` | Parejas con flujo de fichas sospechoso (posible traspaso) |
 
 Todas las acciones de moderación quedan en el registro de auditoría con `actor = operator`.
 
 **Procedimiento recomendado**: revisar `reports` al menos una vez al día durante el lanzamiento; responder a
-denuncias de acoso el mismo día; documentar en la nota de `resolve` qué se hizo. La lista de palabras es corta y
-de ejemplo: ampliarla en `data/chat_blocklist.txt` (una por línea) para cada idioma del mercado.
+denuncias de acoso el mismo día; documentar en la nota de `resolve` qué se hizo. Como no hay texto libre, no hace falta
+lista de palabras prohibidas: el abuso posible es el spam de reacciones (límite de ritmo, silenciar, bloquear).
 
 **Efecto de una suspensión**: impide entrar, usar la API y abrir el WebSocket. Si la persona está sentada, se levanta al terminar la mano en curso (la mesa lo comprueba entre manos) y sus fichas de mesa vuelven a su cartera. En un Sit & Go su asiento pasa o se retira solo hasta quedar eliminado.
 
@@ -83,7 +85,7 @@ de ejemplo: ampliarla en `data/chat_blocklist.txt` (una por línea) para cada id
 | Traspaso de fichas perdiendo a propósito | `moderation flows` señala parejas donde las fichas van casi siempre en un sentido. Es una señal para revisar, no una prueba |
 | Saldos manipulados | Las fichas solo cambian con movimientos del libro (inmutable, idempotente). `ops status` y `ops verify` comprueban que cuadra y que no hay saldos negativos |
 | Transferencias entre personas | No existen en el producto |
-| Spam y enlaces en el chat | Filtro, límite de ritmo, silenciar, ocultar |
+| Spam, insultos y enlaces en la mesa | Sin texto libre (solo reacciones predefinidas), límite de ritmo, silenciar, ocultar |
 
 La IP nunca se guarda en claro: se guarda un hash SHA-256 con una sal secreta del servidor (`data/ip_salt`).
 No copies esa sal fuera del servidor.
@@ -100,9 +102,9 @@ Tabla `audit_log` en `data/online.db`, solo de añadir. Cada evento: fecha, acto
 - **Economía**: cada movimiento de fichas es una fila del libro `ledger` (bienvenida, bonos, compras de
   cosméticos, entradas y salidas de mesa, premios, y si se activan, compras y reembolsos de paquetes).
   Los eventos del proveedor de pagos están en `payment_events`.
-- **Chat y moderación**: `chat.rejected`, `report.created`, `user.block`, `user.unblock`, `mod.*`.
+- **Reacciones y moderación**: `chat.rejected` (reacción desconocida o silenciada), `report.created`, `user.block`, `user.unblock`, `mod.*`.
 
-**Retención**: no hay borrado automático. Definir cuánto tiempo se guardan chat, auditoría e IP cifrada es una
+**Retención**: no hay borrado automático. Definir cuánto tiempo se guardan reacciones, auditoría e IP cifrada es una
 decisión de privacidad (§8).
 
 ## 5. Copias, migraciones y monitorización
@@ -177,7 +179,7 @@ cada plataforma. Hasta entonces: **pagos apagados** (`POKER_PAYMENTS_ENABLED` va
 6. **Términos y condiciones** y **política de privacidad**: no existen todavía.
 
 **Privacidad (RGPD)**
-7. Base legal de cada dato, plazos de conservación de chat, auditoría e IP cifrada, encargado del tratamiento
+7. Base legal de cada dato, plazos de conservación de reacciones, auditoría e IP cifrada, encargado del tratamiento
    (hosting, pagos), y cómo atender acceso, exportación y borrado (no implementados, §9).
 
 **Plataformas**
@@ -186,7 +188,7 @@ cada plataforma. Hasta entonces: **pagos apagados** (`POKER_PAYMENTS_ENABLED` va
 9. **Publicidad**: las redes de anuncios suelen restringir el "social casino"; revisar antes de cualquier campaña.
 
 **Contenido y moderación**
-10. **Obligaciones de moderación** para servicios con chat en la UE (Ley de Servicios Digitales): punto de
+10. **Obligaciones de moderación** para servicios con interacción entre personas en la UE (Ley de Servicios Digitales): punto de
     contacto, cómo se notifica una decisión de moderación y cómo se recurre.
 
 **Marca**

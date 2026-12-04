@@ -1,4 +1,4 @@
-"""Moderación: filtro del chat, bloqueos, denuncias, silencios y suspensiones, y detección de traspaso de fichas.
+"""Moderación: reacciones permitidas, bloqueos, denuncias, silencios y suspensiones, y detección de traspaso de fichas.
 
 Las herramientas del moderador son de línea de comandos (sin ruta web):
     python -m poker_ai.online.moderation reports
@@ -11,18 +11,14 @@ Las herramientas del moderador son de línea de comandos (sin ruta web):
 """
 import argparse
 import datetime
-import re
-import unicodedata
 
 from . import audit, db
 
-MAX_CHAT = 200
-REPORT_REASONS = {"chat": "Lenguaje en el chat", "cheating": "Trampas o colusión", "name": "Nombre ofensivo",
+REPORT_REASONS = {"chat": "Abuso de las reacciones (spam)", "cheating": "Trampas o colusión", "name": "Nombre ofensivo",
                   "other": "Otro motivo"}
-# shortcut: lista corta de ejemplo; el operador debe ampliarla por idioma y mercado (data/chat_blocklist.txt)
-DEFAULT_BLOCKLIST = {"idiota", "imbecil", "gilipollas", "cabron", "puta", "mierda", "subnormal", "retrasado",
-                     "idiot", "stupid", "fuck", "bitch"}
-LINK_RE = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|net|org|io|es|me|ly|gg)\b)", re.IGNORECASE)
+# La mesa no tiene chat libre: solo reacciones de esta lista. Viaja la clave (estable); cada persona la ve en su
+# idioma (sala/reacciones.js). Añadir una clave aquí obliga a añadirla allí (lo comprueba test_reactions).
+REACTIONS = ("good_hand", "good_luck", "nice_move", "well_played", "one_more_hand", "thanks")
 
 
 class ModerationError(ValueError):
@@ -31,35 +27,6 @@ class ModerationError(ValueError):
 
 def _now():
     return datetime.datetime.now(datetime.timezone.utc)
-
-
-def _fold(text):
-    t = unicodedata.normalize("NFD", text.lower())
-    return "".join(c for c in t if unicodedata.category(c) != "Mn")
-
-
-def load_blocklist(path):
-    words = set(DEFAULT_BLOCKLIST)
-    try:
-        with open(path, encoding="utf-8") as f:
-            words |= {_fold(w.strip()) for w in f if w.strip() and not w.startswith("#")}
-    except FileNotFoundError:
-        pass
-    return words
-
-
-def clean_chat(text, blocklist):
-    """Devuelve (texto limpio, motivo de rechazo o None). Enlaces: rechazados. Insultos: tapados con ***."""
-    text = "".join(c for c in (text or "") if unicodedata.category(c)[0] != "C").strip()  # sin caracteres de control
-    if not text:
-        return None, "Mensaje vacío"
-    if len(text) > MAX_CHAT:
-        return None, f"Máximo {MAX_CHAT} caracteres"
-    if LINK_RE.search(text):
-        return None, "No se permiten enlaces en el chat"
-    words = re.split(r"(\W+)", text)
-    masked = ["*" * len(w) if _fold(w) in blocklist else w for w in words]
-    return "".join(masked), None
 
 
 # ---------------------------------------------------------------- estado de una cuenta

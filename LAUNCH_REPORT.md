@@ -103,7 +103,7 @@ mesa de 9** (solo panel del entrenador; la sala no tiene mesas de 9); API del pa
 - Límites por conexión (5 cuentas al día, separación en mesas): se esquivan con VPN y pueden molestar a gente
   que comparte conexión (residencias, universidades). Detrás de un proxy hace falta `POKER_TRUSTED_PROXY`.
 - La detección de traspasos de fichas es una señal para revisar, no una prueba.
-- La lista de palabras del chat es corta y solo en español.
+- (Resuelto después: el chat libre se sustituyó por reacciones predefinidas, sin lista de palabras.)
 - La carga se probó hasta 40 clientes en una máquina; no se conoce el límite real en producción.
 
 **5.2 Decisiones que requieren revisión legal y de plataforma** (detalle en [LAUNCH.md](LAUNCH.md) §8)

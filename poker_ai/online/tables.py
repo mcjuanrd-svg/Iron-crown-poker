@@ -667,30 +667,31 @@ class Registry:
             audit.log(conn, "game.action", actor_user_id=user["id"], table_id=table.id,
                       details={"hand": table.hand_no, "action_id": action_id, "action": action, "amount": amount})
 
-    # ------------------------------------------------------------ chat
-    def chat(self, user, text, blocklist):
+    # ------------------------------------------------------------ reacciones (no hay chat libre)
+    def react(self, user, key):
+        """Reacción predefinida para las personas de la mesa. Los bots no la reciben: solo ven el estado del juego."""
         table = self.table_of(user["id"])
         if table is None:
-            raise GameError("Siéntate en una mesa para usar su chat")
-        clean, problem = moderation.clean_chat(text, blocklist)
+            raise GameError("Siéntate en una mesa para enviar reacciones")
+        problem = None if key in moderation.REACTIONS else "Reacción desconocida"
         with db.transaction(self.db_path) as conn:
             if moderation.sanctions(conn, user["id"])["muted"]:
-                problem = "Tu chat está silenciado por moderación"
+                problem = "Tus reacciones están silenciadas por moderación"
             if problem:  # se registra y se confirma; el error se lanza fuera de la transacción
                 audit.log(conn, "chat.rejected", actor_user_id=user["id"], table_id=table.id, details={"reason": problem})
         if problem:
             raise GameError(problem)
         with db.transaction(self.db_path) as conn:
             mid = conn.execute("INSERT INTO chat_messages (table_id, user_id, text) VALUES (?, ?, ?)",
-                               (table.id, user["id"], clean)).lastrowid
+                               (table.id, user["id"], key)).lastrowid  # se guarda la clave, nunca un texto
         with table.cond:
             table.chat = (table.chat + [{"id": mid, "user_id": user["id"], "name": user["display_name"],
-                                         "text": clean, "at": time.time()}])[-50:]
+                                         "key": key, "at": time.time()}])[-50:]
         self._notify(table.id)
         return mid
 
     def view_for(self, table, user_id):
-        """Vista de la mesa para una persona, sin el chat de quien bloqueó ni los mensajes ocultados."""
+        """Vista de la mesa para una persona, sin las reacciones de quien bloqueó ni las ocultadas."""
         ids = [m["id"] for m in table.chat]
         with db.connect(self.db_path) as conn:
             blocked = moderation.blocked_by(conn, user_id)

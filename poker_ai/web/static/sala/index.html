@@ -200,14 +200,13 @@
     <p class="sr-only" id="anuncio" aria-live="polite"></p>
     <p class="aviso-red" id="aviso-red" role="status" hidden></p>
     <section class="chat" aria-labelledby="chat-titulo">
-      <div class="chat-cabecera"><h2 id="chat-titulo">Chat de la mesa</h2>
-        <label class="check"><input type="checkbox" id="chat-ocultar"> Ocultar chat</label></div>
+      <div class="chat-cabecera"><h2 id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</h2>
+        <label class="idioma"><span data-i18n="idioma.etiqueta">Idioma</span> <select id="idioma"></select></label>
+        <label class="check"><input type="checkbox" id="chat-ocultar"> <span data-i18n="reacciones.ocultar">Ocultar reacciones</span></label></div>
       <ol id="chat-lista" class="chat-lista" aria-live="polite"></ol>
-      <form id="chat-form" class="chat-form">
-        <input id="chat-texto" maxlength="200" autocomplete="off" aria-label="Mensaje para la mesa" placeholder="Escribe a la mesa (sin enlaces)">
-        <button class="btn gold small">Enviar</button>
-      </form>
-      <p class="nota">Los bots no leen ni escriben en el chat. Puedes bloquear o denunciar a cualquier persona desde sus mensajes.</p>
+      <div id="reacciones" class="reacciones" role="group" aria-labelledby="reacciones-etiqueta"></div>
+      <span id="reacciones-etiqueta" class="sr-only" data-i18n="reacciones.enviar">Enviar una reacción a la mesa</span>
+      <p class="nota" data-i18n="reacciones.nota"></p>
     </section>
     <details class="registro">
       <summary>Acciones de la mano</summary>
@@ -234,15 +233,16 @@
     <p>Reyes Poker es solo para mayores de 18 años.</p>
     <h2 class="seccion-titulo">Normas de conducta</h2>
     <ul>
-      <li>Respeta a las demás personas en el chat: nada de insultos, acoso, spam ni enlaces.</li>
+      <li>En la mesa solo hay reacciones predefinidas (sin texto libre). No las uses para molestar ni hacer spam.</li>
       <li>Una persona, una cuenta. No se permite jugar con varias cuentas ni ponerse de acuerdo para pasar fichas a otra cuenta.</li>
       <li>No uses programas que jueguen por ti.</li>
     </ul>
     <h2 class="seccion-titulo">Bloquear y denunciar</h2>
-    <p>En el chat de la mesa, junto a cada mensaje de otra persona, puedes <strong>bloquearla</strong> (dejas de ver sus mensajes) o
-      <strong>denunciarla</strong>. Las denuncias las revisa el equipo de moderación, que puede silenciar el chat o suspender cuentas.</p>
+    <p>En las reacciones de la mesa, junto a cada reacción de otra persona, puedes <strong>bloquearla</strong> (dejas de ver sus
+      reacciones) o <strong>denunciarla</strong>. Las denuncias las revisa el equipo de moderación, que puede silenciar las reacciones
+      o suspender cuentas. Los bots no reciben ni envían reacciones.</p>
     <h2 class="seccion-titulo">Qué datos guardamos</h2>
-    <p>Tu nombre de usuario, tu contraseña cifrada (nunca en claro), tus manos, tus movimientos de fichas, tus mensajes de chat y un
+    <p>Tu nombre de usuario, tu contraseña cifrada (nunca en claro), tus manos, tus movimientos de fichas, las reacciones que envías y un
       registro de acciones para seguridad. De tu conexión solo guardamos un código cifrado, no tu dirección IP.</p>
   </main>
 </section>
@@ -253,7 +253,7 @@
     <p class="nota" id="den-quien"></p>
     <label>Motivo
       <select id="den-motivo">
-        <option value="chat">Lenguaje en el chat</option>
+        <option value="chat">Abuso de las reacciones (spam)</option>
         <option value="cheating">Trampas o colusión</option>
         <option value="name">Nombre ofensivo</option>
         <option value="other">Otro motivo</option>
@@ -288,6 +288,7 @@
 
 <script src="/sala/i18n.js"></script>
 <script src="/sala/acciones.js"></script>
+<script src="/sala/reacciones.js"></script>
 <script src="/sala/sala.js"></script>
 </body>
 </html>

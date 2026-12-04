@@ -1,7 +1,12 @@
 // Textos de la sala por idioma. Toda frase nueva que vea una persona va aquí, nunca escrita en el código.
-// shortcut: solo hay español y aún quedan textos antiguos en index.html y sala.js; se irán moviendo aquí.
+// FUENTE es el idioma de origen: si una clave falta en el idioma elegido, se usa la de FUENTE.
+// shortcut: la interfaz solo está escrita en español (las reacciones, en seis idiomas) y aún quedan textos
+// antiguos en index.html y sala.js; se irán moviendo aquí.
+const FUENTE = "es";
 const TEXTOS = {
   es: {
+    "idioma.nombre": "Español",
+    "idioma.etiqueta": "Idioma",
     "turno.estado": "Te toca · {reloj} s.",
     "turno.igualar_cuanto": "Para igualar: {fichas}",
     "turno.puedes_pasar": "Puedes pasar.",
@@ -20,13 +25,91 @@ const TEXTOS = {
     "accion.tres_cuartos": "¾",
     "accion.bote": "Bote",
     "accion.all_in": "All-in {fichas}",
+    "reacciones.titulo": "Reacciones de la mesa",
+    "reacciones.enviar": "Enviar una reacción a la mesa",
+    "reacciones.ocultar": "Ocultar reacciones",
+    "reacciones.vacio": "Aún no hay reacciones.",
+    "reacciones.nota": "Solo hay reacciones predefinidas y cada persona las ve en su idioma. Los bots no las reciben. Puedes bloquear o denunciar a cualquier persona desde sus reacciones.",
+    "reacciones.enviada": "Reacción enviada: {texto}",
+    "reacciones.bloquear": "Bloquear",
+    "reacciones.denunciar": "Denunciar",
+    "reacciones.bloquear_confirmar": "¿Bloquear a {nombre}? Dejarás de ver sus reacciones.",
+    "reacciones.bloqueado": "Has bloqueado a {nombre}.",
+    "reacciones.denunciar_aviso": "Vas a denunciar a {nombre}. La reacción queda adjunta a la denuncia.",
+    "reaccion.desconocida": "(reacción)",
+    "reaccion.good_hand": "¡Buena mano!",
+    "reaccion.good_luck": "¡Suerte!",
+    "reaccion.nice_move": "¡Buena jugada!",
+    "reaccion.well_played": "¡Bien jugado!",
+    "reaccion.one_more_hand": "¿Otra mano?",
+    "reaccion.thanks": "¡Gracias!",
+  },
+  en: {
+    "idioma.nombre": "English", "idioma.etiqueta": "Language",
+    "reaccion.good_hand": "Good hand!", "reaccion.good_luck": "Good luck!", "reaccion.nice_move": "Nice move!",
+    "reaccion.well_played": "Well played!", "reaccion.one_more_hand": "One more hand?", "reaccion.thanks": "Thanks!",
+  },
+  fr: {
+    "idioma.nombre": "Français", "idioma.etiqueta": "Langue",
+    "reaccion.good_hand": "Belle main !", "reaccion.good_luck": "Bonne chance !", "reaccion.nice_move": "Joli coup !",
+    "reaccion.well_played": "Bien joué !", "reaccion.one_more_hand": "Encore une main ?", "reaccion.thanks": "Merci !",
+  },
+  de: {
+    "idioma.nombre": "Deutsch", "idioma.etiqueta": "Sprache",
+    "reaccion.good_hand": "Gute Hand!", "reaccion.good_luck": "Viel Glück!", "reaccion.nice_move": "Schöner Zug!",
+    "reaccion.well_played": "Gut gespielt!", "reaccion.one_more_hand": "Noch eine Hand?", "reaccion.thanks": "Danke!",
+  },
+  it: {
+    "idioma.nombre": "Italiano", "idioma.etiqueta": "Lingua",
+    "reaccion.good_hand": "Bella mano!", "reaccion.good_luck": "Buona fortuna!", "reaccion.nice_move": "Bella mossa!",
+    "reaccion.well_played": "Ben giocato!", "reaccion.one_more_hand": "Un'altra mano?", "reaccion.thanks": "Grazie!",
+  },
+  pt: {
+    "idioma.nombre": "Português", "idioma.etiqueta": "Idioma",
+    "reaccion.good_hand": "Boa mão!", "reaccion.good_luck": "Boa sorte!", "reaccion.nice_move": "Boa jogada!",
+    "reaccion.well_played": "Bem jogado!", "reaccion.one_more_hand": "Mais uma mão?", "reaccion.thanks": "Obrigado!",
   },
 };
-const IDIOMA = (typeof document !== "undefined" && document.documentElement.lang) || "es";
 
-function tr(clave, vars = {}) {
-  const texto = (TEXTOS[IDIOMA] || TEXTOS.es)[clave] ?? TEXTOS.es[clave] ?? clave;
+// Idioma de esta persona: el que eligió (si existe), si no el primero de su navegador que tengamos, si no FUENTE.
+// Siempre Object.hasOwn: un valor como "__proto__" o "constructor" no debe pasar por idioma o clave válidos.
+const tiene = (obj, clave) => obj != null && Object.hasOwn(obj, clave);
+
+function elegirIdioma(guardado, preferidos = []) {
+  if (guardado && tiene(TEXTOS, guardado)) return guardado;
+  for (const p of preferidos || []) {
+    const base = String(p).toLowerCase().split("-")[0];
+    if (tiene(TEXTOS, base)) return base;
+  }
+  return FUENTE;
+}
+
+let IDIOMA = elegirIdioma(
+  typeof localStorage !== "undefined" ? localStorage.getItem("idioma") : null,
+  typeof navigator !== "undefined" ? navigator.languages : []);
+
+function cambiarIdioma(idioma) {
+  IDIOMA = elegirIdioma(idioma);
+  if (typeof localStorage !== "undefined") localStorage.setItem("idioma", IDIOMA);
+  return IDIOMA;
+}
+
+// {texto, idioma}: el idioma es el del texto que se devuelve (para el atributo lang), que puede ser FUENTE.
+function traducir(clave, idioma = IDIOMA) {
+  if (tiene(TEXTOS, idioma) && tiene(TEXTOS[idioma], clave)) return {texto: TEXTOS[idioma][clave], idioma};
+  return tiene(TEXTOS[FUENTE], clave) ? {texto: TEXTOS[FUENTE][clave], idioma: FUENTE} : null;
+}
+
+function tr(clave, vars = {}, idioma = IDIOMA) {
+  const texto = traducir(clave, idioma)?.texto ?? clave;
   return texto.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
-if (typeof module !== "undefined") module.exports = {TEXTOS, tr};
+// Textos fijos de index.html: <span data-i18n="clave">texto de reserva</span>
+function aplicarTextos(raiz) {
+  raiz.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {FUENTE, TEXTOS, elegirIdioma, cambiarIdioma, traducir, tr, idioma: () => IDIOMA};
+}

@@ -432,21 +432,34 @@ function pintarMesa(t) {
   arrancarReloj(t);
 }
 
-// ---------------------------------------------------------------- chat, bloquear y denunciar
+// ---------------------------------------------------------------- reacciones, bloquear y denunciar
 let chatVisto = "";
 function pintarChat(t) {
   const msgs = t.chat || [];
-  const firma = msgs.map(m => m.id).join(",");
+  const firma = IDIOMA + ":" + msgs.map(m => m.id).join(",");
   if (firma === chatVisto) return;
   chatVisto = firma;
   const lista = $("#chat-lista");
-  lista.innerHTML = msgs.length ? msgs.map(m => `<li><span class="quien">${esc(m.name)}:</span> <span>${esc(m.text)}</span>
+  lista.innerHTML = msgs.length ? msgs.map(m => `<li>${lineaReaccion(m, IDIOMA)}
     ${YO && m.user_id !== YO.id ? `<span class="acciones-msg">
-      <button type="button" data-bloquear="${m.user_id}" data-nombre="${esc(m.name)}">Bloquear</button>
-      <button type="button" data-denunciar="${m.user_id}" data-msg="${m.id}" data-nombre="${esc(m.name)}">Denunciar</button></span>` : ""}</li>`).join("")
-    : `<li class="nota">Aún no hay mensajes.</li>`;
+      <button type="button" data-bloquear="${m.user_id}" data-nombre="${esc(m.name)}">${esc(tr("reacciones.bloquear"))}</button>
+      <button type="button" data-denunciar="${m.user_id}" data-msg="${m.id}" data-nombre="${esc(m.name)}">${esc(tr("reacciones.denunciar"))}</button></span>` : ""}</li>`).join("")
+    : `<li class="nota">${esc(tr("reacciones.vacio"))}</li>`;
   lista.scrollTop = lista.scrollHeight;
 }
+
+function pintarIdioma() {
+  $("#idioma").innerHTML = Object.keys(TEXTOS).map(c =>
+    `<option value="${c}" lang="${c}" ${c === IDIOMA ? "selected" : ""}>${esc(TEXTOS[c]["idioma.nombre"])}</option>`).join("");
+  aplicarTextos(document);
+  $("#reacciones").innerHTML = botonesReaccion(IDIOMA);
+}
+pintarIdioma();
+$("#idioma").addEventListener("change", e => {
+  cambiarIdioma(e.target.value);
+  pintarIdioma();
+  if (estado?.started) pintarMesa(estado);
+});
 
 $("#chat-ocultar").checked = localStorage.getItem("chat-oculto") === "1";
 $(".chat").classList.toggle("oculto", $("#chat-ocultar").checked);
@@ -455,12 +468,15 @@ $("#chat-ocultar").addEventListener("change", e => {
   $(".chat").classList.toggle("oculto", e.target.checked);
 });
 
-$("#chat-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const texto = $("#chat-texto").value.trim();
-  if (!texto || !socket || socket.readyState !== 1) return;
-  socket.send(JSON.stringify({type: "chat", text: texto}));
-  $("#chat-texto").value = "";
+// Pausa corta tras cada reacción: evita llegar al límite del servidor (5 cada 10 s), que es quien manda.
+$("#reacciones").addEventListener("click", e => {
+  const b = e.target.closest("[data-reaccion]");
+  if (!b || !socket || socket.readyState !== 1) return;
+  socket.send(JSON.stringify(mensajeReaccion(b.dataset.reaccion)));
+  $("#anuncio").textContent = tr("reacciones.enviada", {texto: b.querySelector("span:not(.icono)").textContent});
+  const botones = $("#reacciones").querySelectorAll("button");
+  botones.forEach(x => x.disabled = true);
+  setTimeout(() => botones.forEach(x => x.disabled = false), 2000);
 });
 
 let denuncia = null;
@@ -468,12 +484,12 @@ $("#chat-lista").addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.bloquear) {
-    if (!confirm(`¿Bloquear a ${b.dataset.nombre}? Dejarás de ver sus mensajes.`)) return;
-    try { await api("/api/blocks", {method: "POST", body: {user_id: +b.dataset.bloquear}}); chatVisto = ""; avisar(`Has bloqueado a ${b.dataset.nombre}.`); }
+    if (!confirm(tr("reacciones.bloquear_confirmar", {nombre: b.dataset.nombre}))) return;
+    try { await api("/api/blocks", {method: "POST", body: {user_id: +b.dataset.bloquear}}); chatVisto = ""; avisar(tr("reacciones.bloqueado", {nombre: b.dataset.nombre})); }
     catch (err) { avisar(err.message); }
   } else if (b.dataset.denunciar) {
     denuncia = {target_user_id: +b.dataset.denunciar, message_id: +b.dataset.msg};
-    $("#den-quien").textContent = `Vas a denunciar a ${b.dataset.nombre}. El mensaje queda adjunto a la denuncia.`;
+    $("#den-quien").textContent = tr("reacciones.denunciar_aviso", {nombre: b.dataset.nombre});
     $("#den-error").textContent = "";
     $("#den-detalle").value = "";
     $("#dlg-denuncia").showModal();

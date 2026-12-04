@@ -319,7 +319,20 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .chat-lista .acciones-msg { margin-left: auto; display: flex; gap: 4px; }
 .chat-lista .acciones-msg button { font: inherit; font-size: 11px; background: none; border: 1px solid rgba(201,164,92,.3);
   color: var(--text-3); border-radius: 6px; padding: 1px 6px; cursor: pointer; }
-.chat-form { display: flex; gap: 8px; }
-.chat-form input { flex: 1; font: inherit; color: var(--text); background: var(--navy-800); border: 1px solid rgba(201,164,92,.3);
-  border-radius: 8px; padding: 7px 10px; }
-.chat.oculto .chat-lista, .chat.oculto .chat-form { display: none; }
+.chat-cabecera { gap: 12px; flex-wrap: wrap; }
+.chat-cabecera .idioma { margin-left: auto; font-size: 13px; color: var(--text-2); }
+.chat-cabecera select { font: inherit; color: var(--text); background: var(--navy-800); border: 1px solid rgba(201,164,92,.3);
+  border-radius: 8px; padding: 4px 8px; min-height: 32px; }
+.chat-lista .icono { font-size: 15px; }
+/* reacciones: fichas compactas sobre el fieltro, con objetivo táctil de 44 px */
+.reacciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.reaccion { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border-radius: 999px;
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+  background: linear-gradient(180deg, rgba(20,90,60,.55), rgba(10,52,36,.75)); border: 1px solid rgba(201,164,92,.45);
+  transition: transform .12s ease, border-color .12s ease, background .12s ease; }
+.reaccion:hover { border-color: var(--gold-300); background: linear-gradient(180deg, rgba(26,110,72,.65), rgba(12,62,42,.85)); }
+.reaccion:active { transform: scale(.96); }
+.reaccion:disabled { opacity: .5; cursor: default; transform: none; }
+.reaccion .icono { font-size: 16px; line-height: 1; }
+.chat.oculto .chat-lista, .chat.oculto .reacciones { display: none; }
+@media (prefers-reduced-motion: reduce) { .reaccion { transition: none; } .reaccion:active { transform: none; } }

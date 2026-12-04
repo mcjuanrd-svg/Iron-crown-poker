@@ -52,10 +52,11 @@ class RealFoldTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node no está instalado")
-class PanelUiTest(unittest.TestCase):
-    def test_action_panel(self):
-        ui = Path(__file__).parent / "ui"
-        r = subprocess.run(["node", "--test", str(ui / "acciones.test.js")], capture_output=True, text=True, timeout=60)
+class UiTest(unittest.TestCase):
+    def test_ui_suite(self):
+        """Todas las pruebas de interfaz de tests/ui (panel de acciones, reacciones e idiomas)."""
+        ui = sorted(str(f) for f in (Path(__file__).parent / "ui").glob("*.test.js"))
+        r = subprocess.run(["node", "--test", *ui], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

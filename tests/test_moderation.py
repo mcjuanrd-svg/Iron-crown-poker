@@ -42,18 +42,6 @@ class MigrationTest(unittest.TestCase):
             self.assertTrue({"banned_until", "chat_muted_until", "created_ip_hash"} <= cols)
 
 
-class ChatFilterTest(unittest.TestCase):
-    def test_links_rejected_insults_masked_length_limited(self):
-        bl = moderation.DEFAULT_BLOCKLIST
-        self.assertEqual(moderation.clean_chat("buena mano", bl), ("buena mano", None))
-        self.assertIsNotNone(moderation.clean_chat("mira www.ejemplo.com", bl)[1])
-        self.assertIsNotNone(moderation.clean_chat("entra en ejemplo.com/x", bl)[1])
-        self.assertEqual(moderation.clean_chat("eres idiota", bl)[0], "eres ******")
-        self.assertEqual(moderation.clean_chat("eres IDIOTA", bl)[0], "eres ******")
-        self.assertIsNotNone(moderation.clean_chat("a" * (moderation.MAX_CHAT + 1), bl)[1])
-        self.assertIsNotNone(moderation.clean_chat(" \x00 ", bl)[1])
-
-
 class ModerationDbTest(unittest.TestCase):
     def setUp(self):
         self.path = fresh_db()
@@ -220,7 +208,7 @@ class ApiModerationTest(unittest.TestCase):
         self.assertNotEqual(reg.table_of(a.me["id"]).id, reg.table_of(b.me["id"]).id)
         self.assertIn("table.join", self.events())
 
-    def test_chat_block_hide_mute_and_reports(self):
+    def test_reactions_block_hide_mute_and_reports(self):
         self.make(accounts_per_connection_day=0, settings={"one_connection_per_table": False})
         a, b = self.guest(), self.guest()
         for c in (a, b):
@@ -230,13 +218,13 @@ class ApiModerationTest(unittest.TestCase):
         ub = {**b.me, "ip_hash": None}
         table = reg.table_of(ua["id"])
         self.assertIs(table, reg.table_of(ub["id"]))
-        bl = moderation.DEFAULT_BLOCKLIST
 
-        mid = reg.chat(ub, "hola idiota", bl)
+        mid = reg.react(ub, "good_hand")
         seen = reg.view_for(table, ua["id"])["chat"]
-        self.assertEqual([(m["id"], m["text"]) for m in seen], [(mid, "hola ******")])
+        self.assertEqual([(m["id"], m["key"]) for m in seen], [(mid, "good_hand")])
+        self.assertNotIn("text", seen[0])                 # viaja la clave, nunca un texto
         with self.assertRaises(Exception):
-            reg.chat(ub, "visita www.ejemplo.com", bl)
+            reg.react(ub, "<b>hola idiota</b>")           # texto libre: rechazado
 
         # denuncia por HTTP con el mensaje adjunto; motivo inválido rechazado
         self.assertEqual(a.post("/api/reports", json={"target_user_id": ub["id"], "reason": "x"}).status_code, 422)
@@ -255,7 +243,7 @@ class ApiModerationTest(unittest.TestCase):
             moderation.mute(conn, ub["id"], 1, "insultos")
         self.assertEqual(reg.view_for(table, ub["id"])["chat"], [])
         with self.assertRaises(Exception):
-            reg.chat(ub, "otra vez", bl)                # silenciado
+            reg.react(ub, "thanks")                       # silenciado
 
         ev = self.events()
         for e in ("chat.rejected", "report.created", "user.block", "user.unblock", "mod.hide_message", "mod.mute"):
