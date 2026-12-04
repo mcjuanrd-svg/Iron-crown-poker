@@ -504,24 +504,8 @@ function pintarAcciones(t) {
   const yo = t.my_seat != null ? t.players[t.my_seat] : null;
   let anuncio = "";
   if (t.your_turn) {
-    const subir = t.legal.includes("raise");
-    const tope = t.max_raise || t.hero_stack;
-    const preset = f => Math.max(t.min_raise, Math.min(tope, Math.round(t.to_call + f * (t.pot + t.to_call))));
-    panel.innerHTML = `<span class="estado">Te toca · <span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span> s. ${t.to_call ? `Para igualar: ${fmt(t.to_call)}` : "Puedes pasar."}</span>
-      ${t.to_call ? `<button class="btn ghost" data-accion="fold">Retirarse</button>` : ""}
-      <button class="btn gold" data-accion="${t.to_call ? "call" : "check"}">${t.to_call ? `Igualar ${fmt(t.to_call)}` : "Pasar"}</button>
-      ${subir ? `<div class="subida">
-        <div class="presets">
-          <button class="btn ghost" data-preset="${preset(0.5)}">½ bote</button>
-          <button class="btn ghost" data-preset="${preset(0.75)}">¾</button>
-          <button class="btn ghost" data-preset="${t.pot_limit ? tope : preset(1)}">Bote</button>
-        </div>
-        <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-label="Fichas para subir">
-        <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="Fichas para subir">
-        <button class="btn gold" data-accion="raise">Subir a <span id="subida-total">${fmt(yo.bet + t.min_raise)}</span></button>
-      </div>` : ""}
-      ${tope >= t.hero_stack ? `<button class="btn ghost" data-accion="all_in">All-in ${fmt(t.hero_stack)}</button>` : ""}`;
-    anuncio = `Te toca. ${t.to_call ? `Para igualar ${t.to_call} fichas.` : "Puedes pasar."}`;
+    panel.innerHTML = turnoHTML(t, fmt);
+    anuncio = turnoAnuncio(t);
   } else if (t.tournament && t.tournament.finished) {
     const puesto = t.tournament.hero_place;
     const final = puesto === 1 ? `¡Has ganado el Sit & Go! +${fmt(t.tournament.prize)} fichas virtuales.` : puesto ? `Terminaste en ${puesto}.º lugar.` : "El torneo ha terminado.";
@@ -544,7 +528,8 @@ function pintarAcciones(t) {
   }
   if (anuncio && anuncio !== anuncioPrevio) $("#anuncio").textContent = anuncio;
   anuncioPrevio = anuncio;
-  if (t.your_turn) panel.querySelector("[data-accion]")?.focus({preventScroll: true});
+  // el foco va a Pasar/Igualar, nunca a Retirarse: un Enter distraído no puede tirar la mano
+  if (t.your_turn) panel.querySelector("[data-defecto]")?.focus({preventScroll: true});
 }
 
 $("#panel-accion").addEventListener("input", e => {
@@ -566,8 +551,7 @@ $("#panel-accion").addEventListener("click", async e => {
   const accion = b.dataset.accion;
   if (accion === "salir") { await levantarse(); return; }
   $("#panel-accion").querySelectorAll("button").forEach(x => x.disabled = true);
-  socket?.send(JSON.stringify({type: "action", action_id: estado.action_id, action: accion,
-                               amount: accion === "raise" ? +$("#subida-valor").value : 0}));
+  socket?.send(JSON.stringify(mensajeAccion(accion, estado, $("#subida-valor")?.value)));
 });
 
 async function levantarse() {

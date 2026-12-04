@@ -82,6 +82,8 @@ class _Logged:
 
 
 class _Human:
+    real_fold = True  # el botón Retirarse siempre retira la mano, aunque se pudiera pasar
+
     def __init__(self, table, seat_no):
         self.table, self.seat_no = table, seat_no
 

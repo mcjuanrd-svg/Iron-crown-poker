@@ -276,7 +276,7 @@ class Game:
             obs = Observation(seat, holes[seat], board, sum(invested), to_call, stacks[seat], positions[seat],
                               [a for s, a in history if s != seat], min_raise, self.bb, street,
                               len(active), [i for i in active if i != seat], max_raise, self.variant)
-            action, chips = self._normalize(*agents[seat].act(obs), obs)
+            action, chips = self._normalize(*agents[seat].act(obs), obs, getattr(agents[seat], "real_fold", False))
             if not can_raise and chips > to_call:
                 action, chips = self._normalize(Action.CALL, to_call, obs)
             if action == Action.FOLD:
@@ -329,8 +329,14 @@ class Game:
         return pots
 
     @staticmethod
-    def _normalize(action, amount, obs):
-        """Convierte la intención del agente en una acción legal y las fichas que pone."""
+    def _normalize(action, amount, obs, real_fold=False):
+        """Convierte la intención del agente en una acción legal y las fichas que pone.
+
+        real_fold: el agente es una persona y su "retirarse" es siempre retirarse, también sin apuesta pendiente.
+        A los bots, retirarse sin nada que pagar se les convierte en pasar (gratis), como hasta ahora.
+        """
+        if action == Action.FOLD and real_fold:
+            return Action.FOLD, 0
         if action in (Action.FOLD, Action.CHECK):
             return (Action.CHECK, 0) if obs.to_call == 0 else (Action.FOLD, 0)
         if action == Action.CALL:

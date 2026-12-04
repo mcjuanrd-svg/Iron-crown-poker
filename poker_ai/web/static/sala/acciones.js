@@ -1,0 +1,45 @@
+// Panel de acciones del turno: HTML y mensaje al servidor a partir del estado que manda el servidor.
+// Sin DOM, para poder probarlo con node (tests/ui). El servidor vuelve a validar cada acción.
+// Usa tr() de i18n.js, que se carga antes (en la prueba, también como global).
+
+function fmtFichas(n) { return Number(n).toLocaleString("es-ES"); }
+
+// Retirarse va siempre justo a la izquierda de Pasar/Igualar, en un grupo que no se parte en dos líneas.
+// Pasar solo aparece si no hay nada que igualar; si lo hay, en su sitio está Igualar.
+function turnoHTML(t, fmt = fmtFichas) {
+  const subir = t.legal.includes("raise");
+  const tope = t.max_raise || t.hero_stack;
+  const apuesta = t.players[t.my_seat]?.bet || 0;
+  const preset = f => Math.max(t.min_raise, Math.min(tope, Math.round(t.to_call + f * (t.pot + t.to_call))));
+  const retirarse = t.legal.includes("fold")
+    ? `<button type="button" class="btn ghost" data-accion="fold" aria-label="${tr("accion.retirarse_aria")}">${tr("accion.retirarse")}</button>` : "";
+  const seguir = t.to_call
+    ? `<button type="button" class="btn gold" data-accion="call" data-defecto aria-label="${tr("accion.igualar_aria", {fichas: t.to_call})}">${tr("accion.igualar", {fichas: fmt(t.to_call)})}</button>`
+    : t.legal.includes("check")
+      ? `<button type="button" class="btn gold" data-accion="check" data-defecto aria-label="${tr("accion.pasar_aria")}">${tr("accion.pasar")}</button>` : "";
+  return `<span class="estado">${tr("turno.estado", {reloj: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
+      ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
+    <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>
+    ${subir ? `<div class="subida">
+      <div class="presets">
+        <button type="button" class="btn ghost" data-preset="${preset(0.5)}">${tr("accion.medio_bote")}</button>
+        <button type="button" class="btn ghost" data-preset="${preset(0.75)}">${tr("accion.tres_cuartos")}</button>
+        <button type="button" class="btn ghost" data-preset="${t.pot_limit ? tope : preset(1)}">${tr("accion.bote")}</button>
+      </div>
+      <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
+      <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
+      <button type="button" class="btn gold" data-accion="raise">${tr("accion.subir_a", {total: `<span id="subida-total">${fmt(apuesta + t.min_raise)}</span>`})}</button>
+    </div>` : ""}
+    ${tope >= t.hero_stack ? `<button type="button" class="btn ghost" data-accion="all_in">${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}</button>` : ""}`;
+}
+
+function turnoAnuncio(t) {
+  return t.to_call ? tr("turno.anuncio_igualar", {fichas: t.to_call}) : tr("turno.anuncio_pasar");
+}
+
+// Lo que se manda al servidor al pulsar un botón: exactamente la acción de ese botón, nada más.
+function mensajeAccion(accion, t, valorSubida) {
+  return {type: "action", action_id: t.action_id, action: accion, amount: accion === "raise" ? +valorSubida : 0};
+}
+
+if (typeof module !== "undefined") module.exports = {turnoHTML, turnoAnuncio, mensajeAccion};

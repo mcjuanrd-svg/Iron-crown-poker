@@ -84,8 +84,8 @@ for variant in ("holdem", "omaha"):
             events.append(ev)
         # interceptar observaciones para validar cada acción
         orig = Game._normalize
-        def check(action, amount, obs, _orig=orig):
-            act, chips = _orig(action, amount, obs)
+        def check(action, amount, obs, real_fold=False, _orig=orig):
+            act, chips = _orig(action, amount, obs, real_fold)
             if chips < 0 or chips > obs.stack: issues["chips fuera del stack"] += 1
             if act in (Action.RAISE, Action.BET) and obs.max_raise is not None and chips > obs.max_raise: issues["supera pot-limit"] += 1
             if act in (Action.RAISE, Action.BET) and chips < obs.min_raise: issues["subida menor que la mínima"] += 1

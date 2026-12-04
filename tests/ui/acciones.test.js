@@ -1,0 +1,55 @@
+// Panel de acciones del turno. Uso: node --test tests/ui  (también lo lanza tests/test_hand_controls.py)
+const test = require("node:test");
+const assert = require("node:assert");
+const path = require("node:path");
+
+const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
+globalThis.tr = require(path.join(SALA, "i18n.js")).tr;  // como en el navegador: i18n.js se carga antes
+const {turnoHTML, mensajeAccion} = require(path.join(SALA, "acciones.js"));
+
+function turno(extra) {
+  return {legal: ["fold", "check", "all_in", "raise"], to_call: 0, min_raise: 20, max_raise: 0, hero_stack: 1000,
+          pot: 30, pot_limit: false, my_seat: 0, players: [{bet: 0}], seconds_left: 25, action_id: 7, ...extra};
+}
+const acciones = html => [...html.matchAll(/data-accion="(\w+)"/g)].map(m => m[1]);
+const grupo = html => html.match(/<div class="basicas"[^>]*>([\s\S]*?)<\/div>/)[1];
+
+test("sin apuesta pendiente: Retirarse justo a la izquierda de Pasar, en el mismo grupo", () => {
+  const html = turnoHTML(turno());
+  assert.deepStrictEqual(acciones(grupo(html)), ["fold", "check"]);
+  assert.deepStrictEqual(acciones(html).slice(0, 2), ["fold", "check"]);
+  assert.ok(!acciones(html).includes("call"));
+});
+
+test("con apuesta pendiente: no hay Pasar; Retirarse va a la izquierda de Igualar", () => {
+  const html = turnoHTML(turno({legal: ["fold", "call", "all_in", "raise"], to_call: 40}));
+  assert.deepStrictEqual(acciones(grupo(html)), ["fold", "call"]);
+  assert.ok(!acciones(html).includes("check"));
+  assert.match(html, /Igualar 40/);
+});
+
+test("Retirarse solo aparece si el servidor lo permite", () => {
+  const html = turnoHTML(turno({legal: ["check", "all_in"]}));
+  assert.deepStrictEqual(acciones(grupo(html)), ["check"]);
+});
+
+test("el foco por defecto es Pasar/Igualar, nunca Retirarse", () => {
+  for (const t of [turno(), turno({legal: ["fold", "call", "all_in"], to_call: 40})]) {
+    const defecto = grupo(turnoHTML(t)).match(/<button[^>]*data-defecto[^>]*>/g);
+    assert.strictEqual(defecto.length, 1);
+    assert.ok(!defecto[0].includes('data-accion="fold"'));
+  }
+});
+
+test("botones accesibles: etiqueta propia y type=button", () => {
+  const html = turnoHTML(turno());
+  assert.match(html, /data-accion="fold" aria-label="Retirarse: abandonar la mano"/);
+  assert.match(html, /data-accion="check" data-defecto aria-label="Pasar sin apostar"/);
+  for (const b of html.match(/<button[^>]*>/g)) assert.match(b, /type="button"/);
+});
+
+test("Retirarse manda exactamente fold, sin fichas, con el action_id del turno", () => {
+  assert.deepStrictEqual(mensajeAccion("fold", turno(), "500"), {type: "action", action_id: 7, action: "fold", amount: 0});
+  assert.deepStrictEqual(mensajeAccion("check", turno(), "500"), {type: "action", action_id: 7, action: "check", amount: 0});
+  assert.strictEqual(mensajeAccion("raise", turno(), "120").amount, 120);
+});
