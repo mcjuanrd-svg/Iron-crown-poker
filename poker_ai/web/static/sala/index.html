@@ -148,23 +148,29 @@
     <h2 class="sr-only">Modalidades</h2>
     <div class="categorias" role="tablist" aria-label="Modalidades de juego" id="categorias"></div>
 
-    <section class="mesas" aria-labelledby="mesas-titulo">
-      <div class="mesas-cabecera">
-        <h2 id="mesas-titulo" class="seccion-titulo">Mesas</h2>
-        <div class="filtros" role="group" aria-label="Filtros">
-          <label>Ciegas
-            <select id="f-ciegas"><option value="">Todas</option></select>
-          </label>
-          <label>Dificultad
-            <select id="f-nivel"><option value="">Todos</option></select>
-          </label>
-          <label class="check"><input type="checkbox" id="f-abiertas"> Solo mesas disponibles</label>
-        </div>
-      </div>
-      <p class="categoria-desc" id="categoria-desc"></p>
-      <div id="lista-mesas" class="lista-mesas"></div>
-    </section>
   </main>
+
+  <!-- MESAS DE UNA MODALIDAD: se abre al pulsar Cash, Omaha o Sit & Go; el lobby sigue detrás -->
+  <dialog id="modal-mesas" class="modal-mesas" aria-labelledby="mesas-titulo">
+    <div class="modal-mesas-cabecera">
+      <div>
+        <h2 id="mesas-titulo">Mesas</h2>
+        <p class="modal-mesas-tipo" id="mesas-tipo"></p>
+      </div>
+      <form method="dialog"><button class="btn ghost small" aria-label="Cerrar y volver al lobby">✕ Cerrar</button></form>
+    </div>
+    <p class="categoria-desc" id="categoria-desc"></p>
+    <div class="filtros" role="group" aria-label="Filtros">
+      <label>Ciegas
+        <select id="f-ciegas"><option value="">Todas</option></select>
+      </label>
+      <label>Dificultad
+        <select id="f-nivel"><option value="">Todos</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="f-abiertas"> Solo mesas disponibles</label>
+    </div>
+    <div id="lista-mesas" class="lista-mesas"></div>
+  </dialog>
 </section>
 
 <!-- TIENDA -->
@@ -390,7 +396,7 @@
     <p class="error" id="dlg-error" role="alert"></p>
     <div class="acciones">
       <button class="btn ghost" value="cancel" formnovalidate>Cancelar</button>
-      <button class="btn gold" id="dlg-ok" value="ok">Sentarme</button>
+      <button class="btn gold" id="dlg-ok" value="ok">Entrar</button>
     </div>
   </form>
 </dialog>

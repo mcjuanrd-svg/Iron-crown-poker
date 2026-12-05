@@ -65,6 +65,7 @@ async function mostrar() {
   if (YO === null) await cargarYo().catch(() => null);
   let ruta = location.hash || "#/lobby";
   if (!YO && ruta !== "#/normas") ruta = "#/entrar";
+  if ($("#modal-mesas").open) $("#modal-mesas").close();  // al irse del lobby (p. ej. al entrar en una mesa)
   document.querySelectorAll(".view").forEach(v => v.hidden = true);
   if (ruta !== "#/mesa") cerrarSocket();
   if (ruta === "#/entrar") { $("#view-entrar").hidden = false; return; }
@@ -306,12 +307,20 @@ function pintarLobby() {
   const sentado = LOBBY.tables.find(t => t.you_are_seated);
   $("#aviso-mesa").innerHTML = sentado ? `<div class="aviso"><span>Estás en <strong>${esc(nombreMesa(sentado))}</strong>.</span>
     <a class="btn gold small" href="#/mesa">Volver a la mesa</a></div>` : "";
-  $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria" role="tab" aria-selected="${c.id === categoria}" aria-controls="lista-mesas" data-cat="${c.id}">
+  $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria" aria-haspopup="dialog" data-cat="${c.id}">
       <span class="etiqueta abierta">Disponible</span>
       <div class="arte">${ARTE[c.id]}</div>
       <div class="texto"><h3>${esc(c.kind)}</h3><div class="juego">${esc(c.game)}</div></div>
     </button>`).join("");
+  pintarModalidad();
+}
+
+// Ventana de mesas de la modalidad elegida: su nombre, sus filtros y sus mesas
+function pintarModalidad() {
   const cat = LOBBY.categories.find(c => c.id === categoria);
+  $("#modal-mesas").dataset.cat = categoria;
+  $("#mesas-titulo").textContent = cat ? cat.kind : "Mesas";
+  $("#mesas-tipo").textContent = cat ? `${cat.name} · ${cat.game}` : "";
   $("#categoria-desc").textContent = cat ? cat.blurb : "";
   const delaCat = LOBBY.tables.filter(t => t.category === categoria);
   const sel = $("#f-ciegas"), actual = sel.value;
@@ -340,7 +349,7 @@ function pintarMesas() {
       ? (t.registered ? `${t.registered}/3 inscritos esperando` : "Sin inscritos ahora")
       : `${t.humans} ${t.humans === 1 ? "persona" : "personas"}`;
     const boton = t.you_are_seated ? `<a class="btn gold small" href="#/mesa">Volver</a>`
-      : `<button class="btn gold small" data-unirse="${t.id}">${t.mode === "sitgo" ? "Inscribirse" : "Sentarse"}</button>`;
+      : `<button class="btn gold small llamada" data-unirse="${t.id}">${t.mode === "sitgo" ? "Inscribirse" : "Entrar"}</button>`;
     return `<div class="fila-mesa ${t.you_are_seated ? "sentado" : ""}">
       <div><div class="nombre">${esc(nombreMesa(t))}</div><div class="sub">${t.category === "sitgo" ? "Ciegas dobles cada 2 manos" : `Mesa ${esc(t.id.split("-")[1])}`}</div></div>
       <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant === "omaha" ? "Pot-Limit" : "No-Limit"}</div></div>
@@ -357,14 +366,8 @@ $("#categorias").addEventListener("click", e => {
   if (!b) return;
   categoria = b.dataset.cat;
   sessionStorage.setItem("reyes.categoria", categoria);
-  pintarLobby();
-});
-$("#categorias").addEventListener("keydown", e => {
-  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-  const ids = LOBBY.categories.map(c => c.id);
-  categoria = ids[(ids.indexOf(categoria) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
-  pintarLobby();
-  $(`[data-cat="${categoria}"]`).focus();
+  pintarModalidad();
+  $("#modal-mesas").showModal();
 });
 ["#f-ciegas", "#f-nivel", "#f-abiertas"].forEach(s => $(s).addEventListener("change", pintarMesas));
 
@@ -384,7 +387,7 @@ $("#lista-mesas").addEventListener("click", e => {
                           value: Math.max(t.min_buy_in, tope), disabled: t.min_buy_in === t.max_buy_in});
   }
   $("#dlg-saldo").textContent = `Tienes ${fmt(YO?.balance ?? 0)} fichas virtuales. Al levantarte, las fichas de la mesa vuelven a tu saldo.`;
-  $("#dlg-ok").textContent = t.mode === "sitgo" ? `Inscribirme (${fmt(t.min_buy_in)})` : "Sentarme";
+  $("#dlg-ok").textContent = t.mode === "sitgo" ? `Inscribirme (${fmt(t.min_buy_in)})` : "Entrar";
   $("#dlg-error").textContent = "";
   $("#dlg-entrar").showModal();
 });
