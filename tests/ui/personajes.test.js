@@ -1,0 +1,65 @@
+// Personajes de la mesa: asignación estable, estado sacado de la mesa real y recortes presentes. Uso: node --test tests/ui
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, personajeHTML} = require("../../poker_ai/web/static/sala/personajes.js");
+
+const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
+const jug = (name, extra = {}) => ({name, stack: 100, ...extra});
+const mesa = (players, extra = {}) => ({status: "playing", hand_number: 3, result: null, players, ...extra});
+
+test("cada personaje tiene su recorte, sus animaciones y el mercader lleva el pavo", () => {
+  const css = fs.readFileSync(path.join(SALA, "sala.css"), "utf8");
+  assert.strictEqual(PERSONAJES.length, 9);
+  for (const pj of PERSONAJES) {
+    assert.ok(fs.existsSync(path.join(SALA, "personajes", `${pj.id}.webp`)), pj.id);
+    assert.match(css, new RegExp(`\\[data-pj="${pj.id}"\\][^}]*--idle:[^}]*--gana:[^}]*--pierde:`), pj.id);
+  }
+  assert.ok(fs.existsSync(path.join(SALA, "personajes", "pavo.svg")));
+  assert.deepStrictEqual(PERSONAJES.filter(p => p.pavo).map(p => p.id), ["mercader"]);
+  assert.match(personajeHTML(PERSONAJES.find(p => p.pavo)), /pj-pavo/);
+  assert.match(personajeHTML(PERSONAJES[0]), /alt=""/);  // decorado: el nombre sigue en la placa
+});
+
+test("el mismo jugador lleva siempre el mismo personaje y en una mesa no se repiten", () => {
+  const nueve = Array.from({length: 9}, (_, i) => jug(`Jugador ${i}`));
+  const a = asignarPersonajes(nueve).map(p => p.id);
+  assert.strictEqual(new Set(a).size, 9);
+  assert.deepStrictEqual(asignarPersonajes(nueve).map(p => p.id), a);
+  const solo = asignarPersonajes([{empty: true}, jug("Jugador 4")]);
+  assert.strictEqual(solo[0], null);
+  assert.strictEqual(solo[1].id, asignarPersonajes([jug("Jugador 4")])[0].id);
+});
+
+test("el estado sale del resultado real: gana quien suma, pierde quien perdió sin retirarse", () => {
+  const players = [jug("a"), jug("b", {folded: true}), jug("c"), jug("d", {acting: true}), jug("e", {out: true}), {empty: true}];
+  const t = mesa(players);
+  assert.deepStrictEqual(players.map((_, i) => estadoPersonaje(t, i)), ["espera", "retirado", "espera", "turno", null, null]);
+  const fin = mesa(players, {status: "between", result: {net: [30, -2, -28, 0, 0, 0], showdown: true}});
+  // b solo perdió la ciega al retirarse: sin enfado. d no actúa una vez acabada la mano.
+  assert.deepStrictEqual(players.map((_, i) => estadoPersonaje(fin, i)), ["gana", "retirado", "pierde", "espera", null, null]);
+  // quien se queda sin fichas en la última mano todavía reacciona antes de levantarse
+  const eliminado = mesa([jug("a"), jug("e", {out: true})], {status: "between", result: {net: [50, -50]}});
+  assert.strictEqual(estadoPersonaje(eliminado, 1), "pierde");
+  assert.strictEqual(estadoPersonaje(mesa([jug("a")], {status: "waiting", hand_number: 0}), 0), "espera");
+});
+
+test("el personaje se sienta hacia fuera de la mesa, o hacia dentro si fuera no cabe", () => {
+  const {ladoPersonaje} = require("../../poker_ai/web/static/sala/personajes.js");
+  assert.strictEqual(ladoPersonaje(10, 300, 1280, 100), -1);  // asiento izquierdo con sitio: a su izquierda
+  assert.strictEqual(ladoPersonaje(90, 980, 1280, 100), 1);
+  assert.strictEqual(ladoPersonaje(50, 640, 1280, 100), -1);  // arriba o abajo del todo: a la izquierda
+  assert.strictEqual(ladoPersonaje(10, 40, 375, 100), 1);     // móvil: fuera no cabe, se sienta hacia dentro
+});
+
+test("el golpe de pavo apunta siempre hacia el centro de la mesa", () => {
+  assert.strictEqual(direccionMesa(50, 98).hacia, 0);     // asiento de abajo: la mesa queda arriba
+  assert.strictEqual(direccionMesa(50, 2).hacia, -180);   // arriba: hacia abajo
+  assert.strictEqual(direccionMesa(2, 50).hacia, 90);     // izquierda: hacia la derecha
+  assert.strictEqual(direccionMesa(98, 50).hacia, -90);
+  for (const [x, y] of [[50, 98], [50, 2], [2, 50], [98, 50], [20, 20]]) {
+    const {hacia, alza} = direccionMesa(x, y);
+    assert.strictEqual(Math.abs(hacia - alza), 120);  // levanta el muslo antes del golpe, sin dar vueltas enteras
+  }
+});

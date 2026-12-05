@@ -493,7 +493,8 @@ function pintarMesa(t) {
   $("#asientos").innerHTML = t.players.map((p, i) => {
     const g = geo[i];
     const cel = claseCelebracion(celebrando, i);
-    const silla = `<span class="silla" style="--sx:${g.silla[0]}%;--sy:${g.silla[1]}%;--sr:${g.silla[2]}deg"></span>`;
+    // la silla vacía solo donde no hay personaje sentado
+    const silla = p.empty || p.out ? `<span class="silla" style="--sx:${g.silla[0]}%;--sy:${g.silla[1]}%;--sr:${g.silla[2]}deg"></span>` : "";
     if (p.empty) return `${silla}<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
     const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
     const enMano = t.status !== "waiting" && t.hand_number > 0;
@@ -518,6 +519,7 @@ function pintarMesa(t) {
       <div class="ultima">${nota}</div>
     </div>`;
   }).join("");
+  pintarPersonajes(t, geo);
 
   $("#bote").textContent = `Bote ${fmt(t.pot)}`;
   $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");
@@ -529,6 +531,30 @@ function pintarMesa(t) {
   celebrarAllIn(t);
   pintarChat(t);
   arrancarReloj(t);
+}
+
+// Personajes: los elementos se conservan entre mensajes (si no, cada acción reiniciaría sus animaciones);
+// solo cambia la clase cuando cambia el estado real, y así cada reacción suena una vez.
+function pintarPersonajes(t, geo) {
+  const capa = $("#personajes");
+  const pjs = asignarPersonajes(t.players);
+  const caja = capa.getBoundingClientRect();
+  const hueco = 52 + parseFloat(getComputedStyle(capa).getPropertyValue("--tam")) * 0.9;  // media placa + el personaje
+  for (const el of [...capa.children]) if (+el.dataset.asiento >= t.players.length) el.remove();
+  t.players.forEach((p, i) => {
+    let el = capa.querySelector(`[data-asiento="${i}"]`);
+    const pj = pjs[i], estado = pj && estadoPersonaje(t, i);
+    if (!estado) { el?.remove(); return; }
+    if (el?.dataset.pj !== pj.id) {
+      el?.remove();
+      capa.insertAdjacentHTML("beforeend", `<div class="pj" data-asiento="${i}" data-pj="${pj.id}">${personajeHTML(pj)}</div>`);
+      el = capa.lastElementChild;
+    }
+    const {x, y} = geo[i], d = direccionMesa(x, y);
+    const lado = ladoPersonaje(x, caja.left + caja.width * x / 100, innerWidth, hueco);
+    el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
+    if (el.dataset.estado !== estado) { el.className = `pj ${estado}`; el.dataset.estado = estado; }
+  });
 }
 
 // ---------------------------------------------------------------- all-in: rótulo, fanfarria y fuegos (una vez por evento)

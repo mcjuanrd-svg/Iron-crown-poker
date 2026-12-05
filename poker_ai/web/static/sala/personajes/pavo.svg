@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 52">
+  <!-- Muslo de pavo asado del mercader: la carne arriba, el hueso abajo (por ahí lo sujeta). -->
+  <defs>
+    <radialGradient id="c" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#e0904a"/><stop offset=".55" stop-color="#a5521f"/><stop offset="1" stop-color="#5e2a0c"/></radialGradient>
+    <linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="#fff6e0"/><stop offset="1" stop-color="#cdb98f"/></linearGradient>
+  </defs>
+  <path d="M15 2 C26 2 29 12 27 20 C25 27 20 31 17.5 33 L12.5 33 C10 31 5 27 3 20 C1 12 4 2 15 2 Z" fill="url(#c)" stroke="#3b1a07" stroke-width="1.6"/>
+  <path d="M8 10 Q11 6 15 6 M7 16 Q9 13 12 12" stroke="#f3b878" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>
+  <rect x="12.6" y="31" width="4.8" height="14" rx="2" fill="url(#h)" stroke="#6b5a3a" stroke-width="1"/>
+  <circle cx="12" cy="47" r="3.6" fill="url(#h)" stroke="#6b5a3a" stroke-width="1"/>
+  <circle cx="18" cy="47" r="3.6" fill="url(#h)" stroke="#6b5a3a" stroke-width="1"/>
+</svg>
