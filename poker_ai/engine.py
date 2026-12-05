@@ -33,15 +33,19 @@ def holdem_rank(hole, board):
 
 
 RANKERS = {"holdem": holdem_rank, "omaha": A.omaha_rank}
-LATE_ORDER = ["UTG+1", "UTG+2", "MP", "HJ", "CO"]  # posiciones entre UTG y el botón, de 9-max
+# Asientos entre la BB y el botón: los primeros se cuentan desde UTG y los últimos (hasta 3) hacia atrás desde el botón.
+# 6-max: UTG HJ CO · 7: UTG LJ HJ CO · 8: UTG UTG+1 LJ HJ CO · 9: UTG UTG+1 UTG+2 LJ HJ CO · 10: … UTG+2 MP LJ HJ CO
+EARLY_ORDER = ["UTG", "UTG+1", "UTG+2", "MP"]
+LATE_ORDER = ["LJ", "HJ", "CO"]
 
 
 def position_names(n, button):
-    """{asiento: posición}. Heads-up: el botón es la ciega pequeña."""
+    """{asiento: posición abreviada}. Heads-up: el botón es la ciega pequeña."""
     if n == 2:
         return {button: "BTN", 1 - button: "BB"}
     middle = n - 3
-    names = ["BTN", "SB", "BB"] + (["UTG"] + LATE_ORDER[len(LATE_ORDER) - (middle - 1):] if middle else [])
+    late = min(max(middle - 1, 0), len(LATE_ORDER))
+    names = ["BTN", "SB", "BB"] + EARLY_ORDER[:middle - late] + LATE_ORDER[len(LATE_ORDER) - late:]
     return {(button + i) % n: names[i] for i in range(n)}
 
 
@@ -368,7 +372,7 @@ def format_history(res, names=None, big_blind=10):
     names = names or [f"Asiento {i}" for i in range(len(res.holes))]
     label = lambda s: f"{names[s]} ({res.positions[s]})"
     cards = lambda cs: " ".join(map(A.card_str, cs))
-    lines = [f"Botón: {label(res.button)}"]
+    lines = [f"Reparte {label(res.button)}"]
     for seat, chips in res.blinds:
         lines.append(f"{label(seat)} pone ciega de {chips}")
     for i, h in enumerate(res.holes):

@@ -433,7 +433,7 @@ class App:
 
     def meta(self, q, body):
         return {"profiles": [{"key": k, "label": k} for k in PROFILES_ES],
-                "positions": ["UTG", "UTG+1", "UTG+2", "MP", "HJ", "CO", "BTN", "SB", "BB"],
+                "positions": ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
                 "analysis_profiles": ["normal", "tight", "loose", "aggressive", "passive"]}
 
 

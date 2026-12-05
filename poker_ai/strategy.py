@@ -57,9 +57,11 @@ POSITION_PATTERNS = [  # orden: lo específico antes que lo general
     (r"\bciegas\b", ["SB", "BB"]),
     (r"\bboton\b|\bbtn\b|button", ["BTN"]),
     (r"cut ?off|\bco\b", ["CO"]),
+    (r"\bhj\b|hijack", ["HJ"]),
+    (r"\blj\b|lojack", ["LJ"]),
     (r"\butg\b|primera posicion", ["UTG"]),
-    (r"posicion (inicial|temprana)|early", ["UTG", "UTG+1", "MP"]),
-    (r"posicion media", ["MP", "HJ"]),
+    (r"posicion (inicial|temprana)|early", ["UTG", "UTG+1", "UTG+2", "MP"]),
+    (r"posicion media", ["MP", "LJ", "HJ"]),
     # "en posición" a secas = posición tardía; no si sigue "de ...", "inicial", "temprana" o "media"
     (r"posicion tardia|\ben posicion\b(?! (de|inicial|temprana|media)\b)|late position", ["CO", "BTN"]),
 ]

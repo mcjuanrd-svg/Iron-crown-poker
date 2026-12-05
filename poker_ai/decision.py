@@ -7,7 +7,7 @@ from .engine import Action
 from .strategy import KIND_NAMES, resolve
 
 POSITION_GROUP = {
-    "UTG": "early", "UTG+1": "early", "UTG+2": "early", "MP": "early", "HJ": "middle",
+    "UTG": "early", "UTG+1": "early", "UTG+2": "early", "MP": "early", "LJ": "middle", "HJ": "middle",
     "CO": "late", "BTN": "late", "SB": "blinds", "BB": "blinds",
 }
 POSITION_FOLD_BONUS = {"early": -0.10, "middle": 0.0, "late": 0.10, "blinds": -0.05}

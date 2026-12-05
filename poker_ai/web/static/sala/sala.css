@@ -181,7 +181,8 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   padding: 6px 8px 6px 46px; min-height: 48px; text-align: left; }
 .placa svg, .placa .av { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; }
 .placa .n { font-size: 13px; font-weight: 600; display: flex; gap: 5px; align-items: center; white-space: nowrap; overflow: hidden; }
-.placa .s { font-size: 13px; color: var(--gold-300); font-variant-numeric: tabular-nums; }
+.placa .s { font-size: 13px; color: var(--gold-300); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 6px; }
+.placa .pos { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); }
 .placa .estilo { font-size: 11px; color: var(--text-3); }
 .asiento.heroe .placa { border-color: var(--gold-500); }
 .asiento.turno .placa { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px rgba(232,211,163,.35); animation: turno-pulso 1.4s ease-in-out infinite alternate; }

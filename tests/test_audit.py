@@ -204,10 +204,12 @@ class ParserAudit(unittest.TestCase):
                          ({"positions": ["BTN"]}, {"force": "raise"}))
 
     def test_position_phrases_do_not_leak_into_late_position(self):
-        early = ["UTG", "UTG+1", "MP"]
+        early = ["UTG", "UTG+1", "UTG+2", "MP"]
         self.assertEqual(interpret("Si estoy en posición inicial, ser más conservador.")[0], {"positions": early})
         self.assertEqual(interpret("Si estoy en posición temprana, sé prudente")[0], {"positions": early})
-        self.assertEqual(interpret("Si estoy en posición media, sé prudente")[0], {"positions": ["MP", "HJ"]})
+        self.assertEqual(interpret("Si estoy en posición media, sé prudente")[0], {"positions": ["MP", "LJ", "HJ"]})
+        self.assertEqual(interpret("Si estoy en el hijack, sube")[0], {"positions": ["HJ"]})
+        self.assertEqual(interpret("Si estoy en LJ, sube")[0], {"positions": ["LJ"]})
         self.assertEqual(interpret("Cuando juegue en posición, sé agresivo")[0], {"positions": ["CO", "BTN"]})
 
 

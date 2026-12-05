@@ -86,7 +86,7 @@ class TableTrainingTest(unittest.TestCase):
         found = L.patterns(agent, min_visits=100)
         self.assertTrue({p["position"] for p in found} - {"late", "blinds"})  # aparecen posiciones nuevas
         for rule in L.candidate_rules(found, top=5):
-            self.assertTrue(set(rule.conditions["positions"]) <= {"UTG", "UTG+1", "UTG+2", "MP", "HJ", "CO",
+            self.assertTrue(set(rule.conditions["positions"]) <= {"UTG", "UTG+1", "UTG+2", "MP", "LJ", "HJ", "CO",
                                                                    "BTN", "SB", "BB"})
 
     def test_training_is_reproducible(self):

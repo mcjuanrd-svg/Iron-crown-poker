@@ -32,7 +32,7 @@ const ARTE = {
     <g fill="url(#g-gold)"><ellipse cx="30" cy="34" rx="6" ry="2.5"/><ellipse cx="30" cy="31" rx="6" ry="2.5"/><ellipse cx="92" cy="30" rx="6" ry="2.5"/></g></svg>`,
 };
 const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
-  small_blind: "Ciega pequeña", big_blind: "Ciega grande"};
+  small_blind: "Pone la SB", big_blind: "Pone la BB"};
 const FASES = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River"};
 
 // ---------------------------------------------------------------- sesión y navegación
@@ -466,6 +466,7 @@ function pintarMesa(t) {
     const cartas = !enMano || p.out || (p.folded && !p.hero) ? "" : p.hole && p.hole.length
       ? p.hole.map(c => carta(c, tam)).join("")
       : Array.from({length: t.hole_cards || 2}, () => carta(null, "mini")).join("");
+    const pos = enMano && !p.out ? p.position : "";  // abreviatura de engine.position_names (UTG, HJ, BTN…)
     const u = ultimas[i];
     const neto = final ? final.net[i] : null;
     const dealer = enMano && p.position === "BTN" ? `<span class="dealer" style="--dx:${g.dealer[0]}%;--dy:${g.dealer[1]}%" aria-label="botón del dealer">D</span>` : "";
@@ -474,12 +475,12 @@ function pintarMesa(t) {
       : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
     return `${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
-        style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}, ${fmt(p.stack)} fichas">
+        style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa">${avatar(p.cosmetics, p.bot)}
         <div class="n">${p.bot ? `<span class="bot-tag">BOT</span>${esc(p.name.replace(/^Bot\s*/, ""))}` : esc(p.name)}</div>
         ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
-        <div class="s">${fmt(p.stack)}</div></div>
+        <div class="s">${fmt(p.stack)}${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div></div>
       <div class="ultima">${nota}</div>
     </div>`;
   }).join("");

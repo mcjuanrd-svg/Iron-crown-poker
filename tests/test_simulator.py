@@ -53,9 +53,20 @@ class DealingTest(unittest.TestCase):
     def test_positions(self):
         self.assertEqual(position_names(2, 0), {0: "BTN", 1: "BB"})
         self.assertEqual(position_names(3, 1), {1: "BTN", 2: "SB", 0: "BB"})
-        self.assertEqual(list(position_names(6, 0).values()), ["BTN", "SB", "BB", "UTG", "HJ", "CO"])
-        self.assertEqual(list(position_names(9, 0).values()),
-                         ["BTN", "SB", "BB", "UTG", "UTG+1", "UTG+2", "MP", "HJ", "CO"])
+        por_tamano = {  # en orden de juego desde el botón
+            4: ["BTN", "SB", "BB", "UTG"],
+            5: ["BTN", "SB", "BB", "UTG", "CO"],
+            6: ["BTN", "SB", "BB", "UTG", "HJ", "CO"],
+            7: ["BTN", "SB", "BB", "UTG", "LJ", "HJ", "CO"],
+            8: ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO"],
+            9: ["BTN", "SB", "BB", "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO"],
+            10: ["BTN", "SB", "BB", "UTG", "UTG+1", "UTG+2", "MP", "LJ", "HJ", "CO"],
+        }
+        for n, nombres in por_tamano.items():
+            self.assertEqual(list(position_names(n, 0).values()), nombres, n)
+            self.assertEqual(sorted(position_names(n, 3).values()), sorted(nombres), n)  # el botón en otro asiento
+        todas = {p for n in range(2, 11) for p in position_names(n, 0).values()}
+        self.assertLessEqual(todas, {"UTG", "UTG+1", "UTG+2", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"})
 
     def test_cards_are_unique_and_complete(self):
         res = Game().play([Always(Action.CALL) for _ in range(9)], shuffled_deck(random.Random(3)))

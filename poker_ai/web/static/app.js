@@ -314,7 +314,7 @@ loaders.simulador = async () => { if (!$("#s-rivals").children.length) renderRiv
 // ------------------------------------------------------------ mesa interactiva local
 let livePollTimer = null;
 const liveActionNames = {fold: "se retira", check: "pasa", call: "ve", raise: "sube", all_in: "va all-in",
-  small_blind: "pone la ciega pequeña", big_blind: "pone la ciega grande"};
+  small_blind: "pone la SB", big_blind: "pone la BB"};
 function renderLiveTable(t) {
   const startButton = $("#live-start-form button[type=submit]");
   startButton.disabled = t.started && ["playing", "waiting"].includes(t.status);
@@ -326,7 +326,7 @@ function renderLiveTable(t) {
   const stage = t.status === "waiting" ? "Tu turno" : t.status === "playing" ? "Los bots están jugando…"
     : t.status === "error" ? "Error en la mano" : "Mano terminada";
   const seats = t.players.map(p => `<div class="seat ${p.hero ? "hero" : ""} ${p.folded ? "folded" : ""} ${t.your_turn && p.hero ? "acting" : ""}">
-    <span class="name">${esc(p.name)}</span><span class="small">${esc(p.position)}${t.button === p.seat ? " · botón" : ""}</span>
+    <span class="name">${esc(p.name)}</span><span class="small">${esc(p.position)}</span>
     <span class="cards">${p.hole ? p.hole.map(c => card(c)).join("") : '<span class="pcard back"></span><span class="pcard back"></span>'}</span>
     <span class="act">${p.folded ? "Retirado" : p.bet ? `Apuesta ${fmtNum(p.bet, 0)}` : ""}</span>
     <span class="small">${fmtNum(p.stack, 0)} fichas</span></div>`).join("");
@@ -538,7 +538,7 @@ function drawReplay() {
       <div class="seats">${r.names.map((name, k) => {
         const visible = k === 0 || showAll || (s.final && r.showdown && !s.folded[k]);
         return `<div class="seat ${s.acting === k ? "acting" : ""} ${s.folded[k] ? "folded" : ""}">
-          <span class="name">${esc(name)}</span><span class="small">${esc(r.positions[k])}${k === r.button ? " · botón" : ""}</span>
+          <span class="name">${esc(name)}</span><span class="small">${esc(r.positions[k])}</span>
           <span class="cards">${r.holes[k].map(c => visible ? card(c) : `<span class="pcard back"></span>`).join("")}</span>
           <span class="act">${esc(s.last[k])}</span>
           ${s.final ? `<span class="small">${fmtNum(r.net[k], 0)}</span>` : ""}</div>`;

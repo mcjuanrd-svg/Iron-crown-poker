@@ -21,7 +21,7 @@ from .strategy import KIND_NAMES, Rule, describe_conditions
 
 DEFAULT_OPPONENTS = ("tight", "loose", "aggressive", "passive")
 TABLE_OPPONENTS = ("tight", "aggressive", "maniac", "passive", "unpredictable", "bluffer")  # los 6 del simulador
-GROUP_POSITIONS = {"early": ["UTG", "UTG+1", "UTG+2", "MP"], "middle": ["HJ"], "late": ["CO", "BTN"],
+GROUP_POSITIONS = {"early": ["UTG", "UTG+1", "UTG+2", "MP"], "middle": ["LJ", "HJ"], "late": ["CO", "BTN"],
                    "blinds": ["SB", "BB"]}
 GROUP_NAMES = {"early": "posición inicial", "middle": "posición media", "late": "posición tardía",
                "blinds": "ciegas"}
