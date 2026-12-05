@@ -18,7 +18,8 @@ REPORT_REASONS = {"chat": "Abuso de las reacciones (spam)", "cheating": "Trampas
                   "other": "Otro motivo"}
 # La mesa no tiene chat libre: solo reacciones de esta lista. Viaja la clave (estable); cada persona la ve en su
 # idioma (sala/reacciones.js). Añadir una clave aquí obliga a añadirla allí (lo comprueba test_reactions).
-REACTIONS = ("good_hand", "good_luck", "nice_move", "well_played", "one_more_hand", "thanks")
+REACTIONS = ("good_hand", "good_luck", "nice_move", "well_played", "one_more_hand", "thanks",
+             "celebrate", "cool", "surprised", "nervous", "thinking", "facepalm", "strong_hand", "unlucky", "winner", "nice_bluff")
 
 
 class ModerationError(ValueError):

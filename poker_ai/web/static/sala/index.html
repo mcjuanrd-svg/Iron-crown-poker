@@ -291,13 +291,21 @@
     <p class="aviso-red" id="aviso-red" role="status" hidden></p>
     <div class="mesa-paneles"><!-- reacciones y eventos lado a lado; las acciones, debajo -->
     <section class="chat" aria-labelledby="chat-titulo">
-      <div class="chat-cabecera"><h2 id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</h2>
+      <!-- barra plegada: el botón abre/cierra el panel; a su lado, la última reacción recibida -->
+      <div class="chat-barra">
+        <h2 class="chat-h"><button type="button" class="chat-abrir" id="chat-abrir" aria-expanded="false" aria-controls="chat-panel">
+          <span class="chat-abrir-icono" aria-hidden="true">📜</span><span id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</span><span class="flecha" aria-hidden="true">▾</span></button></h2>
+        <span class="chat-ultimo" id="chat-ultimo"></span>
+      </div>
+      <div class="chat-panel" id="chat-panel" hidden>
+      <div class="chat-cabecera">
         <label class="idioma"><span data-i18n="idioma.etiqueta">Idioma</span> <select id="idioma"></select></label>
         <label class="check"><input type="checkbox" id="chat-ocultar"> <span data-i18n="reacciones.ocultar">Ocultar reacciones</span></label></div>
       <ol id="chat-lista" class="chat-lista" aria-live="polite"></ol>
       <div id="reacciones" class="reacciones" role="group" aria-labelledby="reacciones-etiqueta"></div>
       <span id="reacciones-etiqueta" class="sr-only" data-i18n="reacciones.enviar">Enviar una reacción a la mesa</span>
       <p class="nota" data-i18n="reacciones.nota"></p>
+      </div>
     </section>
     <details class="registro">
       <summary><span class="registro-titulo" data-i18n="eventos.titulo">Eventos de la mano</span>

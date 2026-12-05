@@ -67,3 +67,11 @@ test("botones: uno por reacción, type=button, icono decorativo y lang correcto"
 test("al servidor solo va la clave estable, nunca el texto traducido", () => {
   assert.deepStrictEqual(R.mensajeReaccion("well_played"), {type: "reaction", key: "well_played"});
 });
+
+test("16 reacciones sin repetir clave ni icono, y traducidas en todos los idiomas", () => {
+  assert.strictEqual(R.REACCIONES.length, 16);
+  assert.strictEqual(new Set(R.REACCIONES.map(([c]) => c)).size, 16);
+  assert.strictEqual(new Set(R.REACCIONES.map(([, i]) => i)).size, 16);
+  for (const idioma of Object.keys(i18n.TEXTOS))
+    for (const [clave] of R.REACCIONES) assert.ok(i18n.TEXTOS[idioma][`reaccion.${clave}`], `${idioma}: ${clave}`);
+});

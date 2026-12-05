@@ -3,6 +3,10 @@
 const REACCIONES = [
   ["good_hand", "👏"], ["good_luck", "🍀"], ["nice_move", "✨"],
   ["well_played", "🤝"], ["one_more_hand", "🔁"], ["thanks", "🙏"],
+  ["celebrate", "🎉"], ["cool", "😎"], ["surprised", "😮"],
+  ["nervous", "😬"], ["thinking", "🤔"], ["facepalm", "🤦"],
+  ["strong_hand", "💪"], ["unlucky", "🍂"], ["winner", "👑"],
+  ["nice_bluff", "🎭"],
 ];
 
 function _esc(s) {

@@ -750,6 +750,8 @@ function pintarChat(t) {
       <button type="button" data-denunciar="${m.user_id}" data-msg="${m.id}" data-nombre="${esc(m.name)}">${esc(tr("reacciones.denunciar"))}</button></span>` : ""}</li>`).join("")
     : `<li class="nota">${esc(tr("reacciones.vacio"))}</li>`;
   lista.scrollTop = lista.scrollHeight;
+  // plegada, la barra enseña solo la última reacción (bloquear y denunciar, al desplegar)
+  $("#chat-ultimo").innerHTML = msgs.length ? lineaReaccion(msgs[msgs.length - 1], IDIOMA) : esc(tr("reacciones.vacio"));
 }
 
 function pintarIdioma() {
@@ -767,6 +769,14 @@ $("#idioma").addEventListener("change", e => {
   cambiarIdioma(e.target.value);
   pintarIdioma();
   if (estado?.started) pintarMesa(estado);
+});
+
+// barra de reacciones: plegada al entrar; el botón la abre y la cierra
+$("#chat-abrir").addEventListener("click", () => {
+  const abrir = $("#chat-abrir").getAttribute("aria-expanded") !== "true";
+  $("#chat-abrir").setAttribute("aria-expanded", abrir);
+  $("#chat-panel").hidden = !abrir;
+  $(".chat").classList.toggle("abierta", abrir);
 });
 
 $("#chat-ocultar").checked = localStorage.getItem("chat-oculto") === "1";

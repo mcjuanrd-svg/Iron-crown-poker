@@ -457,7 +457,24 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .reaccion .icono { font-size: 18px; line-height: 1; }
 .reaccion .reaccion-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (pointer: coarse), (max-width: 640px) { .reaccion { width: 44px; height: 44px; } }
-.chat.oculto .chat-lista, .chat.oculto .reacciones { display: none; }
+.chat.oculto .chat-lista, .chat.oculto .reacciones, .chat.oculto .chat-ultimo { display: none; }
+/* barra plegable: una línea (botón + última reacción); desplegada, el panel entra en la página y empuja lo de abajo,
+   así nunca tapa tus cartas ni los botones de acción */
+.chat { align-self: start; }
+.chat-barra { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chat-h { margin: 0; font-size: 14px; flex: none; }
+.chat-abrir { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-weight: 600; color: var(--gold-300); cursor: pointer;
+  background: rgba(10,15,30,.6); border: 1px solid rgba(201,164,92,.35); border-radius: 99px; padding: 4px 12px; }
+.chat-abrir:hover { border-color: var(--gold-300); }
+.chat-abrir:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+.chat-abrir .flecha { font-size: 11px; transition: rotate .2s; }
+.chat.abierta .chat-abrir .flecha { rotate: 180deg; }
+.chat-ultimo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text); }
+.chat-ultimo .quien { color: var(--gold-300); font-weight: 600; }
+.chat.abierta .chat-ultimo { display: none; }
+.chat-panel { margin-top: 8px; }
+@media (pointer: coarse), (max-width: 640px) { .chat-abrir { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .chat-abrir .flecha { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .reaccion { transition: none; } .reaccion:active { transform: none; } }
 
 /* ---------- all-in: rótulo arriba del fieltro y fuegos en las esquinas; nunca tapa cartas ni recibe clics.
