@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 92">
+  <!-- Silla tallada vacía, con el respaldo arriba: se gira para que mire al centro de la mesa. Sin personas. -->
+  <defs>
+    <linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d4f27"/><stop offset="1" stop-color="#4a2c14"/></linearGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a2722"/><stop offset="1" stop-color="#5e1513"/></linearGradient>
+    <linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d77a"/><stop offset="1" stop-color="#8a6a2e"/></linearGradient>
+  </defs>
+  <path d="M8 44 V20 Q8 5 23 5 Q35 5 40 13 Q50 0 60 13 Q65 5 77 5 Q92 5 92 20 V44 Z" fill="url(#m)" stroke="#24140a" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M18 42 V22 Q18 13 28 13 Q42 13 50 21 Q58 13 72 13 Q82 13 82 22 V42 Z" fill="url(#t)" stroke="#3a0d0b" stroke-width="1.5"/>
+  <path d="M50 24 V40 M34 26 L34 40 M66 26 L66 40" stroke="#c9a45c" stroke-width="1.2" opacity=".55"/>
+  <circle cx="8" cy="19" r="5" fill="url(#o)" stroke="#4a3610"/><circle cx="92" cy="19" r="5" fill="url(#o)" stroke="#4a3610"/>
+  <circle cx="50" cy="5" r="4" fill="url(#o)" stroke="#4a3610"/>
+  <rect x="4" y="42" width="92" height="46" rx="9" fill="url(#m)" stroke="#24140a" stroke-width="3"/>
+  <rect x="13" y="48" width="74" height="33" rx="7" fill="url(#t)" stroke="#3a0d0b" stroke-width="1.5"/>
+  <path d="M20 54 H80" stroke="#c4413a" stroke-width="2" opacity=".5"/>
+</svg>

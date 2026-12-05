@@ -467,7 +467,9 @@ function geometria(n, yo) {
     const a = (90 + rel * 360 / n) * Math.PI / 180;
     const x = 50 + rx * Math.cos(a), y = 50 + ry * Math.sin(a);
     const lerp = f => [50 + (x - 50) * f, 50 + (y - 50) * f];
-    return {x, y, apuesta: lerp(0.55), dealer: [50 + (x - 50) * 0.7 + 5 * Math.sin(a), 50 + (y - 50) * 0.7 - 5 * Math.cos(a)]};
+    // silla: algo más afuera que el asiento y girada con el respaldo hacia fuera (mira al centro de la mesa)
+    return {x, y, apuesta: lerp(0.55), dealer: [50 + (x - 50) * 0.7 + 5 * Math.sin(a), 50 + (y - 50) * 0.7 - 5 * Math.cos(a)],
+      silla: [...lerp(1.1), Math.round(a * 180 / Math.PI + 90)]};
   });
 }
 
@@ -491,7 +493,8 @@ function pintarMesa(t) {
   $("#asientos").innerHTML = t.players.map((p, i) => {
     const g = geo[i];
     const cel = claseCelebracion(celebrando, i);
-    if (p.empty) return `<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
+    const silla = `<span class="silla" style="--sx:${g.silla[0]}%;--sy:${g.silla[1]}%;--sr:${g.silla[2]}deg"></span>`;
+    if (p.empty) return `${silla}<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
     const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
     const enMano = t.status !== "waiting" && t.hand_number > 0;
     const cartas = !enMano || p.out || (p.folded && !p.hero) ? "" : p.hole && p.hole.length
@@ -505,7 +508,7 @@ function pintarMesa(t) {
     const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
       : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
-    return `${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
+    return `${silla}${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa">${avatar(p.cosmetics, p.bot)}

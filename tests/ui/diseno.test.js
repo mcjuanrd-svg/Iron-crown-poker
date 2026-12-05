@@ -113,3 +113,16 @@ test("las reacciones muestran solo el icono pero conservan su texto para lectore
   assert.ok(R.some(r => r.selectores.includes(".reaccion .reaccion-texto") && /clip:/.test(r.cuerpo)));
   assert.ok(R.some(r => r.selectores.includes(".reaccion") && /pointer:\s*coarse/.test(r.media || "") && /44px/.test(r.cuerpo)));
 });
+
+test("salón del castillo: decorado sin texto, oculto a lectores y con el fuego quieto si se reduce el movimiento", () => {
+  for (const f of ["salon.svg", "silla.svg"]) {
+    const svg = fs.readFileSync(path.join(SALA, f), "utf8");
+    assert.doesNotMatch(svg, /<text|<image|href="http/, f);  // ni rótulos ni imágenes de fuera
+  }
+  const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
+  assert.match(html, /<div class="salon-deco" aria-hidden="true">/);
+  assert.strictEqual((html.match(/class="antorcha t\d"/g) || []).length, 4);
+  assert.match(html, /<svg class="tablero"[^>]*aria-hidden="true"/);
+  assert.match(html, /stop-color: var\(--felt/);  // el paño sigue usando el fieltro elegido en la tienda
+  assert.ok(reducido.some(r => r.selectores.includes(".antorcha .chispa") && /display:\s*none/.test(r.cuerpo)));
+});

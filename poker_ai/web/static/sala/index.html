@@ -12,6 +12,13 @@
     <linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f0dca8"/><stop offset=".5" stop-color="#c9a45c"/><stop offset="1" stop-color="#8f6d2f"/>
     </linearGradient>
+    <!-- fichas del bote (decorativas): una ficha de canto mide 18 x 4 y las pilas crecen hacia arriba -->
+    <g id="ficha-v"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#1f6e4c"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#f4ecdc" stroke-width="1.6"/></g>
+    <g id="ficha-r"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#a3251f"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#f4ecdc" stroke-width="1.6"/></g>
+    <g id="ficha-o"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#c9a45c"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#3a2a0c" stroke-width="1.6"/></g>
+    <g id="pila"><use href="#ficha-v" y="20"/><use href="#ficha-o" y="16"/><use href="#ficha-v" y="12"/><use href="#ficha-r" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#d14a40" stroke="#f4ecdc" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
+    <g id="pila-alta"><use href="#ficha-o" y="32"/><use href="#ficha-o" y="28"/><use href="#ficha-v" y="24"/><use href="#ficha-o" y="20"/><use href="#ficha-o" y="16"/><use href="#ficha-v" y="12"/><use href="#ficha-o" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#e8c878" stroke="#5a4416" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
+    <g id="pila-roja"><use href="#ficha-r" y="24"/><use href="#ficha-r" y="20"/><use href="#ficha-v" y="16"/><use href="#ficha-r" y="12"/><use href="#ficha-r" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#d14a40" stroke="#f4ecdc" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
     <symbol id="emblem" viewBox="0 0 64 64">
       <circle cx="32" cy="32" r="30" fill="#111a33" stroke="url(#g-gold)" stroke-width="2.5"/>
       <path d="M14 40 L17 20 L25 29 L32 15 L39 29 L47 20 L50 40 Z" fill="none" stroke="url(#g-gold)" stroke-width="2.6" stroke-linejoin="round"/>
@@ -214,15 +221,55 @@
     <button class="btn ghost small" id="levantarse">Levantarse</button>
   </header>
   <main class="mesa-main">
+    <div class="salon"><!-- salón del castillo: fondo (salon.svg), antorchas con fuego animado y la mesa octogonal -->
+    <div class="salon-deco" aria-hidden="true">
+      <span class="antorcha t1"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
+      <span class="antorcha t2"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
+      <span class="antorcha t3"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
+      <span class="antorcha t4"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
+    </div>
     <div class="mesa" id="mesa">
       <div class="fieltro">
+        <svg class="tablero" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="madera" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#8a5a2e"/><stop offset=".5" stop-color="#6b4220"/><stop offset="1" stop-color="#4a2c14"/>
+            </linearGradient>
+            <pattern id="veta" width="160" height="22" patternUnits="userSpaceOnUse">
+              <path d="M0 5 Q40 1 80 6 T160 5 M0 14 Q50 18 90 13 T160 15" fill="none" stroke="#3a2210" stroke-width="2" opacity=".45"/>
+              <path d="M10 10 Q60 8 120 11" fill="none" stroke="#b07a42" stroke-width="1.2" opacity=".35"/>
+            </pattern>
+            <radialGradient id="pano" cx=".5" cy=".5" r=".6">
+              <stop offset="0" style="stop-color: var(--felt-2)"/><stop offset="1" style="stop-color: var(--felt)"/>
+            </radialGradient>
+            <clipPath id="interior"><polygon points="222,42 778,42 950,152 950,368 778,478 222,478 50,368 50,152"/></clipPath>
+            <filter id="hundido" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="9"/></filter>
+            <g id="herraje"><rect x="-15" y="-30" width="30" height="60" rx="4" fill="#2a2a2e" stroke="#0d0d10" stroke-width="3"/>
+              <circle cy="-17" r="4.5" fill="#8c8c94"/><circle cy="17" r="4.5" fill="#8c8c94"/></g>
+          </defs>
+          <polygon points="200,0 800,0 1000,135 1000,385 800,520 200,520 0,385 0,135" fill="url(#madera)" stroke="#1c1008" stroke-width="6"/>
+          <polygon points="200,0 800,0 1000,135 1000,385 800,520 200,520 0,385 0,135" fill="url(#veta)"/>
+          <polygon points="206,8 794,8 990,138" fill="none" stroke="#c48a4c" stroke-width="3" opacity=".45"/>
+          <polygon points="222,42 778,42 950,152 950,368 778,478 222,478 50,368 50,152" fill="url(#pano)" stroke="#2a180a" stroke-width="5"/>
+          <polygon points="222,42 778,42 950,152 950,368 778,478 222,478 50,368 50,152" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="26" clip-path="url(#interior)" filter="url(#hundido)"/>
+          <polygon points="244,66 756,66 920,166 920,354 756,454 244,454 80,354 80,166" fill="none" stroke="#e8d3a3" stroke-opacity=".28" stroke-width="2"/>
+          <use href="#herraje" transform="translate(211 21) rotate(-28)"/><use href="#herraje" transform="translate(789 21) rotate(28)"/>
+          <use href="#herraje" transform="translate(975 143.5) rotate(71)"/><use href="#herraje" transform="translate(975 376.5) rotate(-71)"/>
+          <use href="#herraje" transform="translate(789 499) rotate(-28)"/><use href="#herraje" transform="translate(211 499) rotate(28)"/>
+          <use href="#herraje" transform="translate(25 376.5) rotate(71)"/><use href="#herraje" transform="translate(25 143.5) rotate(-71)"/>
+        </svg>
         <div class="centro">
-          <div class="bote" id="bote" aria-live="off"></div>
+          <div class="bote-zona">
+            <svg class="bote-fichas" viewBox="0 0 64 40" aria-hidden="true" focusable="false"><use href="#pila" x="4" y="14"/><use href="#pila-alta" x="24" y="2"/><use href="#pila" x="44" y="18"/></svg>
+            <div class="bote" id="bote" aria-live="off"></div>
+            <svg class="bote-fichas" viewBox="0 0 64 40" aria-hidden="true" focusable="false"><use href="#pila-alta" x="2" y="2"/><use href="#pila" x="22" y="16"/><use href="#pila-roja" x="42" y="10"/></svg>
+          </div>
           <div class="comunitarias" id="comunitarias" aria-label="Cartas comunitarias"></div>
           <div class="fase" id="fase"></div>
         </div>
       </div>
       <div id="asientos"></div>
+    </div>
     </div>
     <p class="alerta-tiempo" id="alerta-tiempo" aria-hidden="true" hidden></p><!-- se lee por #anuncio, una vez -->
     <p class="sr-only" id="anuncio" aria-live="polite"></p>
