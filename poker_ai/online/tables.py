@@ -11,6 +11,7 @@ import json
 import secrets
 import threading
 import time
+import zlib
 from dataclasses import dataclass
 
 from .. import analysis as A
@@ -33,6 +34,13 @@ class TurnError(GameError):
 
 
 MAX_TURN_SECONDS = 10.0  # tope del tiempo de decisión de cada turno
+# Nombre del bot de cada asiento: la lista empieza en un punto fijo por mesa (así salen todos los nombres en alguna
+# mesa) y sigue por asiento; las mesas tienen como mucho 6 asientos, así que en una mesa no se repiten. Deben coincidir con el campo nombre de PERSONAJES en web/static/sala/personajes.js (lo comprueba un test).
+BOT_NAMES = ["Marie", "Riccardo", "Christian", "James", "Jon", "Raymer", "Joseph"]
+
+
+def bot_name(table_id, seat):
+    return BOT_NAMES[(zlib.crc32(table_id.encode()) + seat) % len(BOT_NAMES)]
 
 
 @dataclass
@@ -475,7 +483,8 @@ class OnlineTable:
         seat = self.seats[i]
         if seat is None:
             return "Libre"
-        return seat.user["display_name"] if seat.user else f"Bot {i + 1}"
+        # cada bot lleva el nombre de su personaje (personajes.js lo empareja por nombre); sigue marcado como bot
+        return seat.user["display_name"] if seat.user else bot_name(self.catalog["id"], i)
 
     def view(self, user_id, blocked=(), hidden=()):
         """Vista de una persona. blocked: personas cuyo chat no quiere ver; hidden: mensajes ocultados por moderación."""

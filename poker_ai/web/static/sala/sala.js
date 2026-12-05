@@ -352,7 +352,7 @@ function pintarMesas() {
       <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant === "omaha" ? "Pot-Limit" : "No-Limit"}</div></div>
       <div class="dato">${buyin}</div>
       <div class="dato" aria-label="${gente}">${gente}<div class="asientos-barra" aria-hidden="true">${barra}</div></div>
-      <div><span class="bot-tag">BOT</span> ${esc(t.level_name)}<div class="sub" title="Bots de IA en esta mesa">${esc(t.level_label)} · IA: ${esc((t.bot_lineup || []).join(", "))}</div></div>
+      <div>${esc(t.level_name)} <span class="bot-esquina-txt">bots</span><div class="sub" title="Bots de IA en esta mesa">${esc(t.level_label)} · IA: ${esc((t.bot_lineup || []).join(", "))}</div></div>
       <div class="unirse">${boton}</div>
     </div>`;
   }).join("");
@@ -481,7 +481,7 @@ function pintarMesa(t) {
     ? (t.status === "waiting" ? `Esperando jugadores: ${torneo.registered}/${torneo.seats}`
       : `Nivel ${torneo.level} · ciegas ${torneo.blinds.join("/")} · suben a ${torneo.next_blinds.join("/")} en ${torneo.hands_to_next_level} ${torneo.hands_to_next_level === 1 ? "mano" : "manos"}`)
     : `${t.pot_limit ? "Pot-Limit · " : ""}Ciegas ${t.blinds[0]}/${t.blinds[1]}`;
-  $("#mesa-info").innerHTML = `<strong>${esc(def ? nombreMesa(def) : "Mesa")}</strong>${ciegas}${def ? ` · <span class="bot-tag">BOT</span> ${esc(def.level_name)}` : ""} · Mano ${t.hand_number}`;
+  $("#mesa-info").innerHTML = `<strong>${esc(def ? nombreMesa(def) : "Mesa")}</strong>${ciegas}${def ? ` · ${esc(def.level_name)} <span class="bot-esquina-txt">bots</span>` : ""} · Mano ${t.hand_number}`;
 
   const geo = geometria(t.players.length, t.my_seat);
   const ultimas = {};
@@ -515,7 +515,7 @@ function pintarMesa(t) {
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa">${avatar(p.cosmetics, p.bot)}
-        <div class="n">${p.bot ? `<span class="bot-tag">BOT</span>${esc(p.name.replace(/^Bot\s*/, ""))}` : esc(p.name)}</div>
+        <div class="n">${esc(p.name)}</div>${p.bot ? `<span class="bot-esquina">bot</span>` : ""}
         ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
         <div class="s">${fmt(p.stack)}${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div></div>
       ${p.hero ? medidorManoHTML(t.hand_meter) : ""}

@@ -4,16 +4,17 @@
 // Cada personaje tiene sus animaciones en sala.css ([data-pj="…"] define --idle, --gana y --pierde).
 
 // w/h: tamaño de la imagen; ojos: párpados [x, y, ancho, alto] en % de la imagen; brillo: [x, y, color] que late;
+// nombre: el de los bots que lo llevan (BOT_NAMES en online/tables.py); los dragones no tienen y solo los lleva gente.
 // pavo: el mercader sujeta un muslo de pavo con la mano libre (y golpea la mesa con él cuando pierde).
 const PERSONAJES = [
-  {id: "bufon", w: 346, h: 360, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
-  {id: "reina", w: 360, h: 322, brillo: [50, 14, "#ffe9a8"]},
-  {id: "mercader", w: 274, h: 360, pavo: true},
-  {id: "mago", w: 360, h: 303, brillo: [92, 12.4, "#a9c1ff"]},
+  {id: "bufon", nombre: "Jon", w: 346, h: 360, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
+  {id: "reina", nombre: "Marie", w: 360, h: 322, brillo: [50, 14, "#ffe9a8"]},
+  {id: "mercader", nombre: "James", w: 274, h: 360, pavo: true},
+  {id: "mago", nombre: "Raymer", w: 360, h: 303, brillo: [92, 12.4, "#a9c1ff"]},
   {id: "dragon", w: 360, h: 342, brillo: [50, 10, "#ffb347"]},
-  {id: "caballero", w: 360, h: 348, brillo: [50, 42, "#ffffff"]},
-  {id: "verdugo", w: 338, h: 360, ojos: [[40.5, 24.4, 2.8, 1.8], [47, 24, 2.8, 1.8]], parpado: "#151515", brillo: [86, 70, "#ffffff"]},
-  {id: "rey", w: 354, h: 348, ojos: [[46, 39, 3.8, 2], [54, 39, 3.8, 2]], parpado: "#b07a60", brillo: [50, 32, "#fff3b0"]},
+  {id: "caballero", nombre: "Christian", w: 360, h: 348, brillo: [50, 42, "#ffffff"]},
+  {id: "verdugo", nombre: "Joseph", w: 338, h: 360, ojos: [[40.5, 24.4, 2.8, 1.8], [47, 24, 2.8, 1.8]], parpado: "#151515", brillo: [86, 70, "#ffffff"]},
+  {id: "rey", nombre: "Riccardo", w: 354, h: 348, ojos: [[46, 39, 3.8, 2], [54, 39, 3.8, 2]], parpado: "#b07a60", brillo: [50, 32, "#fff3b0"]},
   {id: "wyrm", w: 360, h: 338, ojos: [[59.2, 31.3, 4.4, 3.2]], parpado: "#5a2015", brillo: [66, 52, "#ffb347"]},
 ];
 
@@ -23,11 +24,14 @@ function _hash(s) {
   return h;
 }
 
-// Personaje de cada asiento: el mismo jugador lleva siempre el mismo (según su nombre) y en una mesa no se repiten.
+// Personaje de cada asiento: cada bot, el de su nombre (Marie es siempre la reina…); cada persona, uno según su
+// nombre entre los que queden libres. El mismo jugador lleva siempre el mismo y en una mesa no se repiten.
 function asignarPersonajes(players) {
-  const usados = new Set();
+  const propio = p => p && !p.empty && p.bot ? PERSONAJES.findIndex(pj => pj.nombre === p.name) : -1;
+  const usados = new Set(players.map(propio).filter(k => k >= 0));
   return players.map(p => {
     if (!p || p.empty) return null;
+    if (propio(p) >= 0) return PERSONAJES[propio(p)];
     let k = _hash(p.name) % PERSONAJES.length;
     while (usados.has(k) && usados.size < PERSONAJES.length) k = (k + 1) % PERSONAJES.length;
     usados.add(k);

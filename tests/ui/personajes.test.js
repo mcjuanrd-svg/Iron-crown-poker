@@ -63,3 +63,18 @@ test("el golpe de pavo apunta siempre hacia el centro de la mesa", () => {
     assert.strictEqual(Math.abs(hacia - alza), 120);  // levanta el muslo antes del golpe, sin dar vueltas enteras
   }
 });
+
+test("cada bot lleva el personaje de su nombre; Marie es la reina y nadie se lo quita", () => {
+  const tablas = fs.readFileSync(path.join(SALA, "..", "..", "..", "online", "tables.py"), "utf8");
+  const servidor = JSON.parse(tablas.match(/^BOT_NAMES = (\[.*\])$/m)[1]);
+  assert.deepStrictEqual(PERSONAJES.filter(p => p.nombre).map(p => p.nombre).sort(), [...servidor].sort());
+  assert.strictEqual(PERSONAJES.find(p => p.nombre === "Marie").id, "reina");
+  const bots = servidor.slice(0, 5).map(name => jug(name, {bot: true}));
+  for (let i = 0; i < 50; i++) {  // personas con nombres cualesquiera, sentadas antes que los bots
+    const a = asignarPersonajes([jug(`Persona ${i}`), ...bots]);
+    assert.deepStrictEqual(a.slice(1).map(p => p.nombre), servidor.slice(0, 5));
+    assert.ok(!servidor.slice(0, 5).includes(a[0].nombre));
+  }
+  // una persona que se llame "Marie" no es la reina de los bots: lleva otro personaje
+  assert.notStrictEqual(asignarPersonajes([jug("Marie"), jug("Marie", {bot: true})])[0].id, "reina");
+});
