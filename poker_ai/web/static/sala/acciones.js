@@ -17,7 +17,7 @@ function turnoHTML(t, fmt = fmtFichas) {
     ? `<button type="button" class="btn gold" data-accion="call" data-defecto aria-label="${tr("accion.igualar_aria", {fichas: t.to_call})}">${tr("accion.igualar", {fichas: fmt(t.to_call)})}</button>`
     : t.legal.includes("check")
       ? `<button type="button" class="btn gold" data-accion="check" data-defecto aria-label="${tr("accion.pasar_aria")}">${tr("accion.pasar")}</button>` : "";
-  return `<span class="estado">${tr("turno.estado", {reloj: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
+  return `<span class="estado">${tr("turno.estado", {tiempo: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
       ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
     ${barraTiempo(t)}
     <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>

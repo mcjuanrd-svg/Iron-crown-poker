@@ -731,6 +731,18 @@ class Registry:
             return "left"
         return status
 
+    def refresh_player(self, user):
+        """Nombre y avatar son uno solo: al cambiarlos, cada mesa donde está sentado (o esperando) lo ve al momento."""
+        with self.lock:
+            live = list(self.tables.values())
+        for table in live:
+            with table.cond:
+                seats = [s for s in table.seats + table.join_queue if s and s.user and s.user["id"] == user["id"]]
+                for s in seats:
+                    s.user.update(display_name=user["display_name"], avatar=user.get("avatar"), cosmetics=user["cosmetics"])
+            if seats:
+                table._notify()
+
     def table_of(self, user_id):
         with self.lock:
             tid = self.user_table.get(user_id)

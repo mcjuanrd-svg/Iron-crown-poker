@@ -1,4 +1,4 @@
-"""Sit & Go "Cuerda Floja": Texas Hold'em, 3 jugadores, ciegas dobles cada 2 manos, gana quien se queda con todo.
+"""Sit & Go "Justa Real": Texas Hold'em, 3 jugadores, ciegas dobles cada 2 manos, gana quien se queda con todo.
 
 Solo reglas de torneo: ciegas, eliminaciones, posiciones finales y botón. Todas las fichas son virtuales.
 shortcut: el pago del premio (3 inscripciones al ganador) no se hace aquí; lo hará la cartera de fichas

@@ -7,7 +7,7 @@ const TEXTOS = {
   es: {
     "idioma.nombre": "Español",
     "idioma.etiqueta": "Idioma",
-    "turno.estado": "Te toca · {reloj} s.",
+    "turno.estado": "Te toca · {tiempo} s.",
     "turno.igualar_cuanto": "Para igualar: {fichas}",
     "turno.puedes_pasar": "Puedes pasar.",
     "turno.anuncio_igualar": "Te toca. Para igualar {fichas} fichas.",

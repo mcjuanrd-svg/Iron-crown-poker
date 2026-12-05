@@ -7,12 +7,13 @@ from . import ledger
 
 SLOTS = {"avatar": "Avatar", "outfit": "Atuendo", "theme": "Fieltro de mesa", "card_back": "Dorso de cartas"}
 # Lo que lleva todo el mundo sin comprar nada.
+# shortcut: «fieltro-pendulo» es solo el id interno (inventarios guardados); nunca se muestra, el nombre visible es «Corte Real».
 DEFAULTS = {"avatar": "avatar-clasico", "outfit": "atuendo-ninguno", "theme": "fieltro-pendulo", "card_back": "dorso-reyes"}
 
 _NOCTURNA = [  # Colección Nocturna: sueños y mente
     ("tinta", "Noche de Tinta", "Trazos de grabado y secretos de madrugada."),
     ("espejo", "Espejo Ciego", "Reflejos y máscaras: lo que ves y lo que no."),
-    ("insomnio", "Insomnio & Cartas", "Luces de ciudad y relojes que no se detienen."),
+    ("insomnio", "Insomnio & Cartas", "Velas que no se apagan y partidas hasta el alba."),
     ("subconsciente", "Subconsciente", "Tarot moderno y cartas que flotan."),
 ]
 
@@ -21,7 +22,7 @@ def _catalog():
     items = {
         "avatar-clasico": {"slot": "avatar", "name": "Clásico", "price": 0, "collection": "Básicos"},
         "atuendo-ninguno": {"slot": "outfit", "name": "Sin atuendo", "price": 0, "collection": "Básicos"},
-        "fieltro-pendulo": {"slot": "theme", "name": "Péndulo (verde)", "price": 0, "collection": "Básicos"},
+        "fieltro-pendulo": {"slot": "theme", "name": "Corte Real (verde)", "price": 0, "collection": "Básicos"},
         "dorso-reyes": {"slot": "card_back", "name": "Reyes", "price": 0, "collection": "Básicos"},
     }
     for key, name, blurb in _NOCTURNA:

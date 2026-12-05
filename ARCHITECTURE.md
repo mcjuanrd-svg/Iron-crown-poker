@@ -33,9 +33,9 @@ poker_ai/
   simulator.py  Sesiones de miles de manos y estadísticas. CLI: python -m poker_ai.simulator --players 6 --hands 2000
   learning.py   Q-learning/Monte Carlo, comparación duplicate con IC 95% y PROPUESTAS DE MEJORA.
                 CLI: python -m poker_ai.learning
-  tournament.py Sit & Go "Cuerda Floja": Hold'em, 3 jugadores, ciegas dobles cada 2 manos, eliminaciones y puestos.
+  tournament.py Sit & Go "Justa Real": Hold'em, 3 jugadores, ciegas dobles cada 2 manos, eliminaciones y puestos.
   interactive.py Mesa jugable (1 persona + bots), Hold'em/Omaha, cash o Sit & Go, barajado con secrets.SystemRandom.
-  lobby.py      Catálogo de Reyes Poker: Cash, Omaha y Sit & Go, niveles de bots (Contrapeso I-III), ocupación real.
+  lobby.py      Catálogo de Reyes Poker: Cash, Omaha y Sit & Go, niveles de bots (Escudero, Paladín, Campeón), ocupación real.
   bots.py       Catálogo único de bots (perfil, Cerebro con reglas aprobadas, Q-learning aprobado) y
                 comprobación de variante. Configurable con data/bots.json.
   online/       Sala de jugadores (FastAPI + WebSockets, ver ONLINE.md): accounts.py, ledger.py (cartera),

@@ -1,4 +1,4 @@
-/* Reyes Poker: azul marino, oro viejo, marfil y madera. Relojería sobria. */
+/* Reyes Poker: azul marino, oro viejo, marfil y madera. Salón medieval. */
 :root {
   color-scheme: dark;
   --navy-950: #0a0f1e;
@@ -339,11 +339,18 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   padding: 8px 14px; border-radius: 10px; color: var(--gold-300); z-index: 10; }
 .reloj { font-variant-numeric: tabular-nums; color: var(--gold-300); font-weight: 700; }
 .reloj.urgente { color: var(--danger); }
-.barra-tiempo { display: block; flex-basis: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
-.barra-tiempo > span { display: block; height: 100%; width: calc(var(--resto, 1) * 100%);
-  background: linear-gradient(90deg, var(--gold-300), var(--gold-bright)); transition: width .1s linear, background-color .3s; }
-.barra-tiempo > span.urgente { background: var(--danger); }
-@media (prefers-reduced-motion: reduce) { .barra-tiempo > span { transition: none; } }
+/* tiempo del turno: una mecha que se consume, con su llama en la punta, sobre una tira de cuero con remaches de oro */
+.barra-tiempo { display: block; flex-basis: 100%; height: 8px; border-radius: 2px; position: relative;
+  background: radial-gradient(circle, var(--gold-500) 0 1.2px, transparent 1.6px) 0 50% / 12px 100% repeat-x, linear-gradient(#2a170c, #3d2414);
+  border: 1px solid #6b4a1e; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.barra-tiempo > span { display: block; height: 100%; width: calc(var(--resto, 1) * 100%); position: relative;
+  background: linear-gradient(#f3d27a, #c98a2a 60%, #8a4f14); transition: width .1s linear, background-color .3s; }
+.barra-tiempo > span::after { content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 12px; translate: 0 -62%;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; background: radial-gradient(ellipse at 50% 70%, #fff6c8, #ffb23a 45%, rgba(214,72,24,.85) 75%, transparent 80%);
+  filter: drop-shadow(0 0 3px rgba(255,170,60,.8)); animation: mecha 0.5s ease-in-out infinite alternate; }
+@keyframes mecha { to { scale: .85 1.12; } }
+.barra-tiempo > span.urgente { background: linear-gradient(#ff8a6a, var(--danger)); }
+@media (prefers-reduced-motion: reduce) { .barra-tiempo > span { transition: none; } .barra-tiempo > span::after { animation: none; } }
 /* aviso de 3 s: flota arriba sin mover la mesa ni tapar botones (no recibe clics) */
 .alerta-tiempo { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 20; pointer-events: none; margin: 0;
   max-width: calc(100vw - 24px); padding: 10px 18px; border-radius: 12px; background: var(--navy-900); border: 1px solid var(--danger);
@@ -931,7 +938,12 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @media (prefers-reduced-motion: reduce) { .btn.llamada { animation: none; box-shadow: 0 0 8px rgba(245,215,122,.35); } }
 
 /* ---------------------------------------------------------------- avatar de personaje y nivel en la mesa */
-.av-pj { object-fit: cover; background: radial-gradient(circle at 50% 35%, #2a3350, #0b1020); border: 1px solid rgba(201,164,92,.55); }
+.av-pj { object-fit: contain; object-position: 50% 100%; border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 85%, rgba(226,180,82,.22), transparent 60%), linear-gradient(#1d2540, #0b1020); border: 1px solid rgba(201,164,92,.55); }
+/* personaje de cuerpo entero (3:4): retrato vertical en la mesa, más alto que los iconos redondos */
+.placa:has(.av-pj) { padding-left: 42px; min-height: 68px; }
+.placa:has(.av-pj) .placa-av { top: auto; bottom: 3px; transform: none; }  /* abajo: las cartas solapan el borde de arriba de la placa */
+.placa .placa-av .av-pj { width: 34px; height: 45px; }
 .placa-av { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 28px;
   display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .placa .placa-av svg, .placa .placa-av .av { position: static; transform: none; }
@@ -942,10 +954,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .perfil-btn { display: inline-flex; align-items: center; gap: 6px; }
 .perfil-mini { display: inline-grid; }
 .perfil-mini svg, .perfil-mini .av { width: 22px; height: 22px; font-size: 12px; }
+.perfil-mini .av-pj { width: 21px; height: 28px; border-radius: 4px; }
 .perfil-cabecera { display: grid; grid-template-columns: 148px 1fr; gap: 24px; align-items: center;
   background: rgba(10,15,30,.75); border: 1px solid rgba(201,164,92,.35); border-radius: 16px; padding: 20px; }
 .perfil-retrato svg, .perfil-retrato .av { width: 148px; height: 148px; font-size: 64px; border-radius: 50%; }
-.perfil-retrato .av-pj { border: 2px solid var(--gold-500); box-shadow: 0 0 24px rgba(226,180,82,.25); }
+.perfil-retrato .av-pj { width: 148px; height: 197px; border-radius: 12px; border: 2px solid var(--gold-500); box-shadow: 0 0 24px rgba(226,180,82,.25); }
 .perfil-nombre label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
 .perfil-fila { display: flex; gap: 8px; flex-wrap: wrap; }
 .perfil-fila input { flex: 1 1 180px; min-width: 0; }
@@ -957,6 +970,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .avatar-opcion { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; cursor: pointer;
   background: rgba(10,15,30,.75); border: 1px solid rgba(201,164,92,.25); border-radius: 12px; color: var(--text); font: inherit; font-size: 13px; }
 .avatar-opcion svg, .avatar-opcion .av { width: 72px; height: 72px; font-size: 32px; border-radius: 50%; }
+.avatar-opcion .av-pj { width: 84px; height: 112px; border-radius: 8px; }
 .avatar-opcion:hover { border-color: var(--gold-500); }
 .avatar-opcion[aria-checked="true"] { border-color: var(--gold-300); box-shadow: 0 0 0 2px var(--gold-300); }
 .avatar-opcion:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
@@ -969,6 +983,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @media (max-width: 640px) {
   .perfil-cabecera { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .perfil-retrato svg, .perfil-retrato .av { width: 112px; height: 112px; }
+  .perfil-retrato .av-pj { width: 120px; height: 160px; }
   .perfil-datos { width: 100%; text-align: left; }
   .avatar-opcion { min-height: 44px; }
   .perfil-btn > span:last-child { display: none; }

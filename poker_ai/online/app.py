@@ -349,6 +349,7 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
                 economy.equip(conn, user["id"], body.slot, body.item_id)
         except economy.StoreError as exc:
             raise HTTPException(400, str(exc))
+        registry.refresh_player(with_cosmetics(user))  # el avatar de la tienda también se ve al momento en la mesa
         with db.connect(db_path) as conn:
             return economy.store_view(conn, user["id"], payments.enabled())
 
@@ -393,9 +394,11 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
                                avatar=body.avatar or None, clear_avatar=body.avatar == "")
                 audit.log(conn, "profile.update", actor="user", actor_user_id=user["id"],
                           details={k: v for k, v in body.model_dump().items() if v is not None})
-                return profile.get(conn, user["id"])
+                out = profile.get(conn, user["id"])
         except profile.ProfileError as exc:
             raise HTTPException(400, str(exc))
+        registry.refresh_player(with_cosmetics({**user, "display_name": out["display_name"], "avatar": out["avatar"]}))
+        return out
 
     @app.get("/api/me/hands")
     def my_hands(user=Depends(current_user), limit: int = 50):

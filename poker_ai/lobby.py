@@ -5,21 +5,21 @@ que está en juego en el servidor, nunca de cifras inventadas.
 """
 
 CATEGORIES = [
-    {"id": "cash", "name": "Péndulo", "kind": "Cash", "game": "Texas Hold'em No-Limit",
-     "blurb": "Entra y sal cuando quieras. El ritmo de la mano marca el compás."},
+    {"id": "cash", "name": "Salón del Trono", "kind": "Cash", "game": "Texas Hold'em No-Limit",
+     "blurb": "Entra y sal cuando quieras: la corte siempre tiene una silla libre."},
     {"id": "omaha", "name": "Alquimia del Farol", "kind": "Omaha", "game": "Pot-Limit Omaha · 4 cartas",
      "blurb": "Cuatro cartas propias, dos se usan. Convierte una mano débil en oro."},
-    {"id": "sitgo", "name": "Cuerda Floja", "kind": "Sit & Go", "game": "Texas Hold'em · 3 jugadores",
+    {"id": "sitgo", "name": "Justa Real", "kind": "Sit & Go", "game": "Texas Hold'em · 3 jugadores",
      "blurb": "Ciegas que se duplican cada 2 manos. Solo el ganador se lleva el premio."},
 ]
 
 # Dificultad fija y publicada: los bots no se adaptan a quien juega contra ellos.
 LEVELS = {
-    1: {"name": "Contrapeso I", "label": "Principiante", "bots": ["passive", "loose"],
+    1: {"name": "Escudero", "label": "Principiante", "bots": ["passive", "loose"],
         "description": "Rivales pasivos que pagan a menudo y casi nunca farolean."},
-    2: {"name": "Contrapeso II", "label": "Intermedio", "bots": ["tight", "aggressive", "bluffer"],
+    2: {"name": "Paladín", "label": "Intermedio", "bots": ["tight", "aggressive", "bluffer"],
         "description": "Estilos variados: conservadores, agresivos y faroleros."},
-    3: {"name": "Contrapeso III", "label": "Experto", "bots": ["engine"],
+    3: {"name": "Campeón", "label": "Experto", "bots": ["engine"],
         "description": "El Cerebro de la IA: decide por equity, pot odds y valor esperado."},
 }
 

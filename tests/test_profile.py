@@ -99,3 +99,11 @@ class ProfileApiTest(unittest.TestCase):
         self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
         self.assertEqual(self.http.get("/api/me/profile").json()["stats"]["tables_played"], 1)
         self.assertEqual(self.http.put("/api/me/profile", json={"avatar": ""}).json()["avatar"], None)
+
+    def test_avatar_change_reaches_the_table_at_once(self):
+        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
+        uid = self.http.get("/api/me").json()["id"]
+        self.http.put("/api/me/profile", json={"display_name": "Sir Pepe", "avatar": "caballero"})
+        reg = self.app.state.registry
+        yo = next(p for p in reg.view_for(reg.table_of(uid), uid)["players"] if p.get("hero"))
+        self.assertEqual((yo["name"], yo["cosmetics"]["character"]), ("Sir Pepe", "caballero"))

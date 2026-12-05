@@ -137,7 +137,7 @@ Seguridad, moderación, copias y decisiones pendientes para el lanzamiento: ver 
   .venv\Scripts\python -m poker_ai.online.botadmin approve-qtable --id aprendiz-v1 --name "Aprendiz v1"
   ```
 
-- **Asignación por mesa** en `data/bots.json` (opcional; sin él se usan los niveles Contrapeso I-III):
+- **Asignación por mesa** en `data/bots.json` (opcional; sin él se usan los niveles Escudero, Paladín y Campeón):
 
   ```json
   {"roster": {"cerebro_agresivo": {"label": "Cerebro agresivo", "kind": "engine", "ruleset": "agresivo-v1"},
