@@ -205,6 +205,12 @@ MIGRATIONS = [
             UNIQUE (user_id, request_id))""",
         "CREATE INDEX wheel_user ON wheel_spins(user_id, spun_at)",
     ]),
+    (4, "perfil y niveles", [
+        "ALTER TABLE users ADD COLUMN avatar TEXT",          # personaje elegido en el perfil (NULL: el de la tienda)
+        # jugada con la que ganó en el enfrentamiento final (high_card … royal_flush); se apunta desde esta versión
+        "ALTER TABLE hand_players ADD COLUMN won_rank TEXT",
+        "CREATE INDEX hand_players_user ON hand_players(user_id)",
+    ]),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

@@ -90,7 +90,7 @@ class StoreApiTest(unittest.TestCase):
                 break
             time.sleep(0.02)
         me = view["players"][view["my_seat"]]
-        self.assertEqual(me["cosmetics"], {"avatar": "avatar-insomnio", "outfit": "atuendo-insomnio"})
+        self.assertEqual(me["cosmetics"], {"avatar": "avatar-insomnio", "outfit": "atuendo-insomnio", "character": None})
         self.assertTrue(all(p["cosmetics"] is None for p in view["players"] if p["bot"]))  # los bots no visten de persona
         self.assertEqual(a.post("/api/wallet/rescue", json={}).status_code, 400)  # sentado no hay rescate
         self.assertEqual(a.post("/api/tables/leave", json={}).status_code, 200)

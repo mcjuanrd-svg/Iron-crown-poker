@@ -21,7 +21,7 @@ from .. import bots as BOTS
 from ..interactive import legal_actions, validate_action
 from ..simulator import replay_json
 from ..tournament import RULES as SITGO_RULES, blinds_for_hand, next_button, record_eliminations
-from . import audit, db, ledger, moderation, strategies
+from . import audit, db, ledger, moderation, profile, strategies
 from .ledger import InsufficientChips
 
 
@@ -467,8 +467,14 @@ class OnlineTable:
                               json.dumps(d["info"], ensure_ascii=False, default=str)))
             for i, seat in enumerate(self.seats):
                 if seat and not seat.is_bot and self.hand_start[i] > 0:
-                    conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net) VALUES (?, ?, ?, ?)",
-                                 (hand_id, seat.user["id"], i, res.net[i]))
+                    # jugada con la que ganó en el enfrentamiento final (sin enfrentamiento no se enseña: no cuenta)
+                    rank = (A.hand_meter(tuple(res.holes[i]), tuple(res.board), self.variant == "omaha")["made"]
+                            if res.showdown and res.net[i] > 0 and not res.folded[i] and res.holes[i]
+                            and len(res.board) == 5 else None)
+                    conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net, won_rank) VALUES (?, ?, ?, ?, ?)",
+                                 (hand_id, seat.user["id"], i, res.net[i], rank))
+                    if self.mode == "cash" and res.net[i] > 0:  # el nivel solo puede subir al ganar una mano cash
+                        seat.user["level"] = profile.level_of(conn, seat.user["id"])
                 elif seat and seat.is_bot and self.hand_start[i] > 0:
                     conn.execute("INSERT INTO bot_results (hand_id, seat, bot_id, net, big_blind) VALUES (?, ?, ?, ?, ?)",
                                  (hand_id, i, seat.bot_id, res.net[i], self.blinds[1]))
@@ -523,7 +529,8 @@ class OnlineTable:
                     "acting": bool(p and p["seat"] == i) or self.bot_seat == i, "hole": hole,
                     "player_id": seat.user["id"] if seat and seat.user else None,  # para bloquear o denunciar
                     "leaving": bool(seat and seat.leaving),
-                    "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None})
+                    "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None,
+                    "level": seat.user.get("level") if seat and seat.user else None})
             return {
                 "started": True, "table_id": self.id, "catalog_id": self.catalog["id"], "mode": self.mode,
                 "variant": self.variant, "hole_cards": 4 if self.variant == "omaha" else 2,

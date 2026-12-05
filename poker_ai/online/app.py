@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import accounts, audit, db, economy, ledger, moderation, payments, wheel
+from . import accounts, audit, db, economy, ledger, moderation, payments, profile, wheel
 from .tables import GameError, InsufficientChips, Registry, Settings, TurnError
 
 COOKIE = "rp_session"
@@ -68,6 +68,11 @@ class CheckoutIn(BaseModel):
 
 class JoinIn(BaseModel):
     buy_in: int = Field(ge=1, le=10_000_000)
+
+
+class ProfileIn(BaseModel):
+    display_name: str | None = Field(default=None, max_length=40)
+    avatar: str | None = Field(default=None, max_length=20)   # "" = volver al avatar de la tienda
 
 
 class SpinIn(BaseModel):
@@ -177,7 +182,9 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         """Lo que los demás ven de ti en la mesa: avatar y atuendo (el fieltro y el dorso son solo para ti)."""
         with db.connect(db_path) as conn:
             chosen = economy.equipped(conn, user["id"])
-        return {**user, "cosmetics": {"avatar": chosen["avatar"], "outfit": chosen["outfit"]}}
+            level = profile.level_of(conn, user["id"])
+        return {**user, "level": level,
+                "cosmetics": {"avatar": chosen["avatar"], "outfit": chosen["outfit"], "character": user.get("avatar")}}
 
     @app.exception_handler(GameError)
     async def game_error(request, exc):
@@ -371,6 +378,24 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
             raise HTTPException(400, str(exc))
         result = await asyncio.to_thread(payments.handle_event, db_path, event)
         return {"result": result}
+
+    @app.get("/api/me/profile")
+    def my_profile(user=Depends(current_user)):
+        with db.connect(db_path) as conn:
+            return profile.get(conn, user["id"])
+
+    @app.put("/api/me/profile", dependencies=[Depends(same_origin)])
+    def edit_profile(body: ProfileIn, user=Depends(current_user)):
+        action_limit.check(("profile", user["id"]))
+        try:
+            with db.transaction(db_path) as conn:
+                profile.update(conn, user["id"], display_name=body.display_name,
+                               avatar=body.avatar or None, clear_avatar=body.avatar == "")
+                audit.log(conn, "profile.update", actor="user", actor_user_id=user["id"],
+                          details={k: v for k, v in body.model_dump().items() if v is not None})
+                return profile.get(conn, user["id"])
+        except profile.ProfileError as exc:
+            raise HTTPException(400, str(exc))
 
     @app.get("/api/me/hands")
     def my_hands(user=Depends(current_user), limit: int = 50):
@@ -567,6 +592,6 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
 
 
 def _user(conn, user_id):
-    row = conn.execute("SELECT id, username, display_name, is_guest FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute("SELECT id, username, display_name, is_guest, avatar FROM users WHERE id = ?", (user_id,)).fetchone()
     return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
-            "is_guest": bool(row["is_guest"])}
+            "is_guest": bool(row["is_guest"]), "avatar": row["avatar"]}

@@ -89,8 +89,8 @@
   <div class="lobby-deco" aria-hidden="true">
     <span class="antorcha t1"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
     <span class="antorcha t4"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
-    <span class="naipe-suelto ns1">A<b>♠</b></span><span class="naipe-suelto ns2">3<b>♦</b></span>
-    <span class="ficha-suelta fs1"></span><span class="ficha-suelta fs2"></span><span class="ficha-suelta fs3"></span>
+    <img class="naipe-suelto ns1" src="/sala/lobby/naipe-a.webp" alt=""><img class="naipe-suelto ns2" src="/sala/lobby/naipe-3.webp" alt="">
+    <img class="ficha-suelta fs1" src="/sala/lobby/ficha-roja.webp" alt=""><img class="ficha-suelta fs2" src="/sala/lobby/ficha-azul.webp" alt=""><img class="ficha-suelta fs3" src="/sala/lobby/ficha-verde.webp" alt="">
   </div>
   <header class="topbar">
     <a class="marca" href="#/lobby" aria-label="Reyes Poker, inicio">
@@ -100,6 +100,7 @@
     <div class="topbar-der">
       <span class="saldo" id="saldo" aria-label="Tus fichas"></span>
       <a class="btn rojo small" href="#/tienda">Tienda</a>
+      <a class="btn ghost small perfil-btn" href="#/perfil" data-i18n-aria="perfil.boton" aria-label="Perfil"><span class="perfil-mini" id="perfil-mini"></span><span data-i18n="perfil.boton">Perfil</span></a>
       <span class="usuario" id="usuario"></span>
       <button class="btn rojo small" id="salir">Salir</button>
     </div>
@@ -118,30 +119,10 @@
       </div>
       <img class="banner-logo" src="/sala/lobby/logo.webp" alt="Reyes Poker" width="418" height="440" draggable="false">
       <div class="banner-mesa" aria-hidden="true">
-        <svg viewBox="0 0 520 300">
-          <defs>
-            <linearGradient id="bm-madera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6334"/><stop offset=".5" stop-color="#6e4020"/><stop offset="1" stop-color="#3e2210"/></linearGradient>
-            <radialGradient id="bm-pano" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#2f9b5e"/><stop offset=".7" stop-color="#17703f"/><stop offset="1" stop-color="#0d4a29"/></radialGradient>
-          </defs>
-          <ellipse cx="260" cy="282" rx="230" ry="14" fill="rgba(0,0,0,.45)"/>
-          <polygon points="95,30 425,30 488,82 512,190 456,264 64,264 8,190 32,82" fill="url(#bm-madera)" stroke="#2a160a" stroke-width="3"/>
-          <polygon points="117,52 403,52 456,94 475,182 430,238 90,238 45,182 64,94" fill="url(#bm-pano)" stroke="#0b3a20" stroke-width="2"/>
-          <polygon points="140,70 380,70 424,104 440,176 404,220 116,220 80,176 96,104" fill="none" stroke="#3fae70" stroke-width="1.5" opacity=".5"/>
-          <g fill="#2b2b30" stroke="#0e0e10" stroke-width="1.5">
-            <rect x="86" y="22" width="18" height="14" rx="3"/><rect x="416" y="22" width="18" height="14" rx="3"/><rect x="480" y="74" width="16" height="16" rx="3"/>
-            <rect x="503" y="182" width="16" height="16" rx="3"/><rect x="448" y="256" width="18" height="14" rx="3"/><rect x="54" y="256" width="18" height="14" rx="3"/>
-            <rect x="1" y="182" width="16" height="16" rx="3"/><rect x="24" y="74" width="16" height="16" rx="3"/>
-          </g>
-          <g transform="translate(150 66) scale(1.5)"><use href="#pila"/></g>
-          <g transform="translate(340 56) scale(1.5)"><use href="#pila-alta"/></g>
-          <g transform="translate(186 82) rotate(-3)"><g transform="translate(0 0)"><rect width="34" height="48" rx="4" fill="#f4ecdc" stroke="#2a1d0c" stroke-width="1"/><text x="5" y="15" font-size="13" font-weight="700" font-family="Georgia" fill="#121212">Q</text><text x="17" y="38" font-size="19" text-anchor="middle" fill="#121212">♠</text></g><g transform="translate(40 -2)"><rect width="34" height="48" rx="4" fill="#f4ecdc" stroke="#2a1d0c" stroke-width="1"/><text x="5" y="15" font-size="13" font-weight="700" font-family="Georgia" fill="#121212">J</text><text x="17" y="38" font-size="19" text-anchor="middle" fill="#121212">♠</text></g><g transform="translate(80 0)"><rect width="34" height="48" rx="4" fill="#f4ecdc" stroke="#2a1d0c" stroke-width="1"/><text x="5" y="15" font-size="13" font-weight="700" font-family="Georgia" fill="#b3261e">10</text><text x="17" y="38" font-size="19" text-anchor="middle" fill="#b3261e">♦</text></g></g>
-          <g transform="translate(224 158)"><g transform="translate(0 0)"><rect width="34" height="48" rx="4" fill="#f4ecdc" stroke="#2a1d0c" stroke-width="1"/><text x="5" y="15" font-size="13" font-weight="700" font-family="Georgia" fill="#121212">A</text><text x="17" y="38" font-size="19" text-anchor="middle" fill="#121212">♠</text></g><g transform="translate(38 2)"><rect width="34" height="48" rx="4" fill="#f4ecdc" stroke="#2a1d0c" stroke-width="1"/><text x="5" y="15" font-size="13" font-weight="700" font-family="Georgia" fill="#121212">K</text><text x="17" y="38" font-size="19" text-anchor="middle" fill="#121212">♠</text></g></g>
-          <g fill="#e2b452" stroke="#8f6420" stroke-width="2"><ellipse cx="120" cy="214" rx="26" ry="11"/><ellipse cx="402" cy="210" rx="30" ry="12"/></g>
-          <g fill="none" stroke="#fff3c8" stroke-width="2" stroke-dasharray="5 5"><ellipse cx="120" cy="214" rx="19" ry="7"/><ellipse cx="402" cy="210" rx="22" ry="8"/></g>
-          <g class="ficha-vuela"><ellipse cx="470" cy="28" rx="15" ry="9" fill="#c62a22" stroke="#f4ecdc" stroke-width="3" stroke-dasharray="5 4" transform="rotate(-20 470 28)"/></g>
-          <g class="ficha-vuela v2"><ellipse cx="392" cy="12" rx="12" ry="7" fill="#e2b452" stroke="#fff3c8" stroke-width="2.5" stroke-dasharray="4 4" transform="rotate(25 392 12)"/></g>
-          <g class="ficha-vuela v3"><ellipse cx="300" cy="16" rx="11" ry="6" fill="#2a56c9" stroke="#f4ecdc" stroke-width="2.5" stroke-dasharray="4 4" transform="rotate(-12 300 16)"/></g>
-        </svg>
+        <img src="/sala/lobby/mesa.webp" alt="" width="524" height="312" draggable="false">
+        <span class="destello" style="--x:31;--y:9"></span><span class="destello d2" style="--x:71;--y:17"></span>
+        <span class="destello d3" style="--x:92;--y:17"></span><span class="destello d4" style="--x:18;--y:71"></span>
+        <span class="destello d5" style="--x:84;--y:70"></span>
       </div>
     </section>
 
@@ -323,6 +304,35 @@
     </details>
     </div>
     <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
+  </main>
+</section>
+
+<!-- PERFIL: nombre, avatar de personaje, nivel y estadísticas reales (del servidor) -->
+<section id="view-perfil" class="view" hidden>
+  <header class="topbar">
+    <a class="btn ghost small" href="#/lobby" data-i18n="perfil.volver">← Volver</a>
+    <div class="mesa-info"><strong data-i18n="perfil.titulo">Tu perfil</strong>Reyes Poker</div><span></span>
+  </header>
+  <main class="lobby perfil">
+    <section class="perfil-cabecera">
+      <div class="perfil-retrato" id="perfil-retrato"></div>
+      <div class="perfil-datos">
+        <form id="perfil-form" class="perfil-nombre" novalidate>
+          <label for="perfil-nombre-input" data-i18n="perfil.nombre">Nombre visible</label>
+          <div class="perfil-fila">
+            <input id="perfil-nombre-input" maxlength="20" autocomplete="nickname" required>
+            <button class="btn gold small" data-i18n="perfil.guardar">Guardar</button>
+          </div>
+          <p class="error" id="perfil-error" role="alert"></p>
+          <p class="nota" id="perfil-ok" aria-live="polite"></p>
+        </form>
+        <div class="perfil-nivel" id="perfil-nivel"></div>
+      </div>
+    </section>
+    <h2 class="seccion-titulo" data-i18n="perfil.elige_avatar">Elige tu avatar</h2>
+    <div class="avatares" id="perfil-avatares" role="radiogroup" data-i18n-aria="perfil.avatares_aria" aria-label="Avatares"></div>
+    <h2 class="seccion-titulo" data-i18n="perfil.estadisticas">Estadísticas</h2>
+    <dl class="perfil-stats" id="perfil-stats"></dl>
   </main>
 </section>
 

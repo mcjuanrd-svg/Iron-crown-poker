@@ -17,16 +17,9 @@ async function api(path, {method = "GET", body} = {}) {
 }
 
 // ---------------------------------------------------------------- ilustraciones originales por modalidad
-// Arte de cada modalidad (fichas de colores, cuatro cartas, mesita de tres): solo decorado, sin billetes ni dinero.
-const ARTE = {
-  cash: `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="62" cy="74" rx="46" ry="6" fill="rgba(0,0,0,.4)"/>
-    <g transform="translate(20 30) scale(1.5)"><use href="#pila-roja"/></g><g transform="translate(47 14) scale(1.6)"><use href="#pila-alta"/></g>
-    <g transform="translate(77 30) scale(1.5)"><use href="#pila"/></g></svg>`,
-  omaha: `<svg viewBox="0 0 120 100" aria-hidden="true"><g transform="translate(60 96)"><g transform="rotate(-27) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#121212">A</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#121212">♠</text></g><g transform="rotate(-9) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#b3261e">K</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#b3261e">♥</text></g><g transform="rotate(9) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#b3261e">8</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#b3261e">♥</text></g><g transform="rotate(27) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#121212">10</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#121212">♣</text></g></g></svg>`,
-  sitgo: `<svg viewBox="0 0 120 100" aria-hidden="true"><g fill="#6b1f1f" stroke="#2a0c0c"><rect x="16" y="34" width="18" height="16" rx="4"/><rect x="86" y="34" width="18" height="16" rx="4"/><rect x="51" y="80" width="18" height="14" rx="4"/></g>
-    <ellipse cx="60" cy="62" rx="48" ry="22" fill="#5a3a1c" stroke="#2a160a" stroke-width="2"/><ellipse cx="60" cy="60" rx="41" ry="16" fill="#1d7a4c" stroke="#0f4a2d"/>
-    <rect x="52" y="46" width="14" height="19" rx="2" fill="#f4ecdc" transform="rotate(-8 59 55)"/><ellipse cx="78" cy="63" rx="6" ry="2.5" fill="#e2b452"/></svg>`,
-};
+// Arte de cada modalidad (fichas, cuatro cartas, mesita), recortado de la referencia: solo decorado, sin billetes ni dinero.
+const ARTE = Object.fromEntries(["cash", "omaha", "sitgo"].map(id =>
+  [id, `<img src="/sala/lobby/arte-${id}.webp" alt="" draggable="false">`]));
 const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
   small_blind: "Pone la SB", big_blind: "Pone la BB"};
 const FASES = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River"};
@@ -44,6 +37,7 @@ function pintarCabecera() {
   if (!YO) return;
   $("#saldo").textContent = $("#saldo-tienda").textContent = fmt(YO.balance);
   $("#usuario").textContent = YO.display_name;
+  $("#perfil-mini").innerHTML = avatar({avatar: YO.equipped?.avatar, outfit: YO.equipped?.outfit, character: YO.avatar}, false);
   // fieltro y dorso elegidos: solo cambian tu vista
   const sufijo = (id, pref) => (id || "").replace(pref, "");
   document.body.className = `dorso-${sufijo(YO.equipped?.card_back, "dorso-")}`;
@@ -54,6 +48,7 @@ function pintarCabecera() {
 const GLIFOS = {tinta: "✒", espejo: "◐", insomnio: "☾", subconsciente: "◉"};
 function avatar(cosmetics, bot) {
   if (bot) return `<svg aria-hidden="true"><use href="#bot-face"/></svg>`;
+  if (cosmetics?.character) return `<img class="av av-pj" src="/sala/avatares/${encodeURIComponent(cosmetics.character)}.webp" alt="" draggable="false">`;
   const av = (cosmetics?.avatar || "avatar-clasico").replace("avatar-", "");
   const at = (cosmetics?.outfit || "atuendo-ninguno").replace("atuendo-", "");
   if (av === "clasico") return `<svg aria-hidden="true" class="at-${at}" style="border-radius:50%"><use href="#human-face"/></svg>`;
@@ -77,6 +72,7 @@ async function mostrar() {
     return;
   }
   if (ruta.startsWith("#/tienda")) { $("#view-tienda").hidden = false; return cargarTienda(); }
+  if (ruta === "#/perfil") { $("#view-perfil").hidden = false; return cargarPerfil(); }
   $("#view-lobby").hidden = false;
   return cargarLobby();
 }
@@ -371,6 +367,68 @@ $("#categorias").addEventListener("click", e => {
 });
 ["#f-ciegas", "#f-nivel", "#f-abiertas"].forEach(s => $(s).addEventListener("change", pintarMesas));
 
+// ---------------------------------------------------------------- perfil
+// Nivel bajo el avatar de cada asiento. Los bots no ganan niveles: llevan siempre la misma marca neutra.
+function nivelHTML(p) {
+  if (p.bot) return `<span class="nivel-tag bot" title="${esc(tr("nivel.bot_titulo"))}">${esc(tr("nivel.bot"))}</span>`;
+  return p.level ? `<span class="nivel-tag" title="${esc(tr("nivel.titulo", {n: p.level}))}">${esc(tr("nivel.corto", {n: p.level}))}</span>` : "";
+}
+
+const JUGADAS = ["royal_flush", "straight_flush", "quads", "full_house", "flush", "straight", "trips", "two_pair", "pair", "high_card"];
+let PERFIL = null;
+
+async function cargarPerfil() {
+  try { PERFIL = await api("/api/me/profile"); } catch (err) { avisar(err.message); return; }
+  $("#perfil-nombre-input").value = PERFIL.display_name;
+  $("#perfil-error").textContent = $("#perfil-ok").textContent = "";
+  pintarPerfil();
+}
+
+function pintarPerfil() {
+  if (!PERFIL) return;
+  const p = PERFIL, l = p.level, s = p.stats;
+  const yo = {avatar: YO?.equipped?.avatar, outfit: YO?.equipped?.outfit};
+  $("#perfil-retrato").innerHTML = avatar({...yo, character: p.avatar}, false);
+  const tramo = Math.max(1, l.next - l.floor), pct = Math.min(100, Math.round((l.won - l.floor) / tramo * 100));
+  $("#perfil-nivel").innerHTML = `<div class="perfil-nivel-n">${esc(tr("perfil.nivel", {n: l.level}))}</div>
+    <div class="perfil-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"
+      aria-label="${esc(tr("perfil.progreso", {won: fmt(l.won), next: fmt(l.next), sig: l.level + 1}))}"><span style="width:${pct}%"></span></div>
+    <p class="nota">${esc(tr("perfil.progreso", {won: fmt(l.won), next: fmt(l.next), sig: l.level + 1}))}</p>
+    <p class="nota">${esc(tr("perfil.nivel_nota"))}</p>`;
+  const opcion = (id, img, nombre) => `<button type="button" class="avatar-opcion" role="radio" aria-checked="${(p.avatar || "") === id}" data-avatar="${id}">
+      ${img}<span>${esc(nombre)}</span></button>`;
+  $("#perfil-avatares").innerHTML = p.avatars.map(a => opcion(a, avatar({character: a}, false), tr(`avatar.${a}`))).join("")
+    + opcion("", avatar(yo, false), tr("perfil.avatar_tienda"));
+  const sinDatos = `<span class="nota">${esc(tr("perfil.sin_datos"))}</span>`;
+  const mejores = [...s.hands_won_by_rank].sort((a, b) => JUGADAS.indexOf(a.rank) - JUGADAS.indexOf(b.rank)).slice(0, 3);
+  const registro = new Date(p.registered_at.replace(" ", "T") + (p.registered_at.includes("+") ? "" : "Z"));
+  const fila = (k, v) => `<div><dt>${esc(tr(k))}</dt><dd>${v}</dd></div>`;
+  $("#perfil-stats").innerHTML = fila("perfil.mesas", fmt(s.tables_played))
+    + fila("perfil.mejores", mejores.length ? mejores.map(m => `${esc(tr(`mano.${m.rank}`))} <small>×${fmt(m.count)}</small>`).join("<br>")
+      : `${sinDatos}<small class="nota">${esc(tr("perfil.desde_ahora"))}</small>`)
+    + fila("perfil.perdidas", s.hands_played ? esc(tr("perfil.perdidas_de", {n: fmt(s.hands_lost), total: fmt(s.hands_played)})) : sinDatos)
+    + fila("perfil.registro", isNaN(registro) ? sinDatos : esc(registro.toLocaleDateString(IDIOMA, {day: "numeric", month: "long", year: "numeric"})))
+    + fila("perfil.mayor", s.biggest_win ? fmt(s.biggest_win) : sinDatos);
+}
+
+async function guardarPerfil(cambios) {
+  $("#perfil-error").textContent = $("#perfil-ok").textContent = "";
+  try {
+    PERFIL = await api("/api/me/profile", {method: "PUT", body: cambios});
+    await cargarYo();
+    pintarPerfil();
+    $("#perfil-ok").textContent = tr("perfil.guardado");
+  } catch (err) { $("#perfil-error").textContent = err.message; }
+}
+$("#perfil-form").addEventListener("submit", e => {
+  e.preventDefault();
+  guardarPerfil({display_name: $("#perfil-nombre-input").value});
+});
+$("#perfil-avatares").addEventListener("click", e => {
+  const b = e.target.closest("[data-avatar]");
+  if (b) guardarPerfil({avatar: b.dataset.avatar});
+});
+
 // ---------------------------------------------------------------- sentarse / inscribirse
 let mesaElegida = null;
 $("#lista-mesas").addEventListener("click", e => {
@@ -506,7 +564,7 @@ function pintarMesa(t) {
     return `${silla}${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
-      <div class="placa">${avatar(p.cosmetics, p.bot)}
+      <div class="placa"><span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
         <div class="n">${esc(p.name)}</div>
         ${p.bot ? `<div class="estilo"><span class="bot-marca">bot</span> · ${esc(p.style)}</div>` : ""}
         <div class="s">${fmt(p.stack)}${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div></div>
@@ -680,6 +738,7 @@ function pintarIdioma() {
   pintarSonido();
   pintarCrupier();
   pintarAvisoIntro();
+  pintarPerfil();
 }
 pintarIdioma();
 $("#idioma").addEventListener("change", e => {

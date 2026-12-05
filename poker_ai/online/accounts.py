@@ -96,12 +96,12 @@ def user_for_token(conn, token):
     if not token:
         return None
     row = conn.execute(
-        "SELECT u.id, u.username, u.display_name, u.is_guest, s.expires_at FROM sessions s"
+        "SELECT u.id, u.username, u.display_name, u.is_guest, u.avatar, s.expires_at FROM sessions s"
         " JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?", (_token_hash(token),)).fetchone()
     if not row or row["expires_at"] < _now().isoformat():
         return None
     return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
-            "is_guest": bool(row["is_guest"])}
+            "is_guest": bool(row["is_guest"]), "avatar": row["avatar"]}
 
 
 def end_session(conn, token):
