@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
-const {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, personajeHTML} = require("../../poker_ai/web/static/sala/personajes.js");
+const {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, orientacion, personajeHTML} = require("../../poker_ai/web/static/sala/personajes.js");
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 const jug = (name, extra = {}) => ({name, stack: 100, ...extra});
@@ -85,4 +85,15 @@ test("el personaje de la mesa es el avatar elegido en el perfil (aunque un bot l
   assert.strictEqual(pjs[0].id, "reina");
   assert.strictEqual(pjs[1].id, "reina");  // Marie sigue siendo la reina: los bots no cambian de personaje
   assert.match(personajeHTML(pjs[2]), /\/sala\/avatares\/tabernero\.webp/);
+});
+
+test("los personajes miran a la mesa: arriba sin girar, abajo dados la vuelta, a la izquierda mirando a la derecha", () => {
+  const rey = PERSONAJES.find(p => p.id === "rey"), dragon = PERSONAJES.find(p => p.id === "dragon"), wyrm = PERSONAJES.find(p => p.id === "wyrm");
+  assert.strictEqual(orientacion(rey, 50, 6).giro, 0);
+  assert.strictEqual(Math.abs(orientacion(rey, 50, 94).giro), 180);
+  assert.strictEqual(orientacion(rey, 5, 50).giro, -90);
+  assert.strictEqual(orientacion(rey, 95, 50).giro, 90);
+  assert.strictEqual(orientacion(dragon, 50, 94).giro, 0);   // el dragón ya mira hacia arriba
+  assert.deepStrictEqual([orientacion(wyrm, 80, 50).giro, orientacion(wyrm, 80, 50).espejo, orientacion(wyrm, 20, 50).espejo], [0, true, false]);
+  assert.strictEqual(orientacion(rey, 50, 94).hacia, 180);  // ya girado, la mesa le queda siempre «abajo»
 });

@@ -626,7 +626,8 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* al lado de su placa (--lado: -1 izquierda, 1 derecha), un poco por detrás */
 .pj { --fx: #ffd76a; position: absolute; width: var(--tam); height: var(--tam);
   left: calc(var(--px) + var(--lado) * (52px + var(--tam) * .4)); top: calc(var(--py) - 6px); margin: calc(var(--tam) / -2) 0 0 calc(var(--tam) / -2);
-  --idle: pj-respira 3.6s ease-in-out infinite; --gana: pj-gana 1.6s ease-out; --pierde: pj-pierde 1.4s ease-in-out; }
+  --idle: pj-respira 3.6s ease-in-out infinite; --gana: pj-gana 1.6s ease-out; --pierde: pj-pierde 1.4s ease-in-out;
+  rotate: var(--giro, 0deg); scale: var(--espejo, 1) 1; }  /* mirando a la mesa, nunca de espaldas */
 .pj-cuerpo { position: absolute; inset: 0; margin: auto; max-height: 100%; transform-origin: 50% 85%;
   filter: drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--idle); animation-delay: calc(var(--i) * -.73s); scale: 1; transition: scale .25s, opacity .25s; }
 .pj-cuerpo img { display: block; width: 100%; height: 100%; user-select: none; }
@@ -750,12 +751,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* ---------- crupier: recoge las cartas retiradas y acepta propinas */
 .recogida { position: absolute; inset: 0; pointer-events: none; }
 /* crupier: sentado en su silla enfrente de ti, tras el borde de la mesa; su placa y la propina, justo delante, en el paño */
-.crupier-silla { --sx: var(--crx, 50%); --sy: calc(var(--cry, 6%) - 3%); --sr: 0deg; }
-.crupier-figura { position: absolute; left: var(--crx, 50%); top: var(--cry, 6%); width: 82px; height: auto; translate: -50% -66%;
+.crupier-figura { position: absolute; left: var(--crx, 50%); top: var(--cry, 6%); width: 96px; height: auto; translate: -50% -60%;
   z-index: 1; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.55)); }
-.crupier { position: absolute; left: var(--crx, 50%); top: calc(var(--cry, 6%) + 30px); translate: -50% 0; z-index: 2;
+.crupier { position: absolute; left: var(--crx, 50%); top: calc(var(--cry, 6%) + 40px); translate: -50% 0; z-index: 2;
   display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-@media (max-width: 640px) { .crupier-figura { width: 58px; } .crupier { top: calc(var(--cry, 6%) + 20px); } }
+@media (max-width: 640px) { .crupier-figura { width: 66px; } .crupier { top: calc(var(--cry, 6%) + 28px); } }
 .crupier-placa { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,236,220,.7); }
 .propina { font: inherit; font-size: 11px; font-weight: 700; color: var(--gold-300); background: rgba(10,15,30,.75);
   border: 1px solid rgba(201,164,92,.55); border-radius: 999px; padding: 2px 9px; min-height: 24px; cursor: pointer; }

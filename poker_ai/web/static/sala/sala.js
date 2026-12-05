@@ -695,11 +695,11 @@ function pintarPersonajes(t, geo) {
       capa.insertAdjacentHTML("beforeend", `<div class="pj" data-asiento="${i}" data-pj="${pj.id}">${personajeHTML(pj)}</div>`);
       el = capa.lastElementChild;
     }
-    const {x, y} = geo[i], d = direccionMesa(x, y);
+    const {x, y} = geo[i], d = orientacion(pj, x, y);
     const lado = ladoPersonaje(x, caja.left + caja.width * x / 100, innerWidth, hueco);
     // arriba, hacia dentro de la mesa, taparía al crupier (pasa en móvil): sin personaje; su placa sigue con el avatar
     if (y < 35 && lado !== (x > 51 ? 1 : -1)) { el.remove(); return; }
-    el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
+    el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--giro:${d.giro}deg;--espejo:${d.espejo ? -1 : 1};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
     if (el.dataset.estado !== estado) { el.className = `pj ${estado}`; el.dataset.estado = estado; }
   });
 }
@@ -932,7 +932,7 @@ function arrancar() {
   if (!quieto) video.play().catch(sinVideo);
   const imagen = src => new Promise(listo => { const i = new Image(); i.onload = i.onerror = listo; i.src = src; });
   const tareas = [mostrar(), document.fonts?.ready,
-    ...["/sala/salon.svg", "/sala/silla.svg", ...PERSONAJES.map(p => `/sala/personajes/${p.id}.webp`)].map(imagen)];
+    ...["/sala/salon.svg", "/sala/silla.svg", "/sala/crupier.webp", ...PERSONAJES.map(p => `/sala/personajes/${p.id}.webp`)].map(imagen)];
   const pintar = hechas => {
     const pct = progresoIntro(hechas, tareas.length);
     barra.style.setProperty("--progreso", `${pct}%`);

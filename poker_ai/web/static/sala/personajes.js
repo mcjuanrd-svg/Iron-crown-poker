@@ -5,17 +5,19 @@
 
 // w/h: tamaño de la imagen; ojos: párpados [x, y, ancho, alto] en % de la imagen; brillo: [x, y, color] que late;
 // nombre: el de los bots que lo llevan (BOT_NAMES en online/tables.py); los dragones no tienen y solo los lleva gente.
+// Se ven desde arriba y miran hacia abajo de la imagen (el dragón, hacia arriba: frente 180); se giran para mirar
+// a la mesa. lateral: de perfil hacia la derecha, solo se refleja. retrato: de frente, no se gira.
 // pavo: el mercader sujeta un muslo de pavo con la mano libre (y golpea la mesa con él cuando pierde).
 const PERSONAJES = [
   {id: "bufon", nombre: "Jon", w: 346, h: 360, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
   {id: "reina", nombre: "Marie", w: 360, h: 322, brillo: [50, 14, "#ffe9a8"]},
   {id: "mercader", nombre: "James", w: 274, h: 360, pavo: true},
   {id: "mago", nombre: "Raymer", w: 360, h: 303, brillo: [92, 12.4, "#a9c1ff"]},
-  {id: "dragon", w: 360, h: 342, brillo: [50, 10, "#ffb347"]},
+  {id: "dragon", w: 360, h: 342, brillo: [50, 10, "#ffb347"], frente: 180},
   {id: "caballero", nombre: "Christian", w: 360, h: 348, brillo: [50, 42, "#ffffff"]},
   {id: "verdugo", nombre: "Joseph", w: 338, h: 360, ojos: [[40.5, 24.4, 2.8, 1.8], [47, 24, 2.8, 1.8]], parpado: "#151515", brillo: [86, 70, "#ffffff"]},
   {id: "rey", nombre: "Riccardo", w: 354, h: 348, ojos: [[46, 39, 3.8, 2], [54, 39, 3.8, 2]], parpado: "#b07a60", brillo: [50, 32, "#fff3b0"]},
-  {id: "wyrm", w: 360, h: 338, ojos: [[59.2, 31.3, 4.4, 3.2]], parpado: "#5a2015", brillo: [66, 52, "#ffb347"]},
+  {id: "wyrm", lateral: true, w: 360, h: 338, ojos: [[59.2, 31.3, 4.4, 3.2]], parpado: "#5a2015", brillo: [66, 52, "#ffb347"]},
 ];
 
 function _hash(s) {
@@ -28,7 +30,7 @@ function _hash(s) {
 // nombre entre los que queden libres. El mismo jugador lleva siempre el mismo y en una mesa no se repiten.
 // Quien eligió avatar en su perfil lleva ese personaje (el mismo que en su placa y en el perfil); el tabernero no tiene
 // versión animada y se sienta con su retrato de perfil.
-const TABERNERO = {id: "tabernero", src: "/sala/avatares/tabernero.webp", w: 300, h: 400};
+const TABERNERO = {id: "tabernero", src: "/sala/avatares/tabernero.webp", w: 300, h: 400, retrato: true};
 function elegido(p) {
   const id = p && !p.empty && !p.bot ? p.cosmetics?.character : null;
   return id ? PERSONAJES.find(pj => pj.id === id) || (id === "tabernero" ? TABERNERO : null) : null;
@@ -69,6 +71,16 @@ function direccionMesa(px, py) {
   return {hacia: norm, alza: norm >= 0 ? norm - 120 : norm + 120};
 }
 
+// Giro del personaje para que mire al centro de la mesa (y no le dé la espalda) y, ya girado, hacia dónde golpea el
+// pavo en su propio marco. espejo: los de perfil se reflejan si la mesa les queda a la izquierda.
+function orientacion(pj, px, py) {
+  const norm = g => ((g + 180) % 360 + 360) % 360 - 180;
+  const d = direccionMesa(px, py);
+  const giro = pj.lateral || pj.retrato ? 0 : norm(d.hacia - 180 + (pj.frente || 0));
+  const hacia = 180 - ((180 - d.hacia + giro) % 360 + 360) % 360;  // en (-180, 180]: abajo es 180, como antes
+  return {giro, espejo: !!pj.lateral && px > 50, hacia, alza: hacia >= 0 ? hacia - 120 : hacia + 120};
+}
+
 // Lado de la placa donde se sienta: hacia fuera de la mesa (izquierda si está arriba o abajo del todo);
 // hacia dentro si fuera no cabe en la pantalla (móvil). x: centro del asiento en px de la ventana.
 function ladoPersonaje(xPct, x, anchoVista, hueco) {
@@ -88,4 +100,4 @@ function personajeHTML(pj) {
     `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${pavo}</span>`;
 }
 
-if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, ladoPersonaje, personajeHTML};
+if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, orientacion, ladoPersonaje, personajeHTML};
