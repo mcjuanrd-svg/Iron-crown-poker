@@ -47,3 +47,46 @@ test("tabla de probabilidades, estado y resultado", () => {
   assert.deepStrictEqual(e, {activo: false, texto: "Próxima tirada: 14:00 (en 1 h 30 min)."});
   assert.match(R.resultadoRueda({chips: 25000}, "es"), /^Has ganado 25\.000 fichas virtuales\.$/);
 });
+
+test("la zona de la rueda no muestra tabla de premios ni probabilidades; la tabla está en Normas y avisos", () => {
+  const fs = require("node:fs");
+  const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
+  const tienda = html.slice(html.indexOf('aria-labelledby="t-rueda"'), html.indexOf('aria-labelledby="t-cosmeticos"'));
+  assert.doesNotMatch(tienda, /<table|probabilidad|rueda-tabla/i);
+  assert.match(tienda, /href="#\/normas"/);
+  const normas = html.slice(html.indexOf('id="view-normas"'));
+  assert.match(normas, /id="rueda-tabla"/);
+  assert.match(normas, /data-i18n="rueda.nota_casillas"/);  // aviso: las casillas iguales no son igual de probables
+});
+
+test("celebración: título según el premio, cifra exacta y fuegos fuera del mensaje", () => {
+  assert.deepStrictEqual([100, 4999, 5000, 99999, 100000, 1000000].map(c => R.nivelPremio(c).nivel),
+                         ["normal", "normal", "grande", "grande", "enorme", "millon"]);
+  const html = R.celebracionPremioHTML({chips: 25000}, "es");
+  assert.match(html, /¡Gran premio!/);
+  assert.match(html, /Has ganado/);
+  assert.match(html, /data-cifra="25000">25\.000</);
+  assert.match(html, /fichas virtuales/);
+  assert.doesNotMatch(html, /[€$£]/);
+  assert.strictEqual((html.match(/class="premio-fuego/g) || []).length, R.nivelPremio(25000).fuegos);
+  assert.match(R.celebracionPremioHTML({chips: 1000000}, "es"), /¡EL MILLÓN!/);
+  for (const f of R.posicionesFuegos(16)) {  // la tarjeta ocupa el centro: ningún fuego cae encima del texto
+    assert.ok(Math.hypot(f.x - 50, (f.y - 50) / .9) >= 37, JSON.stringify(f));
+    assert.ok(f.x >= 0 && f.x <= 100 && f.y >= 0 && f.y <= 100);
+  }
+});
+
+test("la cifra sube desde 0 y acaba siempre en el premio exacto", () => {
+  assert.strictEqual(R.cifraEnCurso(25000, 0), 0);
+  assert.ok(R.cifraEnCurso(25000, .5) > 12500 && R.cifraEnCurso(25000, .5) < 25000);
+  assert.strictEqual(R.cifraEnCurso(25000, 1), 25000);
+  assert.strictEqual(R.cifraEnCurso(1000000, 7), 1000000);
+});
+
+test("la fanfarria del premio nunca suena más fuerte que el volumen elegido", () => {
+  const A = require(path.join(SALA, "allin.js"));
+  for (let t = 0; t < 3; t += .01) {
+    const suma = A.FANFARRIA_PREMIO.filter(([, ini, dur]) => t >= ini && t < ini + dur).reduce((s, n) => s + (n[3] ?? 1), 0);
+    assert.ok(suma <= 1 + 1e-9, `a los ${t.toFixed(2)} s suman ${suma}`);
+  }
+});

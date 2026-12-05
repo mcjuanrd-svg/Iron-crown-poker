@@ -215,7 +215,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* reacciones y eventos lado a lado, con la misma altura; en el móvil, una debajo de otra */
 .mesa-paneles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: stretch; }
 .registro { padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); color: var(--text-2); min-width: 0; }
-.registro summary, .rueda-probabilidades summary { cursor: pointer; color: var(--gold-300); padding: 8px 0; }
+.registro summary { cursor: pointer; color: var(--gold-300); padding: 8px 0; }
 .registro summary { padding: 0 0 4px; font-size: 14px; font-weight: 600; }
 .registro ol { font-size: 12px; padding-left: 20px; margin: 0; max-height: 132px; overflow-y: auto; }
 .banner-resultado { margin-right: auto; font-weight: 600; }
@@ -480,6 +480,55 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .rueda-resultado { font-family: var(--serif); font-size: 20px; color: var(--gold-bright); min-height: 1.4em; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .rueda { transition: none; } }
 
+/* ---------- celebración del premio: rayos dorados y fuegos de fondo, mensaje grande delante (dura 5,2 s, igual que DURACION_PREMIO) */
+.rueda-caja { position: relative; overflow: hidden; }
+.rueda-botones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.premio-capa { position: absolute; inset: 0; z-index: 3; pointer-events: none; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, rgba(10,15,30,.55), rgba(6,10,22,.9) 75%);
+  animation: premio-entra .35s ease-out both, premio-sale .6s ease-in 4.6s forwards; }
+.premio-rayos { position: absolute; left: 50%; top: 50%; width: 1100px; height: 1100px; margin: -550px 0 0 -550px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(245,215,122,.17) 0 9deg, transparent 9deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 45%); mask-image: radial-gradient(circle, #000 8%, transparent 45%);
+  animation: premio-giro 14s linear infinite; }
+.premio-fuego { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; opacity: 0; --c1: var(--gold-bright); --c2: #fff8dc;
+  background:
+    radial-gradient(circle at 50% 6%, var(--c1) 0 3px, transparent 4.5px), radial-gradient(circle at 50% 94%, var(--c1) 0 3px, transparent 4.5px),
+    radial-gradient(circle at 6% 50%, var(--c2) 0 3px, transparent 4.5px), radial-gradient(circle at 94% 50%, var(--c2) 0 3px, transparent 4.5px),
+    radial-gradient(circle at 18% 18%, var(--c1) 0 2.5px, transparent 4px), radial-gradient(circle at 82% 82%, var(--c1) 0 2.5px, transparent 4px),
+    radial-gradient(circle at 82% 18%, var(--c2) 0 2.5px, transparent 4px), radial-gradient(circle at 18% 82%, var(--c2) 0 2.5px, transparent 4px),
+    radial-gradient(circle, rgba(255,240,200,.6) 0 4px, transparent 16px);
+  animation: premio-fuego 1.6s ease-out infinite; }
+.premio-fuego.tono-1 { --c1: #3fc58a; --c2: var(--gold-bright); }
+.premio-fuego.tono-2 { --c1: #ef6b5e; --c2: #fff8dc; }
+.premio-fuego.tono-3 { --c1: #7fb4ff; --c2: var(--gold-300); }
+.premio-tarjeta { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: calc(100% - 24px);
+  padding: 18px 34px 20px; border-radius: 20px; text-align: center; background: linear-gradient(180deg, rgba(24,17,5,.96), rgba(44,31,9,.96));
+  border: 2px solid var(--gold-300); box-shadow: 0 0 0 4px rgba(201,164,92,.25), 0 0 34px rgba(243,210,122,.55), 0 12px 40px rgba(0,0,0,.6);
+  animation: premio-salto .7s cubic-bezier(.2,1.6,.4,1) both; }
+.premio-titulo { font-family: var(--serif); font-size: clamp(26px, 5vw, 40px); letter-spacing: .05em; color: var(--gold-bright);
+  text-shadow: 0 0 14px rgba(245,215,122,.75); animation: premio-brillo 1.1s ease-in-out .7s infinite alternate; }
+.premio-ganado { font-size: 15px; color: var(--text); margin-top: 2px; }
+.premio-cifra { font-family: var(--serif); font-weight: 700; font-size: clamp(36px, 7vw, 58px); line-height: 1.1; color: #fff8dc;
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #7a5a1c, 0 0 18px rgba(245,215,122,.6); }
+.premio-fichas { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-300); }
+.premio-grande, .premio-enorme { border-width: 3px; }
+.premio-millon { border-width: 3px; background: linear-gradient(180deg, rgba(58,40,8,.97), rgba(24,17,5,.97)); }
+.premio-millon .premio-titulo { font-size: clamp(32px, 6.5vw, 54px); letter-spacing: .08em; }
+@keyframes premio-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes premio-sale { to { opacity: 0; } }
+@keyframes premio-giro { to { transform: rotate(360deg); } }
+@keyframes premio-fuego { 0% { opacity: 0; transform: scale(.15); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
+@keyframes premio-salto { 0% { opacity: 0; transform: scale(.4) rotate(-4deg); } 100% { opacity: 1; transform: none; } }
+@keyframes premio-brillo { to { text-shadow: 0 0 24px rgba(255,236,170,1), 0 0 4px #fff; } }
+@media (max-width: 640px) {
+  .premio-tarjeta { padding: 14px 18px 16px; }
+  .premio-fuego { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+}
+@media (prefers-reduced-motion: reduce) {  /* sin movimiento: el mensaje aparece quieto, sin rayos ni fuegos */
+  .premio-capa, .premio-tarjeta, .premio-titulo { animation: none; }
+  .premio-rayos, .premio-fuego { display: none; }
+}
+
 /* ---------- una sola experiencia: recompensas, barra de la mesa en móvil y tamaños táctiles */
 .insignia-virtual { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
   color: var(--gold-300); background: rgba(10,15,30,.7); border: 1px solid var(--panel-line); border-radius: 99px; padding: 3px 10px; }
@@ -509,7 +558,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .mesa-vista .mesa-info strong { display: inline; font-size: 14px; margin-right: 4px; }
   .btn, .btn.small { min-height: 44px; }
   input[type=range], select, .chat-cabecera select, input[type=number] { min-height: 44px; }
-  .registro summary, .rueda-probabilidades summary { padding: 12px 0; }
+  .registro summary { padding: 12px 0; }
   .rueda-caja { justify-content: center; }
   .rueda-lado { align-items: stretch; }
 }

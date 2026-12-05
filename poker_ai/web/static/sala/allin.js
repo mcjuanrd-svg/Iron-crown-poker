@@ -32,11 +32,16 @@ function ganancia(s) { return s.silencio ? 0 : VOLUMEN_MAX * s.volumen / 100; }
 // Fanfarria de trompeta: tresillo y acorde final (sol-do-mi-sol). [hz, inicio s, duración s]
 const FANFARRIA = [[392, 0, .11], [392, .13, .11], [392, .26, .11], [523.25, .4, .22], [659.25, .64, .2], [783.99, .86, .5]];
 
+// Fanfarria triunfal del premio de la rueda: llamada, subida y acorde final do-mi-sol-do. [hz, inicio s, duración s, volumen]
+// En el acorde suenan tres notas a la vez: sus volúmenes suman 1 para no pasar del volumen elegido.
+const FANFARRIA_PREMIO = [[392, 0, .12], [392, .14, .12], [392, .28, .12], [523.25, .42, .34], [466.16, .8, .12], [523.25, .94, .12],
+  [587.33, 1.08, .12], [659.25, 1.22, .3], [783.99, 1.56, .18], [1046.5, 1.78, .9, .4], [659.25, 1.78, .9, .3], [783.99, 1.78, .9, .3]];
+
 function anuncioAllIn(h) { return tr("allin.anuncio", {nombre: h.name, fichas: h.chips}); }
 
 // ------------------------------------------------------------ navegador (sonido y efecto)
 let audioCtx = null;
-function tocarFanfarria(s) {
+function tocarFanfarria(s, notas = FANFARRIA) {
   const g = ganancia(s);
   if (!g || typeof AudioContext === "undefined") return;
   audioCtx = audioCtx || new AudioContext();
@@ -48,13 +53,13 @@ function tocarFanfarria(s) {
   filtro.type = "lowpass";
   filtro.frequency.value = 2200;
   filtro.connect(master).connect(audioCtx.destination);
-  for (const [hz, ini, dur] of FANFARRIA) {
+  for (const [hz, ini, dur, vol = 1] of notas) {
     const osc = audioCtx.createOscillator(), env = audioCtx.createGain();
     osc.type = "sawtooth";
     osc.frequency.value = hz;
     env.gain.setValueAtTime(0, t0 + ini);
-    env.gain.linearRampToValueAtTime(1, t0 + ini + .025);
-    env.gain.setValueAtTime(.8, t0 + ini + dur * .6);
+    env.gain.linearRampToValueAtTime(vol, t0 + ini + .025);
+    env.gain.setValueAtTime(.8 * vol, t0 + ini + dur * .6);
     env.gain.linearRampToValueAtTime(0, t0 + ini + dur);
     osc.connect(env).connect(filtro);
     osc.start(t0 + ini);
@@ -90,5 +95,5 @@ function efectoAllInHTML(h) {
   return `<div class="allin-capa" aria-hidden="true"><div class="allin-rotulo"><strong>${_escAllIn(tr("allin.rotulo"))}</strong><span>${_escAllIn(h.name)}</span></div>${fuegos}</div>`;
 }
 
-if (typeof module !== "undefined") module.exports = {DURACION_ALLIN, VOLUMEN_MAX, SONIDO_DEFECTO, FANFARRIA, nuevosAllIn,
+if (typeof module !== "undefined") module.exports = {DURACION_ALLIN, VOLUMEN_MAX, SONIDO_DEFECTO, FANFARRIA, FANFARRIA_PREMIO, nuevosAllIn,
   leerSonido, ganancia, anuncioAllIn, efectoAllInHTML};

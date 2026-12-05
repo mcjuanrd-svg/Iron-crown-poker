@@ -173,15 +173,15 @@
         <div class="rueda-lado">
           <span class="insignia-virtual" data-i18n="fichas.insignia">Fichas virtuales · sin valor monetario</span>
           <p class="aviso-ia" data-i18n="rueda.aviso"></p>
-          <button type="button" class="btn gold" id="rueda-girar" data-i18n="rueda.girar">Girar la rueda</button>
+          <div class="rueda-botones">
+            <button type="button" class="btn gold" id="rueda-girar" data-i18n="rueda.girar">Girar la rueda</button>
+            <button type="button" class="btn ghost small" id="rueda-sonido" aria-pressed="false"></button>
+          </div>
           <p class="rueda-resultado" id="rueda-resultado" role="status" aria-live="polite"></p>
           <p class="nota" id="rueda-estado"></p>
-          <details class="rueda-probabilidades">
-            <summary data-i18n="rueda.probabilidades">Premios y probabilidades</summary>
-            <p class="nota" data-i18n="rueda.nota_casillas"></p>
-            <table class="movimientos" id="rueda-tabla"></table>
-          </details>
+          <p class="nota"><a href="#/normas" data-i18n="rueda.como_funciona">Cómo funciona la rueda</a></p>
         </div>
+        <div class="premio-capa" id="premio-capa" aria-hidden="true" hidden></div><!-- el premio se anuncia en #rueda-resultado -->
       </div>
     </section>
     <section aria-labelledby="t-cosmeticos">
@@ -260,6 +260,9 @@
     <h2 class="seccion-titulo">Fichas virtuales</h2>
     <p>Las fichas <strong>no tienen valor</strong>: no se pueden canjear por dinero ni por premios, no se pueden retirar y no se pueden
       transferir a otras personas. Los premios de Sit &amp; Go también son fichas virtuales. Puedes conseguir fichas gratis cada día en la Tienda.</p>
+    <h2 class="seccion-titulo" data-i18n="rueda.probabilidades">Rueda de premios: premios y probabilidades</h2>
+    <p data-i18n="rueda.nota_casillas"></p>
+    <table class="movimientos normas-rueda" id="rueda-tabla"></table>
     <h2 class="seccion-titulo">Edad</h2>
     <p>Reyes Poker es solo para mayores de 18 años.</p>
     <h2 class="seccion-titulo">Normas de conducta</h2>

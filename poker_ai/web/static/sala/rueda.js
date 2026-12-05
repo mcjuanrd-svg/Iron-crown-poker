@@ -58,5 +58,44 @@ function resultadoRueda(spin, idioma = "es") {
   return tr("rueda.premio", {fichas: new Intl.NumberFormat(idioma).format(spin.chips)});
 }
 
+// ------------------------------------------------------------ celebración del premio
+const DURACION_PREMIO = 5200;  // ms; igual que las animaciones «premio-*» de sala.css
+
+// Cuanto mayor el premio, más fiesta: título y número de fuegos de fondo.
+function nivelPremio(chips) {
+  if (chips >= 1e6) return {nivel: "millon", titulo: "rueda.el_millon", fuegos: 16};
+  if (chips >= 1e5) return {nivel: "enorme", titulo: "rueda.premio_enorme", fuegos: 14};
+  if (chips >= 5000) return {nivel: "grande", titulo: "rueda.gran_premio", fuegos: 11};
+  return {nivel: "normal", titulo: "rueda.enhorabuena", fuegos: 8};
+}
+
+// Fuegos repartidos alrededor del mensaje, nunca encima del centro (el mensaje debe leerse siempre).
+function posicionesFuegos(n) {
+  return Array.from({length: n}, (_, i) => {
+    const a = i * 2 * Math.PI / n + (i % 2 ? .35 : 0);
+    const r = i % 2 ? 44 : 38;  // % desde el centro: fuera de la tarjeta, que ocupa el ~30 % central
+    return {x: +(50 + r * Math.cos(a)).toFixed(1), y: +(50 + r * Math.sin(a) * .9).toFixed(1), retraso: +((i * .37) % 1.6).toFixed(2)};
+  });
+}
+
+function celebracionPremioHTML(spin, idioma = "es") {
+  const p = nivelPremio(spin.chips);
+  const fuegos = posicionesFuegos(p.fuegos).map((f, i) =>
+    `<span class="premio-fuego tono-${i % 4}" style="left:${f.x}%;top:${f.y}%;animation-delay:${f.retraso}s"></span>`).join("");
+  return `<div class="premio-rayos"></div>${fuegos}
+    <div class="premio-tarjeta premio-${p.nivel}">
+      <strong class="premio-titulo">${tr(p.titulo)}</strong>
+      <span class="premio-ganado">${tr("rueda.has_ganado")}</span>
+      <span class="premio-cifra" data-cifra="${spin.chips}">${new Intl.NumberFormat(idioma).format(spin.chips)}</span>
+      <span class="premio-fichas">${tr("rueda.fichas_virtuales")}</span>
+    </div>`;
+}
+
+// Cifra que sube de 0 al premio (t de 0 a 1, con frenada al final); la cifra final siempre es la exacta.
+function cifraEnCurso(chips, t) {
+  if (t >= 1) return chips;
+  return Math.round(chips * (1 - (1 - Math.max(0, t)) ** 3));
+}
+
 if (typeof module !== "undefined") module.exports = {VUELTAS_RUEDA, etiquetaPremio, anguloFinal, casillaEnPuntero, ruedaSVG,
-  tablaProbabilidades, estadoRueda, resultadoRueda};
+  tablaProbabilidades, estadoRueda, resultadoRueda, DURACION_PREMIO, nivelPremio, posicionesFuegos, celebracionPremioHTML, cifraEnCurso};

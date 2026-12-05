@@ -73,7 +73,12 @@ async function mostrar() {
   if (ruta !== "#/mesa") cerrarSocket();
   if (ruta === "#/entrar") { $("#view-entrar").hidden = false; return; }
   if (ruta === "#/mesa") { $("#view-mesa").hidden = false; return abrirMesa(); }
-  if (ruta === "#/normas") { $("#view-normas").hidden = false; $("#view-normas a").href = YO ? "#/lobby" : "#/entrar"; return; }
+  if (ruta === "#/normas") {
+    $("#view-normas").hidden = false;
+    $("#view-normas a").href = YO ? "#/lobby" : "#/entrar";
+    if (YO) api("/api/wheel").then(w => { $("#rueda-tabla").innerHTML = tablaProbabilidades(w.odds, IDIOMA); }).catch(() => {});
+    return;
+  }
   if (ruta.startsWith("#/tienda")) { $("#view-tienda").hidden = false; return cargarTienda(); }
   $("#view-lobby").hidden = false;
   return cargarLobby();
@@ -185,7 +190,7 @@ let RUEDA = null, anguloRueda = 0, tiradaPendiente = null;
 async function cargarRueda(girando = false) {
   try { RUEDA = await api("/api/wheel"); } catch (err) { aviso(`No se pudo cargar la rueda: ${err.message}`); return; }
   if (!$("#rueda svg")) $("#rueda").innerHTML = ruedaSVG(RUEDA.segments, IDIOMA);
-  $("#rueda-tabla").innerHTML = tablaProbabilidades(RUEDA.odds, IDIOMA);
+  $("#rueda-tabla").innerHTML = tablaProbabilidades(RUEDA.odds, IDIOMA);  // en «Normas y avisos», no junto a la rueda
   const e = estadoRueda(RUEDA);
   $("#rueda-girar").disabled = girando || !e.activo;
   $("#rueda-girar").classList.toggle("rueda-girar-listo", !girando && e.activo);
@@ -211,6 +216,7 @@ $("#rueda-girar").addEventListener("click", async () => {
   anguloRueda = anguloFinal(r.spin.segment, RUEDA.segments.length, anguloRueda);  // la casilla la dice el servidor
   const terminar = () => {
     resaltar($("#rueda-resultado"), resultadoRueda(r.spin, IDIOMA));
+    celebrarPremio(r.spin);  // solo aquí: cuando el premio ya se anuncia
     boton.textContent = tr("rueda.girar");
     cargarYo();
     cargarRueda();
@@ -220,6 +226,31 @@ $("#rueda-girar").addEventListener("click", async () => {
   if (reducido) terminar();
   else rueda.addEventListener("transitionend", terminar, {once: true});
 });
+
+// Celebración del premio: mensaje grande, fanfarria y fuegos de fondo durante unos segundos. No tapa controles
+// (no recibe clics) y el texto accesible es el de #rueda-resultado. Sin movimiento: el mensaje aparece quieto.
+let premioTimer = null;
+function celebrarPremio(spin) {
+  const capa = $("#premio-capa");
+  clearTimeout(premioTimer);
+  capa.innerHTML = celebracionPremioHTML(spin, IDIOMA);
+  capa.hidden = false;
+  tocarFanfarria(sonido, FANFARRIA_PREMIO);
+  const cifra = capa.querySelector(".premio-cifra"), num = new Intl.NumberFormat(IDIOMA);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const t0 = performance.now();
+    const paso = ahora => {
+      if (capa.hidden || !capa.contains(cifra)) return;
+      const t = (ahora - t0) / 1400;
+      cifra.textContent = num.format(cifraEnCurso(spin.chips, t));
+      if (t < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+    // si el navegador frena los fotogramas (pestaña en segundo plano), la cifra exacta llega igualmente
+    setTimeout(() => { if (capa.contains(cifra)) cifra.textContent = num.format(spin.chips); }, 1500);
+  }
+  premioTimer = setTimeout(() => { capa.hidden = true; capa.innerHTML = ""; }, DURACION_PREMIO);
+}
 
 $("#t-diario").addEventListener("click", async () => {
   $("#t-diario").disabled = true;  // evita el doble clic; el servidor tampoco acreditaría dos veces
@@ -518,9 +549,13 @@ function pintarSonido() {
   b.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> <span class="sonido-texto">${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}</span>`;
   $("#sonido-volumen").value = sonido.volumen;
   $("#sonido-volumen").disabled = sonido.silencio;
+  const r = $("#rueda-sonido");  // el mismo ajuste, junto a la rueda (en la tienda no está la barra de la mesa)
+  r.setAttribute("aria-pressed", String(sonido.silencio));
+  r.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
 }
 function guardarSonido() { localStorage.setItem("rp_sonido", JSON.stringify(sonido)); pintarSonido(); }
 $("#sonido-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
+$("#rueda-sonido").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
 $("#sonido-volumen").addEventListener("input", e => { sonido.volumen = +e.target.value; guardarSonido(); });
 $("#sonido-volumen").addEventListener("change", () => tocarFanfarria(sonido));  // al soltar: se oye el nivel elegido
 pintarSonido();
