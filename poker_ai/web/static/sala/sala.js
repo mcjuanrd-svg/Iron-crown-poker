@@ -515,8 +515,8 @@ function pintarMesa(t) {
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa">${avatar(p.cosmetics, p.bot)}
-        <div class="n">${esc(p.name)}</div>${p.bot ? `<span class="bot-esquina">bot</span>` : ""}
-        ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
+        <div class="n">${esc(p.name)}</div>
+        ${p.bot ? `<div class="estilo"><span class="bot-marca">bot</span> · ${esc(p.style)}</div>` : ""}
         <div class="s">${fmt(p.stack)}${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div></div>
       ${p.hero ? medidorManoHTML(t.hand_meter) : ""}
       <div class="ultima">${nota}</div>
