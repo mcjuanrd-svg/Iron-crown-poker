@@ -13,7 +13,8 @@ ap.add_argument("--port", type=int, default=8080)
 ap.add_argument("--db", default=None, help="base de datos de la sala (por defecto data/online.db)")
 args = ap.parse_args()
 settings = Settings(turn_seconds=float(os.environ.get("POKER_TURN_SECONDS", 10)),
-                    sitgo_fill_seconds=float(os.environ.get("POKER_SITGO_FILL_SECONDS", 20)))
+                    sitgo_fill_seconds=float(os.environ.get("POKER_SITGO_FILL_SECONDS", 20)),
+                    big_pot_bb=float(os.environ.get("POKER_BIG_POT_BB", 25)))
 print(f"Reyes Poker online en http://{args.host}:{args.port}/sala/  (Ctrl+C para salir)")
 # Detrás de un proxy inverso, la IP real llega en X-Forwarded-For; solo se acepta del proxy indicado.
 # Sin esto todas las personas compartirían la IP del proxy (límite de cuentas y anticolusión dejarían de servir).

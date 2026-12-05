@@ -740,10 +740,126 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   40% { transform: scale(1.14) translateX(-2px); } 50% { transform: scale(1.12) translateX(2px); } 70% { transform: scale(1.08); } }
 @keyframes wyrm-pierde { 0%, 100% { transform: none; } 40% { transform: rotate(4deg) translateY(3px) scale(.95); } }
 
+/* ---------- reacción grande (bote grande, mano fuerte o mucho perdido; lo decide el servidor): un gesto propio de cada
+   personaje y un efecto que nace de su corona, hacha, báculo o boca (.pj-reac.g al ganar, .pj-reac.p al perder).
+   Breve (≤ 2 s, cabe en la pausa entre manos) y por detrás de placas, cartas y fichas, como el personaje. */
+.pj.gana.grande .pj-cuerpo { animation: var(--gana-g, var(--gana)), var(--idle) 2.2s; }
+.pj.pierde.grande .pj-cuerpo { animation: var(--pierde-g, var(--pierde)), var(--idle) 2.2s; }
+.pj-reac { position: absolute; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0; pointer-events: none; }
+/* destello: corona, hacha, yelmo, pluma o muslo que brillan un instante */
+.pj-reac.g { mix-blend-mode: screen;
+  background: linear-gradient(transparent 47%, #fff 50%, transparent 53%), linear-gradient(90deg, transparent 47%, #fff 50%, transparent 53%),
+    radial-gradient(closest-side, #fff, var(--fx) 35%, transparent 75%); }
+.pj.gana.grande .pj-reac.g { animation: fx-destello 1.5s ease-out .35s backwards; }
+/* humo o resoplido: el aliento que se escapa al perder */
+.pj-reac.p { width: 26%; background: radial-gradient(closest-side, rgba(205,205,215,.8), rgba(150,150,160,.35) 60%, transparent); }
+.pj.pierde.grande .pj-reac.p { animation: fx-humo 1.8s ease-out .3s backwards; }
+/* el brillo propio (corona, báculo, brasas) se aviva al ganar y se apaga al perder */
+.pj.gana.grande .pj-brillo { animation: fx-aviva 1.8s ease-out; }
+.pj.pierde.grande .pj-brillo { animation: fx-apaga 2s ease-in-out; }
+
+/* reina: alza el mentón con aplomo y un leve gesto; al perder, baja la barbilla y mira las fichas, contenida */
+.pj[data-pj="reina"] { --gana-g: reina-gana-g 1.9s ease-out; --pierde-g: reina-pierde-g 1.9s ease-in-out; }
+@keyframes reina-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.07); } 55% { transform: translateY(-5px) scale(1.07) rotate(-2.5deg); }
+  70% { transform: translateY(-4px) scale(1.06) rotate(2deg); } }
+@keyframes reina-pierde-g { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(3px) scale(.97); } 45% { transform: translateY(3px) scale(.97) rotate(-2deg); } }
+/* verdugo (Riccardo): asiente y se carga el hacha al hombro, el filo destella; al perder entorna los ojos, baja el hacha
+   y una sombra le pasa por encima */
+.pj[data-pj="verdugo"] { --gana-g: verdugo-gana-g 1.8s ease-in-out; --pierde-g: verdugo-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="verdugo"].pierde.grande .pj-ojo { animation: ojo-entorna 1.9s ease-in-out; }
+@keyframes verdugo-gana-g { 0%, 100% { transform: none; } 20% { transform: scale(1.03, .97); } 35% { transform: scale(1.04); }
+  60%, 80% { transform: translateY(-3px) rotate(-6deg) scale(1.05); } }
+@keyframes verdugo-pierde-g { 0%, 100% { transform: none; }
+  30% { transform: translateY(2px) rotate(3deg) scale(.98); filter: brightness(.5) drop-shadow(0 6px 5px rgba(0,0,0,.65)); }
+  70% { transform: translateY(2px) rotate(3deg) scale(.98); filter: brightness(.85) drop-shadow(0 6px 5px rgba(0,0,0,.65)); } }
+@keyframes ojo-entorna { 0%, 100% { transform: scaleY(0); } 20%, 75% { transform: scaleY(.55); } }
+/* caballero: se yergue y saluda, el yelmo destella; al perder agacha la cabeza y se da dos golpes en el peto */
+.pj[data-pj="caballero"] { --gana-g: caballero-gana-g 1.7s ease-out; --pierde-g: caballero-pierde-g 1.7s ease-in-out; }
+.pj[data-pj="caballero"] .pj-reac.p { width: 30%; background: radial-gradient(closest-side, transparent 48%, rgba(255,255,255,.9) 58%, transparent 72%); mix-blend-mode: screen; }
+.pj[data-pj="caballero"].pierde.grande .pj-reac.p { animation: fx-anillo .45s ease-out .45s 2 backwards; }
+@keyframes caballero-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) scale(1.06, 1.1); } 50% { transform: translateY(-4px) scale(1.06, 1.1) rotate(-4deg); }
+  60%, 80% { transform: translateY(-4px) scale(1.06, 1.1); } }
+@keyframes caballero-pierde-g { 0%, 100% { transform: none; } 20%, 85% { transform: translateY(3px) scale(.96); }
+  30%, 55% { transform: translateY(4px) scale(.955, .95); } 42%, 68% { transform: translateY(3px) scale(.96); } }
+/* bufón (James): lanza una ficha que da una vuelta en el aire y hace una reverencia; al perder, mueca y encogimiento
+   de hombros, con un suspiro */
+.pj[data-pj="bufon"] { --gana-g: bufon-gana-g 1.9s ease-in-out; --pierde-g: bufon-pierde-g 1.8s ease-in-out; }
+.pj[data-pj="bufon"] .pj-reac.g { width: 15%; mix-blend-mode: normal; box-shadow: 0 1px 2px rgba(0,0,0,.6);
+  background: radial-gradient(circle, #ffe08a 0 38%, #8a6a2a 40% 45%, #f3d27a 47% 62%, #fff4c4 64% 70%, #b8892e 72%); }
+.pj[data-pj="bufon"].gana.grande .pj-reac.g { animation: fx-ficha 1.1s ease-in-out .1s backwards; }
+@keyframes bufon-gana-g { 0%, 100% { transform: none; } 15%, 55% { transform: rotate(-3deg) translateY(-2px); }
+  70% { transform: translateY(3px) scale(1.02, .9); } 82% { transform: translateY(2px) scale(1.01, .93); } }
+@keyframes bufon-pierde-g { 0%, 100% { transform: none; } 20% { transform: scale(1.04, .94) rotate(-6deg); } 40% { transform: scale(.98, 1.05) rotate(5deg); }
+  60% { transform: scale(1.04, .94) rotate(-4deg); } 80% { transform: translateY(2px) scale(.97); } }
+/* mosquetero (Jon): se quita el sombrero con estilo y la pluma destella; al perder se toca el ala, resopla y mira el bote */
+.pj[data-pj="mercader"] { --gana-g: mercader-gana-g 1.7s ease-out; --pierde-g: mercader-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="mercader"].pierde.grande .pj-pavo, .pj[data-pj="mercader"].pierde.grande .pj-golpe { animation: none; }  /* aquí no golpea con el pavo */
+@keyframes mercader-gana-g { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-8deg) scale(1.04); } 45% { transform: translateY(-3px) rotate(6deg) scale(1.05); }
+  65% { transform: translateY(2px) scale(1.02, .94); } }
+@keyframes mercader-pierde-g { 0%, 100% { transform: none; } 25% { transform: rotate(-4deg) scale(1.03); } 45% { transform: scale(1.04, 1.03); }
+  70%, 88% { transform: translateY(3px) scale(.96); } }
+/* mago: alza el báculo y un remolino de chispas lo rodea; al perder el báculo se apaga, se encoge y sale un hilo de humo */
+.pj[data-pj="mago"] { --gana-g: mago-gana-g 1.9s ease-in-out; --pierde-g: mago-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="mago"] .pj-reac.g { width: 46%; background: repeating-conic-gradient(#e6eeff 0 7deg, transparent 7deg 30deg);
+  mask: radial-gradient(closest-side, transparent 52%, #000 58% 76%, transparent 82%); }
+.pj[data-pj="mago"].gana.grande .pj-reac.g { animation: fx-remolino 1.6s ease-out .25s backwards; }
+@keyframes mago-gana-g { 0%, 100% { transform: none; } 30%, 70% { transform: translateY(-7px) rotate(-5deg) scale(1.06); } }
+@keyframes mago-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: translateY(4px) scale(.93); } }
+/* rey (Joseph): sonrisa satisfecha y saludo real, la corona destella; al perder suspira, baja la mirada y la corona se apaga */
+.pj[data-pj="rey"] { --gana-g: rey-gana-g 1.9s ease-out; --pierde-g: rey-pierde-g 2s ease-in-out; }
+@keyframes rey-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) scale(1.08); } 50% { transform: translateY(-4px) scale(1.08) rotate(-2deg); }
+  70% { transform: translateY(-3px) scale(1.07) rotate(1.5deg); } }
+@keyframes rey-pierde-g { 0%, 100% { transform: none; } 25% { transform: scale(1.03, 1.04); } 55%, 85% { transform: translateY(3px) scale(.96) rotate(2deg); } }
+/* dragones: SOLO en una victoria grande escupen una llamarada corta y barren con la cola; al perder se les apagan las
+   brasas, resoplan humo y encogen la cola */
+.pj[data-pj="dragon"] { --gana-g: dragon-gana-g 1.8s ease-in-out; --pierde-g: dragon-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="wyrm"] { --gana-g: wyrm-gana-g 1.8s ease-in-out; --pierde-g: wyrm-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="dragon"] .pj-reac.g, .pj[data-pj="wyrm"] .pj-reac.g { aspect-ratio: auto; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse 50% 60% at 50% 100%, #fff7d0, #ffc14d 30%, #ff6a1f 60%, transparent 76%); }
+.pj[data-pj="dragon"] .pj-reac.g { width: 30%; height: 46%; translate: -50% -100%; transform-origin: 50% 100%; }
+.pj[data-pj="wyrm"] .pj-reac.g { width: 46%; height: 30%; translate: 0 -50%; transform-origin: 0 50%; border-radius: 30% 70% 70% 30% / 45% 50% 50% 45%;
+  background: radial-gradient(ellipse 60% 50% at 0 50%, #fff7d0, #ffc14d 30%, #ff6a1f 60%, transparent 76%); }
+.pj[data-pj="dragon"].gana.grande .pj-reac.g { animation: fx-fuego 1.3s ease-out .3s backwards; }
+.pj[data-pj="wyrm"].gana.grande .pj-reac.g { animation: fx-fuego-lado 1.3s ease-out .3s backwards; }
+@keyframes dragon-gana-g { 0%, 100% { transform: none; } 15% { transform: scale(1.1, .96); } 40% { transform: scale(1.08) rotate(-7deg); }
+  60% { transform: scale(1.08) rotate(7deg); } 80% { transform: scale(1.04) rotate(-2deg); } }
+@keyframes dragon-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: translateY(3px) scale(.92, .88) rotate(-2deg); } }
+@keyframes wyrm-gana-g { 0%, 100% { transform: none; } 20% { transform: rotate(-5deg) scale(1.04); } 40% { transform: translateX(3px) scale(1.1); }
+  65% { transform: translateX(1px) scale(1.08) rotate(3deg); } }
+@keyframes wyrm-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: rotate(5deg) translateY(3px) scale(.93); } }
+/* tabernero (retrato con el muslo de pavo): alza el muslo como en un brindis y le brillan los ojos; al perder da un
+   golpe cómico con él en la mesa y vuelve a acomodarse */
+.pj[data-pj="tabernero"] { --gana-g: tabernero-gana-g 1.8s ease-out; --pierde-g: tabernero-pierde-g 1.7s cubic-bezier(.5,0,.3,1); --fx: #ffd27a; }
+.pj[data-pj="tabernero"] .pj-reac.p { width: 60%; mix-blend-mode: screen; background: radial-gradient(closest-side, rgba(255,236,190,.95), rgba(255,200,120,.4) 55%, transparent); }
+.pj[data-pj="tabernero"].pierde.grande .pj-reac.p { animation: pj-golpe .6s ease-out .5s backwards; }
+@keyframes tabernero-gana-g { 0%, 100% { transform: none; } 30%, 70% { transform: translateY(-7px) scale(1.06);
+  filter: brightness(1.18) drop-shadow(0 0 8px var(--fx)) drop-shadow(0 6px 5px rgba(0,0,0,.65)); } }
+@keyframes tabernero-pierde-g { 0%, 100% { transform: none; } 25% { transform: translateY(-4px) rotate(-3deg); } 34% { transform: translateY(4px) scale(1.03, .95); }
+  42% { transform: translateY(3px) rotate(1deg) scale(1.02, .97); } 70% { transform: translateY(1px); } }
+
+@keyframes fx-destello { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1) rotate(45deg); } 100% { opacity: 0; transform: scale(.6) rotate(90deg); } }
+@keyframes fx-humo { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(10%, -40%) scale(1.6); } }
+@keyframes fx-aviva { 0%, 100% { opacity: .5; transform: scale(1); } 30% { opacity: 1; transform: scale(1.7); } }
+@keyframes fx-apaga { 0%, 100% { opacity: .5; } 30%, 75% { opacity: 0; transform: scale(.6); } }
+@keyframes fx-anillo { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
+@keyframes fx-ficha { 0% { opacity: 1; transform: none; } 25% { transform: translateY(-110%) scaleX(-1); } 50% { transform: translateY(-160%) scaleX(1); }
+  75% { transform: translateY(-110%) scaleX(-1); } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes fx-remolino { 0% { opacity: 0; transform: scale(.3) rotate(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15) rotate(540deg); } }
+@keyframes fx-fuego { 0% { opacity: 0; transform: scaleY(.1); } 20% { opacity: 1; transform: none; } 55% { opacity: .95; transform: scale(1.1, 1.15); }
+  100% { opacity: 0; transform: scale(.6, 1.3); } }
+@keyframes fx-fuego-lado { 0% { opacity: 0; transform: scaleX(.1); } 20% { opacity: 1; transform: none; } 55% { opacity: .95; transform: scale(1.15, 1.1); }
+  100% { opacity: 0; transform: scale(1.3, .6); } }
+
 @media (max-width: 640px) { #personajes { --tam: 64px; } }
 @media (prefers-reduced-motion: reduce) {  /* sin movimiento: personajes quietos; el turno y el resultado se ven por el halo y el color */
   .pj-cuerpo, .pj.turno .pj-cuerpo, .pj.gana .pj-cuerpo, .pj.pierde .pj-cuerpo, .pj.turno .pj-aura, .pj.gana .pj-fx,
   .pj-ojo, .pj-brillo, .pj-pavo, .pj.pierde .pj-pavo, .pj.pierde .pj-golpe { animation: none; }
+  /* reacción grande sin movimiento: nada se mueve; queda el halo del resultado */
+  .pj.gana.grande .pj-cuerpo, .pj.pierde.grande .pj-cuerpo, .pj.gana.grande .pj-reac.g, .pj.pierde.grande .pj-reac.p,
+  .pj.gana.grande .pj-brillo, .pj.pierde.grande .pj-brillo, .pj[data-pj="verdugo"].pierde.grande .pj-ojo,
+  .pj[data-pj="caballero"].pierde.grande .pj-reac.p, .pj[data-pj="bufon"].gana.grande .pj-reac.g,
+  .pj[data-pj="mago"].gana.grande .pj-reac.g, .pj[data-pj="dragon"].gana.grande .pj-reac.g, .pj[data-pj="wyrm"].gana.grande .pj-reac.g,
+  .pj[data-pj="tabernero"].pierde.grande .pj-reac.p { animation: none; }
   .pj-cuerpo { transition: none; }
   .pj.gana .pj-fx { opacity: .55; }
 }

@@ -700,7 +700,8 @@ function pintarPersonajes(t, geo) {
     // arriba, hacia dentro de la mesa, taparía al crupier (pasa en móvil): sin personaje; su placa sigue con el avatar
     if (y < 35 && lado !== (x > 51 ? 1 : -1)) { el.remove(); return; }
     el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--giro:${d.giro}deg;--espejo:${d.espejo ? -1 : 1};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
-    if (el.dataset.estado !== estado) { el.className = `pj ${estado}`; el.dataset.estado = estado; }
+    const clase = `${estado} ${momentoPersonaje(t, i, estado)}`.trim();
+    if (el.dataset.estado !== clase) { el.className = `pj ${clase}`; el.dataset.estado = clase; }
   });
 }
 

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
-const {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, orientacion, personajeHTML} = require("../../poker_ai/web/static/sala/personajes.js");
+const {PERSONAJES, asignarPersonajes, estadoPersonaje, momentoPersonaje, direccionMesa, orientacion, personajeHTML} = require("../../poker_ai/web/static/sala/personajes.js");
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 const jug = (name, extra = {}) => ({name, stack: 100, ...extra});
@@ -96,4 +96,32 @@ test("los personajes miran a la mesa: arriba sin girar, abajo dados la vuelta, a
   assert.strictEqual(orientacion(dragon, 50, 94).giro, 0);   // el dragón ya mira hacia arriba
   assert.deepStrictEqual([orientacion(wyrm, 80, 50).giro, orientacion(wyrm, 80, 50).espejo, orientacion(wyrm, 20, 50).espejo], [0, true, false]);
   assert.strictEqual(orientacion(rey, 50, 94).hacia, 180);  // ya girado, la mesa le queda siempre «abajo»
+});
+
+test("cada bot se sienta como su personaje: Riccardo el del hacha, James el bufón, Jon el mosquetero, Joseph el rey", () => {
+  const de = Object.fromEntries(PERSONAJES.filter(p => p.nombre).map(p => [p.nombre, p.id]));
+  assert.deepStrictEqual(de, {Marie: "reina", Riccardo: "verdugo", Christian: "caballero", James: "bufon",
+    Jon: "mercader", Raymer: "mago", Joseph: "rey"});
+});
+
+test("reacción grande: solo con el resultado real del servidor y del mismo signo que el resultado", () => {
+  const fin = mesa([jug("a"), jug("b"), jug("c")], {status: "between",
+    result: {net: [60, -30, -30], showdown: true, moments: ["big_win", "big_loss", null]}});
+  assert.deepStrictEqual([0, 1, 2].map(i => momentoPersonaje(fin, i, estadoPersonaje(fin, i))), ["grande", "grande", ""]);
+  assert.strictEqual(momentoPersonaje(fin, 0, "pierde"), "");  // nunca una reacción de victoria al perder
+  assert.strictEqual(momentoPersonaje(mesa([jug("a")]), 0, "espera"), "");
+  assert.strictEqual(momentoPersonaje({...fin, result: {net: [60, -30, -30]}}, 0, "gana"), "");  // servidor antiguo
+});
+
+test("cada personaje (y el tabernero) tiene su reacción grande de victoria y de derrota; el fuego, solo al ganar en grande", () => {
+  const css = fs.readFileSync(path.join(SALA, "sala.css"), "utf8");
+  const tabernero = asignarPersonajes([{name: "L", bot: false, cosmetics: {character: "tabernero"}}])[0];
+  for (const pj of [...PERSONAJES, tabernero]) {
+    const regla = css.slice(css.indexOf(`[data-pj="${pj.id}"] { --gana-g:`)).split("}")[0];
+    assert.match(regla, /^\[data-pj="\w+"\] \{ --gana-g:.*--pierde-g:/, pj.id);
+    assert.match(personajeHTML(pj), /pj-reac g/, pj.id);
+  }
+  const fuego = [...css.matchAll(/([^{}]+)\{[^}]*animation:\s*fx-fuego/g)].map(m => m[1].trim());
+  assert.strictEqual(fuego.length, 2);
+  for (const sel of fuego) assert.match(sel, /^\.pj\[data-pj="(dragon|wyrm)"\]\.gana\.grande /);
 });

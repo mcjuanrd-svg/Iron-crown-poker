@@ -51,6 +51,10 @@ class Settings:
     sitgo_fill_seconds: float = 20  # espera de otros jugadores antes de completar el Sit & Go con bots
     max_timeouts: int = 2           # turnos seguidos sin responder antes de levantar a la persona (cash)
     one_connection_per_table: bool = True  # anticolusión: dos cuentas de la misma conexión, nunca en la misma mesa
+    # reacciones grandes de los personajes (solo decorado; no cambian el juego)
+    big_pot_bb: float = 25.0        # bote grande: al menos tantas ciegas grandes
+    strong_hand_category: int = 4   # mano fuerte en el showdown: de escalera (CATEGORY_NAMES[4]) para arriba
+    big_loss_share: float = 0.5     # derrota grande también si se pierde esta parte de las fichas con que se empezó
 
     def __post_init__(self):
         if not 0 < self.turn_seconds <= MAX_TURN_SECONDS:
@@ -59,6 +63,27 @@ class Settings:
         if not 0 <= lo <= hi < self.turn_seconds:  # un bot siempre decide antes de que acabaría el tiempo
             raise ValueError("bot_delay debe ser (mín, máx) con 0 ≤ mín ≤ máx < turn_seconds")
         self.bot_delay = (float(lo), float(hi))
+
+
+def hand_moments(res, hand_start, big_blind, omaha, settings):
+    """Por asiento: "big_win", "big_loss" o None, a partir del resultado real de la mano.
+    big_win: ganó fichas con un bote grande o con mano fuerte en el showdown.
+    big_loss: perdió (sin retirarse) un bote grande, buena parte de sus fichas o con mano fuerte en el showdown."""
+    pot = sum(chips for chips, _eligible, _winners in res.pots)
+    big_pot = pot >= settings.big_pot_bb * big_blind
+    rank = A.omaha_rank if omaha else (lambda hole, board: A.hand_rank(list(hole) + list(board)))
+    out = []
+    for i, net in enumerate(res.net):
+        live = i < len(res.folded) and not res.folded[i]
+        strong = (res.showdown and live and bool(res.holes[i]) and len(res.board) == 5
+                  and rank(res.holes[i], res.board)[0] >= settings.strong_hand_category)
+        if net > 0 and (big_pot or strong):
+            out.append("big_win")
+        elif net < 0 and live and (big_pot or strong or -net >= settings.big_loss_share * max(hand_start[i], 1)):
+            out.append("big_loss")
+        else:
+            out.append(None)
+    return out
 
 
 class Clock:
@@ -549,7 +574,9 @@ class OnlineTable:
                              "street": e["street"], "action": e["action"], "chips": e["chips"],
                              # all-in confirmado: puso fichas y se quedó sin ninguna (subida, igualada o ciega)
                              "all_in": e["chips"] > 0 and e["stacks"][e["seat"]] == 0} for e in self.events],
-                "result": {"net": res.net, "showdown": res.showdown} if res else None,
+                "result": {"net": res.net, "showdown": res.showdown,
+                           "moments": hand_moments(res, self.hand_start, self.blinds[1], self.variant == "omaha",
+                                                   self.settings)} if res else None,
                 # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti y solo si sigues en la mano
                 "hand_meter": A.hand_meter(tuple(self.holes[me]), tuple(board), self.variant == "omaha")
                 if me is not None and me in self.holes and self.hand_start[me] > 0

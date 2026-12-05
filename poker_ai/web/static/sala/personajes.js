@@ -8,16 +8,18 @@
 // Se ven desde arriba y miran hacia abajo de la imagen (el dragón, hacia arriba: frente 180); se giran para mirar
 // a la mesa. lateral: de perfil hacia la derecha, solo se refleja. retrato: de frente, no se gira.
 // pavo: el mercader sujeta un muslo de pavo con la mano libre (y golpea la mesa con él cuando pierde).
+// reac: [x, y] en % de la imagen, donde nace el efecto de la reacción grande (g: al ganar, p: al perder): corona, hacha,
+// báculo, boca del dragón… Gira con el personaje.
 const PERSONAJES = [
-  {id: "bufon", nombre: "Jon", w: 346, h: 360, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
-  {id: "reina", nombre: "Marie", w: 360, h: 322, brillo: [50, 14, "#ffe9a8"]},
-  {id: "mercader", nombre: "James", w: 274, h: 360, pavo: true},
-  {id: "mago", nombre: "Raymer", w: 360, h: 303, brillo: [92, 12.4, "#a9c1ff"]},
-  {id: "dragon", w: 360, h: 342, brillo: [50, 10, "#ffb347"], frente: 180},
-  {id: "caballero", nombre: "Christian", w: 360, h: 348, brillo: [50, 42, "#ffffff"]},
-  {id: "verdugo", nombre: "Joseph", w: 338, h: 360, ojos: [[40.5, 24.4, 2.8, 1.8], [47, 24, 2.8, 1.8]], parpado: "#151515", brillo: [86, 70, "#ffffff"]},
-  {id: "rey", nombre: "Riccardo", w: 354, h: 348, ojos: [[46, 39, 3.8, 2], [54, 39, 3.8, 2]], parpado: "#b07a60", brillo: [50, 32, "#fff3b0"]},
-  {id: "wyrm", lateral: true, w: 360, h: 338, ojos: [[59.2, 31.3, 4.4, 3.2]], parpado: "#5a2015", brillo: [66, 52, "#ffb347"]},
+  {id: "bufon", nombre: "James", w: 346, h: 360, reac: {g: [86, 40], p: [30, 22]}, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
+  {id: "reina", nombre: "Marie", w: 360, h: 322, reac: {g: [50, 14]}, brillo: [50, 14, "#ffe9a8"]},
+  {id: "mercader", nombre: "Jon", w: 274, h: 360, pavo: true, reac: {g: [36, 8], p: [50, 30]}},
+  {id: "mago", nombre: "Raymer", w: 360, h: 303, reac: {g: [92, 12.4], p: [92, 12.4]}, brillo: [92, 12.4, "#a9c1ff"]},
+  {id: "dragon", w: 360, h: 342, reac: {g: [50, 9], p: [50, 14]}, brillo: [50, 10, "#ffb347"], frente: 180},
+  {id: "caballero", nombre: "Christian", w: 360, h: 348, reac: {g: [50, 18], p: [50, 45]}, brillo: [50, 42, "#ffffff"]},
+  {id: "verdugo", nombre: "Riccardo", w: 338, h: 360, reac: {g: [86, 70]}, ojos: [[40.5, 24.4, 2.8, 1.8], [47, 24, 2.8, 1.8]], parpado: "#151515", brillo: [86, 70, "#ffffff"]},
+  {id: "rey", nombre: "Joseph", w: 354, h: 348, reac: {g: [50, 14]}, ojos: [[46, 39, 3.8, 2], [54, 39, 3.8, 2]], parpado: "#b07a60", brillo: [50, 32, "#fff3b0"]},
+  {id: "wyrm", lateral: true, w: 360, h: 338, reac: {g: [84, 40], p: [80, 34]}, ojos: [[59.2, 31.3, 4.4, 3.2]], parpado: "#5a2015", brillo: [66, 52, "#ffb347"]},
 ];
 
 function _hash(s) {
@@ -30,7 +32,8 @@ function _hash(s) {
 // nombre entre los que queden libres. El mismo jugador lleva siempre el mismo y en una mesa no se repiten.
 // Quien eligió avatar en su perfil lleva ese personaje (el mismo que en su placa y en el perfil); el tabernero no tiene
 // versión animada y se sienta con su retrato de perfil.
-const TABERNERO = {id: "tabernero", src: "/sala/avatares/tabernero.webp", w: 300, h: 400, retrato: true};
+const TABERNERO = {id: "tabernero", src: "/sala/avatares/tabernero.webp", w: 300, h: 400, retrato: true,
+  reac: {g: [44, 70], p: [50, 94]}};
 function elegido(p) {
   const id = p && !p.empty && !p.bot ? p.cosmetics?.character : null;
   return id ? PERSONAJES.find(pj => pj.id === id) || (id === "tabernero" ? TABERNERO : null) : null;
@@ -64,6 +67,13 @@ function estadoPersonaje(t, i) {
   return "espera";
 }
 
+// Reacción grande (gran bote, mano fuerte o mucho perdido): la decide el servidor (result.moments) con la mano real.
+// Solo acompaña a gana / pierde; la del dragón que escupe fuego sale solo aquí, nunca en una victoria normal.
+function momentoPersonaje(t, i, estado) {
+  const m = t.result?.moments?.[i];
+  return (estado === "gana" && m === "big_win") || (estado === "pierde" && m === "big_loss") ? "grande" : "";
+}
+
 // Ángulos (grados, 0 = hacia arriba) para que el golpe de pavo vaya siempre hacia la mesa, sea cual sea el asiento.
 function direccionMesa(px, py) {
   const hacia = Math.round(Math.atan2(50 - py, 50 - px) * 180 / Math.PI + 90);
@@ -95,9 +105,10 @@ function personajeHTML(pj) {
     `<span class="pj-ojo" style="left:${x - w / 2}%;top:${y - h / 2}%;width:${w}%;height:${h}%;background:${pj.parpado}"></span>`).join("");
   const brillo = pj.brillo ? `<span class="pj-brillo" style="left:${pj.brillo[0]}%;top:${pj.brillo[1]}%;--brillo:${pj.brillo[2]}"></span>` : "";
   const pavo = pj.pavo ? `<span class="pj-pavo"><span class="pj-muslo"><span class="pj-golpe"></span></span></span>` : "";
+  const reac = Object.entries(pj.reac || {}).map(([k, [x, y]]) => `<span class="pj-reac ${k}" style="left:${x}%;top:${y}%"></span>`).join("");
   return `<span class="pj-aura"></span><span class="pj-fx"></span>` +
     `<span class="pj-cuerpo" style="width:${ancho}%;aspect-ratio:${pj.w} / ${pj.h}">` +
-    `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${pavo}</span>`;
+    `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${pavo}${reac}</span>`;
 }
 
-if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, orientacion, ladoPersonaje, personajeHTML};
+if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, momentoPersonaje, direccionMesa, orientacion, ladoPersonaje, personajeHTML};
