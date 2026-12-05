@@ -224,10 +224,10 @@
       </div>
       <div id="asientos"></div>
     </div>
-    <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
     <p class="alerta-tiempo" id="alerta-tiempo" aria-hidden="true" hidden></p><!-- se lee por #anuncio, una vez -->
     <p class="sr-only" id="anuncio" aria-live="polite"></p>
     <p class="aviso-red" id="aviso-red" role="status" hidden></p>
+    <div class="mesa-paneles"><!-- reacciones y eventos lado a lado; las acciones, debajo -->
     <section class="chat" aria-labelledby="chat-titulo">
       <div class="chat-cabecera"><h2 id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</h2>
         <label class="idioma"><span data-i18n="idioma.etiqueta">Idioma</span> <select id="idioma"></select></label>
@@ -237,10 +237,12 @@
       <span id="reacciones-etiqueta" class="sr-only" data-i18n="reacciones.enviar">Enviar una reacción a la mesa</span>
       <p class="nota" data-i18n="reacciones.nota"></p>
     </section>
-    <details class="registro">
-      <summary>Acciones de la mano</summary>
+    <details class="registro" open>
+      <summary>Eventos de la mano</summary>
       <ol id="registro"></ol>
     </details>
+    </div>
+    <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
   </main>
 </section>
 

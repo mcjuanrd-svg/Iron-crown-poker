@@ -16,8 +16,9 @@ function textoReaccion(clave, idioma) {
 function botonesReaccion(idioma) {
   return REACCIONES.map(([clave, icono]) => {
     const {texto, idioma: lang} = textoReaccion(clave, idioma);
-    return `<button type="button" class="reaccion" data-reaccion="${clave}" lang="${lang}">` +
-      `<span class="icono" aria-hidden="true">${icono}</span><span>${_esc(texto)}</span></button>`;
+    // solo el icono a la vista; el texto sigue en el botón para lectores de pantalla y como tooltip
+    return `<button type="button" class="reaccion" data-reaccion="${clave}" lang="${lang}" title="${_esc(texto)}">` +
+      `<span class="icono" aria-hidden="true">${icono}</span><span class="reaccion-texto">${_esc(texto)}</span></button>`;
   }).join("");
 }
 

@@ -92,3 +92,24 @@ test("las recompensas nunca sugieren dinero real", () => {
   const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
   assert.strictEqual((html.match(/class="insignia-virtual"/g) || []).length, 2);  // bono diario y rueda
 });
+
+test("mesa al 75 %, reacciones y eventos lado a lado, acciones debajo", () => {
+  assert.ok(R.some(r => r.selectores.includes(".mesa") && !r.media && /width:\s*min\(75%/.test(r.cuerpo) && /margin:[^;]*auto/.test(r.cuerpo)));
+  assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && !r.media && /grid-template-columns:\s*1fr 1fr/.test(r.cuerpo)));
+  assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && /max-width:\s*640px/.test(r.media) && /grid-template-columns:\s*1fr;/.test(r.cuerpo)));
+  const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
+  const [paneles, chat, eventos, acciones] = ['class="mesa-paneles"', 'class="chat"', 'class="registro"', '<div class="panel-accion"'].map(s => html.indexOf(s));
+  assert.ok(paneles > 0 && paneles < chat && chat < eventos && eventos < acciones, "orden: [reacciones | eventos] y luego acciones");
+  assert.match(html.slice(eventos, acciones), /<\/div>\s*$/, "las acciones quedan fuera de la fila de paneles");
+});
+
+test("las reacciones muestran solo el icono pero conservan su texto para lectores y tooltip", () => {
+  globalThis.traducir = require(path.join(SALA, "i18n.js")).traducir;
+  const B = require(path.join(SALA, "reacciones.js"));
+  for (const b of B.botonesReaccion("es").match(/<button[\s\S]*?<\/button>/g)) {
+    const texto = b.match(/title="([^"]+)"/)[1];
+    assert.match(b, new RegExp(`<span class="reaccion-texto">${texto.replace(/[?!¡¿]/g, ".")}</span>`));
+  }
+  assert.ok(R.some(r => r.selectores.includes(".reaccion .reaccion-texto") && /clip:/.test(r.cuerpo)));
+  assert.ok(R.some(r => r.selectores.includes(".reaccion") && /pointer:\s*coarse/.test(r.media || "") && /44px/.test(r.cuerpo)));
+});

@@ -490,6 +490,7 @@ function pintarMesa(t) {
   $("#fase").textContent = final ? (final.showdown ? "Showdown" : "Mano terminada") : t.status === "waiting" ? "En espera" : FASES[calle] || "Preflop";
   $("#registro").innerHTML = t.history.map(h =>
     `<li>${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}</li>`).join("");
+  $("#registro").scrollTop = $("#registro").scrollHeight;  // lo último que pasó, siempre a la vista
   pintarAcciones(t);
   celebrarAllIn(t);
   pintarChat(t);
