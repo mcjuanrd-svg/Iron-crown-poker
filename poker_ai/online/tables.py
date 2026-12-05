@@ -534,6 +534,10 @@ class OnlineTable:
                              # all-in confirmado: puso fichas y se quedó sin ninguna (subida, igualada o ciega)
                              "all_in": e["chips"] > 0 and e["stacks"][e["seat"]] == 0} for e in self.events],
                 "result": {"net": res.net, "showdown": res.showdown} if res else None,
+                # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti y solo si sigues en la mano
+                "hand_meter": A.hand_meter(tuple(self.holes[me]), tuple(board), self.variant == "omaha")
+                if me is not None and me in self.holes and self.hand_start[me] > 0
+                and not (res.folded[me] if res else folded[me]) else None,
                 "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
                 "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],
             }

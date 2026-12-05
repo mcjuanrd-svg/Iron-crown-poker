@@ -149,6 +149,7 @@ class OnlineBotsTest(unittest.TestCase):
             self.assertNotIn(secret, view)
         other = table.view(b["id"])  # alguien que no está sentado no ve cartas de nadie
         self.assertIsNone(other["my_seat"])
+        self.assertIsNone(other["hand_meter"])  # el medidor de mano es solo de quien juega la mano
         self.assertTrue(all(p["hole"] is None for p in other["players"])
                         or (other["result"] and other["result"]["showdown"]))
         reg.leave(a)

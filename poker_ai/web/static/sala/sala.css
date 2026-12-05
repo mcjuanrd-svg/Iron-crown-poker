@@ -156,11 +156,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .mesa-info strong { color: var(--gold-300); font-family: var(--serif); font-size: 16px; display: block; }
 .mesa-main { max-width: 1100px; margin: 0 auto; padding: 14px 16px 16px; }
 /* mesa al 75 % del ancho (un 25 % más pequeña), centrada y sin pasar del alto de la pantalla (deja sitio para reacciones, eventos y acciones) */
-.mesa { position: relative; width: min(75%, (100dvh - 400px) * 2 / 1.05); min-width: min(100%, 560px); aspect-ratio: 2 / 1.05; margin: 20px auto 10px; }
+.mesa { position: relative; width: min(75%, (100dvh - 430px) * 2 / 1.05); min-width: min(100%, 560px); aspect-ratio: 2 / 1.05; margin: 20px auto 10px; }
 /* ---------- salón del castillo: ocupa todo el ancho de la pantalla; la mesa sigue al 75 % del contenido */
 .mesa-vista { overflow-x: clip; background: #120e0b; }
-.salon { position: relative; margin-inline: calc(50% - 50vw); padding: 6px calc(50vw - 50%) 4px; overflow: hidden; isolation: isolate;
-  background: #1b1613 url(salon.svg) center / cover no-repeat; }
+.salon { position: relative; margin-inline: calc(50% - 50vw); padding: 6px calc(50vw - 50%) 22px; overflow: hidden; isolation: isolate;
+  background: #1b1613 url(salon.svg) center / cover no-repeat; }  /* 22px abajo: sitio para el medidor de tu mano */
 .salon::after { content: ""; position: absolute; inset: auto 0 0; height: 40px; background: linear-gradient(transparent, #120e0b); pointer-events: none; }
 .salon-deco { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .salon > .mesa { z-index: 1; }
@@ -737,3 +737,14 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .pj-cuerpo { transition: none; }
   .pj.gana .pj-fx { opacity: .55; }
 }
+
+/* ---------- medidor de tu mano, bajo tu placa: 9 LED y el nombre de la jugada (el texto dice lo mismo que el color) */
+.medidor-mano { display: flex; align-items: center; gap: 4px; margin-top: 2px; padding: 1px 5px 1px 3px; background: rgba(10,15,30,.9);
+  border: 1px solid rgba(201,164,92,.35); border-radius: 5px; width: max-content; }
+.medidor-mano .leds { display: flex; gap: 2px; }
+.led { width: 7px; height: 5px; border-radius: 1.5px; background: #2a2f3d; }
+.led.rojo.on { background: #ff5a4e; box-shadow: 0 0 4px rgba(255,90,78,.8); }
+.led.naranja.on { background: #ffa53a; box-shadow: 0 0 4px rgba(255,165,58,.8); }
+.led.verde.on { background: #46e07a; box-shadow: 0 0 4px rgba(70,224,122,.8); }
+.medidor-texto { font-size: 11px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; }
+@media (max-width: 640px) { .led { width: 6px; } .medidor-texto { font-size: 10px; } }

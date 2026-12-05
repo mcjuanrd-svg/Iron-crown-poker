@@ -516,6 +516,7 @@ function pintarMesa(t) {
         <div class="n">${p.bot ? `<span class="bot-tag">BOT</span>${esc(p.name.replace(/^Bot\s*/, ""))}` : esc(p.name)}</div>
         ${p.bot ? `<div class="estilo">${esc(p.style)}</div>` : ""}
         <div class="s">${fmt(p.stack)}${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div></div>
+      ${p.hero ? medidorManoHTML(t.hand_meter) : ""}
       <div class="ultima">${nota}</div>
     </div>`;
   }).join("");

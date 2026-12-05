@@ -96,3 +96,47 @@ class EquityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandMeterTest(unittest.TestCase):
+    """Medidor de la mano (LED + nombre): mismo evaluador que el bote, proyectos solo con tus cartas."""
+
+    def m(self, hole, board="", omaha=False):
+        return A.hand_meter(tuple(C(hole)), tuple(C(board)) if board else (), omaha)
+
+    def test_preflop_only_hole_cards(self):
+        self.assertEqual(self.m("7c 2d"), {"made": "high_card", "draw": None, "leds": 1})
+        self.assertEqual(self.m("As Kd")["leds"], 3)
+        self.assertEqual([self.m(h)["leds"] for h in ("2s 2d", "9s 9d", "Qs Qd")], [4, 5, 6])
+
+    def test_made_hands_through_the_streets(self):
+        self.assertEqual(self.m("Ah 2d", "3c 4s 5d")["made"], "straight")       # escalera baja A-5
+        self.assertEqual(self.m("Ah Kd", "Qc Js Td")["made"], "straight")       # escalera alta
+        self.assertEqual(self.m("Ts Js", "Qs Ks As"), {"made": "royal_flush", "draw": None, "leds": 9})
+        self.assertEqual(self.m("9s 8s", "7s 6s 5s")["made"], "straight_flush")
+        self.assertEqual(self.m("Ac Ad", "As Kd Kh 2c 3c")["made"], "full_house")
+        self.assertEqual(self.m("Ks Qd", "Kd 7c 2h")["leds"], 5)                 # pareja máxima
+        self.assertEqual(self.m("Ac Ad", "Kd 7c 2h")["leds"], 6)                 # sobrepareja
+        for hole, board, made in (("Kh 7d", "Kc 7c 2h 9s", "two_pair"), ("7h 7d", "Ad Kc 7c", "trips"),
+                                  ("2h 3h", "Kh 9h 5h Jc 4d", "flush"), ("9h 9d", "9c 9s 2d", "quads")):
+            r = self.m(hole, board)
+            self.assertEqual(r["made"], made)
+            self.assertGreaterEqual(r["leds"], 7)
+
+    def test_draws_are_not_made_hands(self):
+        self.assertEqual(self.m("Ah 5h", "Kh 9h 2c"), {"made": "high_card", "draw": "flush", "leds": 5})
+        self.assertEqual(self.m("9s 8s", "7d 6c 2h")["draw"], "straight")
+        self.assertEqual(self.m("Ah 2d", "3c 4s Kd")["draw"], "gutshot")
+        self.assertEqual(self.m("9s 8s", "Ts 7s 2h")["draw"], "flush_straight")
+        self.assertEqual(self.m("Qh Jh", "Qc 9h 2h"), {"made": "pair", "draw": "flush", "leds": 6})
+        self.assertIsNone(self.m("Ah 5h", "Kh 9h 2c 3d 7s")["draw"])          # en el river ya no hay proyectos
+        self.assertIsNone(self.m("2c 3d", "Kh Qh Jh 9h")["draw"])             # el color lo hace el board, no tus cartas
+
+    def test_board_hands_are_shared(self):
+        self.assertEqual(self.m("3s 2d", "Kd Kc 7h"), {"made": "pair", "draw": None, "leds": 3})
+        self.assertEqual(self.m("2c 3d", "Ah Kh Qh Jh Th")["leds"], 7)       # escalera real del board: la tiene todo el mundo
+
+    def test_omaha_uses_two_hole_cards(self):
+        self.assertEqual(self.m("Ah Kd Qc Jc", "2h 3h 4h 5s 9s", omaha=True)["made"], "high_card")  # A-5 necesitaría 4 del board
+        self.assertEqual(self.m("Ah 2d Kc Jc", "3h 4h 5s 9d Tc", omaha=True)["made"], "straight")  # A-2 propias + 3-4-5
+        self.assertNotEqual(self.m("Ac Kd Qc Js", "2h 3h 4h 5h 9h", omaha=True)["made"], "flush")  # sin dos corazones propios no hay color

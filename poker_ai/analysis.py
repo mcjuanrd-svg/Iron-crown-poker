@@ -199,6 +199,54 @@ def outs(hole, board):
     return result
 
 
+MADE_KEYS = ["high_card", "pair", "two_pair", "trips", "straight", "flush", "full_house", "quads", "straight_flush"]
+MADE_LEDS = [None, None, 7, 8, 8, 8, 9, 9, 9]  # carta alta y pareja dependen de la mano (abajo)
+
+
+@functools.lru_cache(maxsize=4096)
+def hand_meter(hole, board, omaha=False):
+    """Medidor de la mano actual (no es probabilidad de ganar): {"made", "draw", "leds" 1-9}.
+
+    made: mejor mano hecha con hand_rank / omaha_rank (las mismas reglas que reparten el bote).
+    draw: proyecto de color o escalera en flop/turn que use las cartas propias ("flush", "straight",
+    "gutshot", "flush_straight"), o None. hole y board: tuplas de cartas (rank, palo).
+    """
+    def rank(b):
+        return omaha_rank(hole, b) if omaha and b else hand_rank([*hole, *b])
+
+    made = rank(board)
+    cat = made[0]
+    key = "royal_flush" if made[:2] == (8, 14) else MADE_KEYS[cat]
+    flush = straight = 0
+    if 3 <= len(board) <= 4 and cat < 4:
+        known = set(hole) | set(board)
+        for card in DECK:
+            if card in known:
+                continue
+            new = rank((*board, card))[0]
+            if new <= cat or new <= hand_rank([*board, card])[0]:
+                continue  # solo cuentan las mejoras que usan tus cartas
+            flush += new in (5, 8)
+            straight += new == 4
+    draw = ("flush_straight" if flush and straight >= 4 else "flush" if flush
+            else "straight" if straight >= 8 else "gutshot" if straight else None)
+    on_board = len(board) >= 3 and cat == hand_rank(list(board))[0]  # la mano es la del board: la comparten todos
+    if MADE_LEDS[cat]:
+        leds = 7 if on_board else MADE_LEDS[cat]
+    elif cat == 1:
+        pair = made[1]
+        top = max((r for r, _ in board), default=0)
+        if not board:  # pareja servida: 22-66, 77-TT, JJ+
+            leds = 4 if pair < 7 else 5 if pair < 11 else 6
+        else:  # sobrepareja, pareja máxima o pareja floja
+            leds = 3 if on_board else 6 if pair > top else 5 if pair == top else 4
+        leds = min(6, leds + bool(draw))
+    else:  # carta alta: lo que cuenta es el proyecto, o lo alta que sea
+        high = max(r for r, _ in hole)
+        leds = {"flush_straight": 6, "flush": 5, "straight": 5, "gutshot": 4}.get(draw) or (3 if high == 14 else 2 if high >= 11 else 1)
+    return {"made": key, "draw": draw, "leds": leds}
+
+
 def draw_probability(n_outs, unseen, cards_to_come):
     """Probabilidad exacta de ligar al menos una out en las próximas cartas."""
     if cards_to_come <= 0 or n_outs <= 0:

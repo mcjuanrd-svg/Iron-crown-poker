@@ -65,4 +65,17 @@ function mensajeAccion(accion, t, valorSubida) {
   return {type: "action", action_id: t.action_id, action: accion, amount: accion === "raise" ? +valorSubida : 0};
 }
 
-if (typeof module !== "undefined") module.exports = {turnoHTML, turnoAnuncio, mensajeAccion, barraTiempo, alertaTiempo, AVISO_SEGUNDOS};
+// Medidor de tu mano bajo tu placa: 9 LED (1-3 rojo, 4-6 naranja, 7-9 verde) y el nombre de la jugada.
+// Lo calcula el servidor (analysis.hand_meter, el mismo evaluador que reparte el bote); no es probabilidad de ganar.
+function medidorManoHTML(m) {
+  if (!m) return "";
+  const hecha = tr(`mano.${m.made}`);
+  // sin jugada (carta alta) manda el proyecto; con jugada, se añade detrás
+  const texto = !m.draw ? hecha : m.made === "high_card" ? tr(`mano.proyecto_${m.draw}`) : `${hecha} + ${tr(`mano.proyecto_${m.draw}`)}`;
+  const leds = Array.from({length: 9}, (_, i) =>
+    `<span class="led ${i < 3 ? "rojo" : i < 6 ? "naranja" : "verde"}${i < m.leds ? " on" : ""}"></span>`).join("");
+  return `<div class="medidor-mano" role="img" aria-label="${tr("mano.aria", {texto, n: m.leds})}">` +
+    `<span class="leds" aria-hidden="true">${leds}</span><span class="medidor-texto" aria-hidden="true">${texto}</span></div>`;
+}
+
+if (typeof module !== "undefined") module.exports = {medidorManoHTML, turnoHTML, turnoAnuncio, mensajeAccion, barraTiempo, alertaTiempo, AVISO_SEGUNDOS};
