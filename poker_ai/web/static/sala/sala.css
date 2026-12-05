@@ -252,9 +252,15 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* reacciones y eventos lado a lado, con la misma altura; en el móvil, una debajo de otra */
 .mesa-paneles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: stretch; }
 .registro { padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); color: var(--text-2); min-width: 0; }
-.registro summary { cursor: pointer; color: var(--gold-300); padding: 8px 0; }
-.registro summary { padding: 0 0 4px; font-size: 14px; font-weight: 600; }
-.registro ol { font-size: 12px; padding-left: 20px; margin: 0; max-height: 132px; overflow-y: auto; }
+/* eventos de la mano, compacto: plegado enseña una línea con lo último; desplegado, la mano entera con su scroll */
+.registro { align-self: start; }
+.registro summary { cursor: pointer; color: var(--gold-300); padding: 2px 0; font-size: 14px; font-weight: 600;
+  display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.registro-titulo { flex: none; }
+.registro-ultimo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12.5px; font-weight: 400; color: var(--text); }
+.registro[open] .registro-ultimo { display: none; }
+.registro ol { font-size: 12px; padding-left: 20px; margin: 6px 0 0; max-height: 132px; overflow-y: auto; }
 .banner-resultado { margin-right: auto; font-weight: 600; }
 
 @media (max-width: 900px) {
@@ -743,7 +749,13 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 
 /* ---------- crupier: recoge las cartas retiradas y acepta propinas */
 .recogida { position: absolute; inset: 0; pointer-events: none; }
-.crupier { position: relative; display: flex; align-items: center; gap: 6px; }
+/* crupier: sentado en su silla enfrente de ti, tras el borde de la mesa; su placa y la propina, justo delante, en el paño */
+.crupier-silla { --sx: var(--crx, 50%); --sy: calc(var(--cry, 6%) - 3%); --sr: 0deg; }
+.crupier-figura { position: absolute; left: var(--crx, 50%); top: var(--cry, 6%); width: 82px; height: auto; translate: -50% -66%;
+  z-index: 1; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.55)); }
+.crupier { position: absolute; left: var(--crx, 50%); top: calc(var(--cry, 6%) + 30px); translate: -50% 0; z-index: 2;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 640px) { .crupier-figura { width: 58px; } .crupier { top: calc(var(--cry, 6%) + 20px); } }
 .crupier-placa { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,236,220,.7); }
 .propina { font: inherit; font-size: 11px; font-weight: 700; color: var(--gold-300); background: rgba(10,15,30,.75);
   border: 1px solid rgba(201,164,92,.55); border-radius: 999px; padding: 2px 9px; min-height: 24px; cursor: pointer; }

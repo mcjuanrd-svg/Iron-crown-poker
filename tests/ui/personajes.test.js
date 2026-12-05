@@ -78,3 +78,11 @@ test("cada bot lleva el personaje de su nombre; Marie es la reina y nadie se lo 
   // una persona que se llame "Marie" no es la reina de los bots: lleva otro personaje
   assert.notStrictEqual(asignarPersonajes([jug("Marie"), jug("Marie", {bot: true})])[0].id, "reina");
 });
+
+test("el personaje de la mesa es el avatar elegido en el perfil (aunque un bot lleve el mismo)", () => {
+  const yo = {name: "Ana", bot: false, cosmetics: {character: "reina"}};
+  const pjs = asignarPersonajes([yo, {name: "Marie", bot: true}, {name: "Luis", bot: false, cosmetics: {character: "tabernero"}}]);
+  assert.strictEqual(pjs[0].id, "reina");
+  assert.strictEqual(pjs[1].id, "reina");  // Marie sigue siendo la reina: los bots no cambian de personaje
+  assert.match(personajeHTML(pjs[2]), /\/sala\/avatares\/tabernero\.webp/);
+});

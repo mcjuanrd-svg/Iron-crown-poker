@@ -26,11 +26,20 @@ function _hash(s) {
 
 // Personaje de cada asiento: cada bot, el de su nombre (Marie es siempre la reina…); cada persona, uno según su
 // nombre entre los que queden libres. El mismo jugador lleva siempre el mismo y en una mesa no se repiten.
+// Quien eligió avatar en su perfil lleva ese personaje (el mismo que en su placa y en el perfil); el tabernero no tiene
+// versión animada y se sienta con su retrato de perfil.
+const TABERNERO = {id: "tabernero", src: "/sala/avatares/tabernero.webp", w: 300, h: 400};
+function elegido(p) {
+  const id = p && !p.empty && !p.bot ? p.cosmetics?.character : null;
+  return id ? PERSONAJES.find(pj => pj.id === id) || (id === "tabernero" ? TABERNERO : null) : null;
+}
 function asignarPersonajes(players) {
-  const propio = p => p && !p.empty && p.bot ? PERSONAJES.findIndex(pj => pj.nombre === p.name) : -1;
+  const propio = p => elegido(p) ? PERSONAJES.indexOf(elegido(p))
+    : p && !p.empty && p.bot ? PERSONAJES.findIndex(pj => pj.nombre === p.name) : -1;
   const usados = new Set(players.map(propio).filter(k => k >= 0));
   return players.map(p => {
     if (!p || p.empty) return null;
+    if (elegido(p)) return elegido(p);
     if (propio(p) >= 0) return PERSONAJES[propio(p)];
     let k = _hash(p.name) % PERSONAJES.length;
     while (usados.has(k) && usados.size < PERSONAJES.length) k = (k + 1) % PERSONAJES.length;
@@ -76,7 +85,7 @@ function personajeHTML(pj) {
   const pavo = pj.pavo ? `<span class="pj-pavo"><span class="pj-muslo"><span class="pj-golpe"></span></span></span>` : "";
   return `<span class="pj-aura"></span><span class="pj-fx"></span>` +
     `<span class="pj-cuerpo" style="width:${ancho}%;aspect-ratio:${pj.w} / ${pj.h}">` +
-    `<img src="/sala/personajes/${pj.id}.webp" alt="" draggable="false">${ojos}${brillo}${pavo}</span>`;
+    `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${pavo}</span>`;
 }
 
 if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, direccionMesa, ladoPersonaje, personajeHTML};

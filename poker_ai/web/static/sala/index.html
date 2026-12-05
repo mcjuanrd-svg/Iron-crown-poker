@@ -273,12 +273,15 @@
           </div>
           <div class="comunitarias" id="comunitarias" aria-label="Cartas comunitarias"></div>
           <div class="fase" id="fase"></div>
-          <div class="crupier" id="crupier">
-            <span class="crupier-placa" id="crupier-nombre"></span>
-            <button type="button" class="propina" id="propina"></button>
-            <span class="crupier-dice" id="crupier-dice" aria-hidden="true" hidden></span><!-- se lee por #anuncio -->
-          </div>
         </div>
+      </div>
+      <!-- el crupier, sentado enfrente de ti (--crx/--cry): lleva la mesa, no juega -->
+      <span class="silla crupier-silla" aria-hidden="true"></span>
+      <img class="crupier-figura" src="/sala/crupier.svg" alt="" width="120" height="130" draggable="false">
+      <div class="crupier" id="crupier">
+        <span class="crupier-placa" id="crupier-nombre"></span>
+        <button type="button" class="propina" id="propina"></button>
+        <span class="crupier-dice" id="crupier-dice" aria-hidden="true" hidden></span><!-- se lee por #anuncio -->
       </div>
       <div id="personajes" aria-hidden="true"></div>
       <div id="asientos"></div>
@@ -297,8 +300,9 @@
       <span id="reacciones-etiqueta" class="sr-only" data-i18n="reacciones.enviar">Enviar una reacción a la mesa</span>
       <p class="nota" data-i18n="reacciones.nota"></p>
     </section>
-    <details class="registro" open>
-      <summary>Eventos de la mano</summary>
+    <details class="registro">
+      <summary><span class="registro-titulo" data-i18n="eventos.titulo">Eventos de la mano</span>
+        <span class="registro-ultimo" id="registro-ultimo" aria-live="off"></span></summary>
       <ol id="registro"></ol>
     </details>
     </div>

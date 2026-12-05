@@ -509,18 +509,28 @@ function carta(c, clase = "") {
   return `<span class="carta ${clase} ${/[♥♦]/.test(palo) ? "roja" : ""}" aria-label="${esc(rango + palo)}">${esc(rango)}${esc(palo)}</span>`;
 }
 
+// Ángulo (grados; 90 = abajo, 270 = arriba) del asiento que está `rel` puestos a tu izquierda. Tú, abajo en el centro;
+// el crupier, enfrente (arriba): los demás se reparten por los dos lados dejándole su hueco, así nadie se le sienta encima.
+function anguloAsiento(rel, n) {
+  if (rel === 0) return 90;
+  const izq = Math.ceil((n - 1) / 2), der = n - 1 - izq;
+  return rel <= izq ? 90 + 180 * rel / (izq + 1) : 270 + 180 * (rel - izq) / (der + 1);
+}
+
 function geometria(n, yo) {
   const movil = matchMedia("(max-width: 640px)").matches;
   const rx = movil ? 40 : 45, ry = movil ? 45 : 44;
-  return Array.from({length: n}, (_, i) => {
+  const frente = (anguloAsiento(0, n) + 180) * Math.PI / 180;  // justo enfrente de tu asiento
+  const crupier = {x: 50 + rx * Math.cos(frente), y: 50 + ry * Math.sin(frente)};
+  return Object.assign(Array.from({length: n}, (_, i) => {
     const rel = ((i - (yo ?? 0)) % n + n) % n;  // tu asiento siempre abajo en el centro
-    const a = (90 + rel * 360 / n) * Math.PI / 180;
+    const a = anguloAsiento(rel, n) * Math.PI / 180;
     const x = 50 + rx * Math.cos(a), y = 50 + ry * Math.sin(a);
     const lerp = f => [50 + (x - 50) * f, 50 + (y - 50) * f];
     // silla: algo más afuera que el asiento y girada con el respaldo hacia fuera (mira al centro de la mesa)
     return {x, y, apuesta: lerp(0.55), dealer: [50 + (x - 50) * 0.7 + 5 * Math.sin(a), 50 + (y - 50) * 0.7 - 5 * Math.cos(a)],
       silla: [...lerp(1.1), Math.round(a * 180 / Math.PI + 90)]};
-  });
+  }), {crupier});
 }
 
 const memoriaCelebracion = {};
@@ -534,6 +544,9 @@ function pintarMesa(t) {
   $("#mesa-info").innerHTML = `<strong>${esc(def ? nombreMesa(def) : "Mesa")}</strong>${ciegas}${def ? ` · ${esc(def.level_name)} <span class="bot-esquina-txt">bots</span>` : ""} · Mano ${t.hand_number}`;
 
   const geo = geometria(t.players.length, t.my_seat);
+  // el crupier (no juega: sin cartas, sin asiento, sin acciones) se sienta enfrente de ti
+  $("#mesa").style.setProperty("--crx", `${geo.crupier.x}%`);
+  $("#mesa").style.setProperty("--cry", `${geo.crupier.y}%`);
   const ultimas = {};
   const calle = t.history.length ? t.history[t.history.length - 1].street : null;
   for (const h of t.history) if (h.street === calle) ultimas[h.seat] = h;
@@ -578,9 +591,11 @@ function pintarMesa(t) {
   $("#bote").textContent = `Bote ${fmt(t.pot)}`;
   $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");
   $("#fase").textContent = final ? (final.showdown ? "Showdown" : "Mano terminada") : t.status === "waiting" ? "En espera" : FASES[calle] || "Preflop";
-  $("#registro").innerHTML = t.history.map(h =>
-    `<li>${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}</li>`).join("");
+  const evento = h => `${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}`;
+  $("#registro").innerHTML = t.history.map(h => `<li>${evento(h)}</li>`).join("");
   $("#registro").scrollTop = $("#registro").scrollHeight;  // lo último que pasó, siempre a la vista
+  // plegado, el panel enseña solo el último evento; desplegado, toda la mano
+  $("#registro-ultimo").innerHTML = t.history.length ? evento(t.history[t.history.length - 1]) : esc(tr("eventos.vacio"));
   pintarAcciones(t);
   celebrarAllIn(t);
   pintarChat(t);
@@ -633,6 +648,11 @@ function decirCrupier(texto) {
   clearTimeout(decirCrupier.t);
   decirCrupier.t = setTimeout(() => { globo.hidden = true; }, 3200);
 }
+// panel de eventos: plegado por defecto para dejar sitio a la mesa; se recuerda si lo abres
+const panelEventos = document.querySelector("details.registro");
+panelEventos.open = localStorage.getItem("rp_eventos") === "abierto";
+panelEventos.addEventListener("toggle", () => localStorage.setItem("rp_eventos", panelEventos.open ? "abierto" : "plegado"));
+
 function pintarCrupier() {
   $("#crupier-nombre").textContent = tr("crupier.nombre");
   $("#propina").textContent = tr("crupier.propina", {fichas: PROPINA});
@@ -677,6 +697,8 @@ function pintarPersonajes(t, geo) {
     }
     const {x, y} = geo[i], d = direccionMesa(x, y);
     const lado = ladoPersonaje(x, caja.left + caja.width * x / 100, innerWidth, hueco);
+    // arriba, hacia dentro de la mesa, taparía al crupier (pasa en móvil): sin personaje; su placa sigue con el avatar
+    if (y < 35 && lado !== (x > 51 ? 1 : -1)) { el.remove(); return; }
     el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
     if (el.dataset.estado !== estado) { el.className = `pj ${estado}`; el.dataset.estado = estado; }
   });
