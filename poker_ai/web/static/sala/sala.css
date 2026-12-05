@@ -748,3 +748,25 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .led.verde.on { background: #46e07a; box-shadow: 0 0 4px rgba(70,224,122,.8); }
 .medidor-texto { font-size: 11px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; }
 @media (max-width: 640px) { .led { width: 6px; } .medidor-texto { font-size: 10px; } }
+
+/* ---------- cartas propias con una leve inclinación natural (las comunitarias siguen rectas) */
+.asiento .cartas .carta:first-child { rotate: -5deg; translate: 0 1px; }
+.asiento .cartas .carta:last-child { rotate: 5deg; translate: 0 1px; }
+.asiento .cartas .carta:nth-child(2):not(:last-child) { rotate: -1.5deg; }   /* Omaha: abanico de cuatro */
+.asiento .cartas .carta:nth-child(3):not(:last-child) { rotate: 1.5deg; }
+
+/* ---------- crupier: recoge las cartas retiradas y acepta propinas */
+.recogida { position: absolute; inset: 0; pointer-events: none; }
+.crupier { position: relative; display: flex; align-items: center; gap: 6px; }
+.crupier-placa { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,236,220,.7); }
+.propina { font: inherit; font-size: 11px; font-weight: 700; color: var(--gold-300); background: rgba(10,15,30,.75);
+  border: 1px solid rgba(201,164,92,.55); border-radius: 999px; padding: 2px 9px; min-height: 24px; cursor: pointer; }
+.propina:hover { border-color: var(--gold-300); }
+.propina:disabled { opacity: .55; cursor: progress; }
+.crupier-dice { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; white-space: nowrap;  /* sobre la fila del crupier: no llega a otros asientos */
+  font-size: 12px; font-weight: 600; color: #1b1308; background: var(--ivory); border-radius: 999px; padding: 4px 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.45); z-index: 2; pointer-events: none; text-align: center; }
+.crupier-dice.nuevo { animation: globo-crupier .3s ease-out; }
+@keyframes globo-crupier { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .crupier-placa { display: none; } .crupier-dice { white-space: normal; width: 140px; font-size: 11px; border-radius: 10px; } }
+@media (prefers-reduced-motion: reduce) { .crupier-dice.nuevo { animation: none; } }

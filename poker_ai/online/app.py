@@ -299,6 +299,25 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
             raise HTTPException(400, str(exc))
         return {**me_payload(user), "spin": result}
 
+    @app.post("/api/tables/tip", dependencies=[Depends(same_origin)])
+    def tip(body: SpinIn, user=Depends(current_user)):
+        """Propina de 10 fichas virtuales al crupier de tu mesa (sale de tu cartera, no de tus fichas en juego)."""
+        action_limit.check(("tip", user["id"]))
+        if not wheel.REQUEST_ID.match(body.request_id):
+            raise HTTPException(400, "Identificador de propina no válido")
+        table = registry.table_of(user["id"])
+        if table is None:
+            raise HTTPException(409, "Siéntate en una mesa para dar propina al crupier")
+        try:
+            with db.transaction(db_path) as conn:
+                charged = ledger.tip_dealer(conn, user["id"], body.request_id)
+                if charged:
+                    audit.log(conn, "wallet.dealer_tip", actor="user", actor_user_id=user["id"],
+                              details={"table": table.id, "chips": ledger.DEALER_TIP})
+        except ledger.InsufficientChips:
+            raise HTTPException(400, f"Necesitas al menos {ledger.DEALER_TIP} fichas en tu cartera para dar propina")
+        return {**me_payload(user), "tip": {"chips": ledger.DEALER_TIP, "charged": charged}}
+
     # ------------------------------------------------------------ tienda
     @app.get("/api/store")
     def store(user=Depends(current_user)):

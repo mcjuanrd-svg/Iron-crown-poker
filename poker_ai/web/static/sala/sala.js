@@ -489,8 +489,10 @@ function pintarMesa(t) {
   for (const h of t.history) if (h.street === calle) ultimas[h.seat] = h;
   const final = t.result;
   const celebrando = celebracion(t, Date.now(), memoriaCelebracion);
+  const recoger = cartasQueSeRetiran(t);  // antes de repintar: dónde estaban las cartas de quien acaba de retirarse
+  $("#propina").hidden = t.my_seat == null;  // solo quien está sentado puede dar propina
 
-  $("#asientos").innerHTML = t.players.map((p, i) => {
+  $("#asientos").innerHTML =t.players.map((p, i) => {
     const g = geo[i];
     const cel = claseCelebracion(celebrando, i);
     // la silla vacía solo donde no hay personaje sentado
@@ -498,7 +500,7 @@ function pintarMesa(t) {
     if (p.empty) return `${silla}<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
     const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
     const enMano = t.status !== "waiting" && t.hand_number > 0;
-    const cartas = !enMano || p.out || (p.folded && !p.hero) ? "" : p.hole && p.hole.length
+    const cartas = !enMano || p.out || p.folded ? "" :p.hole && p.hole.length
       ? p.hole.map(c => carta(c, tam)).join("")
       : Array.from({length: t.hole_cards || 2}, () => carta(null, "mini")).join("");
     const pos = enMano && !p.out ? p.position : "";  // abreviatura de engine.position_names (UTG, HJ, BTN…)
@@ -521,6 +523,7 @@ function pintarMesa(t) {
     </div>`;
   }).join("");
   pintarPersonajes(t, geo);
+  llevarAlCrupier(recoger);
 
   $("#bote").textContent = `Bote ${fmt(t.pot)}`;
   $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");
@@ -533,6 +536,77 @@ function pintarMesa(t) {
   pintarChat(t);
   arrancarReloj(t);
 }
+
+// ---------------------------------------------------------------- cartas retiradas: se deslizan hasta el crupier
+// Van por una capa bajo el centro de la mesa y bajo los asientos: no tapan cartas, fichas ni botones. Cuando la
+// mesa ya dice que esa persona se retiró, sus cartas ya no se pintan; aquí solo vuela una copia y desaparece.
+const memoriaRetiro = {mano: null, retirados: new Set()};
+function cartasQueSeRetiran(t) {
+  if (memoriaRetiro.mano !== `${t.table_id}:${t.hand_number}`) {
+    memoriaRetiro.mano = `${t.table_id}:${t.hand_number}`;
+    memoriaRetiro.retirados = new Set();
+  }
+  const asientos = $("#asientos").querySelectorAll(".asiento");
+  const salen = [];
+  t.players.forEach((p, i) => {
+    if (!p.folded || memoriaRetiro.retirados.has(i)) return;
+    memoriaRetiro.retirados.add(i);
+    const cartas = asientos[i]?.querySelectorAll(".cartas .carta");  // solo si se veían (no al entrar a media mano)
+    if (cartas?.length) salen.push([...cartas].map(c => ({rect: c.getBoundingClientRect(), html: c.outerHTML})));
+  });
+  return salen;
+}
+function llevarAlCrupier(salen) {
+  if (!salen.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const capa = $("#recogida"), base = capa.getBoundingClientRect(), d = $("#crupier").getBoundingClientRect();
+  const destino = [d.left + d.width / 2 - base.left, d.top + d.height / 2 - base.top];
+  for (const cartas of salen) cartas.forEach(({rect, html}, k) => {
+    capa.insertAdjacentHTML("beforeend", html);
+    const el = capa.lastElementChild;
+    const x = rect.left - base.left, y = rect.top - base.top;
+    el.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${rect.width}px;height:${rect.height}px;margin:0`;
+    const dx = destino[0] - x - rect.width / 2, dy = destino[1] - y - rect.height / 2;
+    el.animate([{transform: "none", opacity: 1}, {transform: `translate(${dx}px, ${dy}px) rotate(${k ? 20 : -20}deg) scale(.55)`, opacity: 0}],
+      {duration: 520, delay: k * 60, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards"}).onfinish = () => el.remove();
+  });
+}
+
+// ---------------------------------------------------------------- propina al crupier: 10 fichas virtuales de tu cartera
+const PROPINA = 10;
+let propinaPendiente = null;  // mismo id hasta que el servidor responda: un reintento no cobra dos veces
+function decirCrupier(texto) {
+  const globo = $("#crupier-dice");
+  globo.textContent = texto;
+  globo.hidden = false;
+  globo.classList.remove("nuevo"); void globo.offsetWidth; globo.classList.add("nuevo");
+  $("#anuncio").textContent = texto;
+  clearTimeout(decirCrupier.t);
+  decirCrupier.t = setTimeout(() => { globo.hidden = true; }, 3200);
+}
+function pintarCrupier() {
+  $("#crupier-nombre").textContent = tr("crupier.nombre");
+  $("#propina").textContent = tr("crupier.propina", {fichas: PROPINA});
+  $("#propina").title = tr("crupier.propina_titulo", {fichas: PROPINA});
+}
+$("#propina").addEventListener("click", async () => {
+  const b = $("#propina");
+  if (b.disabled) return;
+  if ((YO?.balance ?? 0) < PROPINA) return decirCrupier(tr("crupier.sin_fichas", {fichas: PROPINA}));
+  b.disabled = true;
+  propinaPendiente ||= crypto.randomUUID();
+  try {
+    const r = await api("/api/tables/tip", {method: "POST", body: {request_id: propinaPendiente}});
+    propinaPendiente = null;
+    YO = r;
+    pintarCabecera();
+    decirCrupier(tr("crupier.gracias"));
+  } catch (err) {
+    if (err.status) propinaPendiente = null;  // el servidor contestó (no cobró): la próxima es otra propina
+    decirCrupier(err.message);
+  } finally {
+    b.disabled = false;
+  }
+});
 
 // Personajes: los elementos se conservan entre mensajes (si no, cada acción reiniciaría sus animaciones);
 // solo cambia la clase cuando cambia el estado real, y así cada reacción suena una vez.
@@ -612,6 +686,7 @@ function pintarIdioma() {
   aplicarTextos(document);
   $("#reacciones").innerHTML = botonesReaccion(IDIOMA);
   pintarSonido();
+  pintarCrupier();
 }
 pintarIdioma();
 $("#idioma").addEventListener("change", e => {

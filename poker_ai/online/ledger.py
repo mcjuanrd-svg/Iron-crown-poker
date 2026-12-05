@@ -8,6 +8,7 @@ import datetime
 WELCOME_BONUS = 10_000
 DAILY_BONUS = 5_000        # una vez por cuenta y día UTC; fichas virtuales sin valor
 RESCUE_BONUS = 2_000
+DEALER_TIP = 10             # propina al crupier: fichas virtuales que salen de tu cartera (no van a ninguna persona)
 RESCUE_BELOW = 200          # el rescate solo se puede pedir con menos de 200 fichas (y sin estar en una mesa)
 
 # Tipos de movimiento: todo lo que entra o sale de una cartera tiene un motivo explícito.
@@ -16,6 +17,7 @@ KINDS = {
     "buy_in": "Entrada en mesa", "cash_out": "Salida de mesa", "sitgo_fee": "Inscripción Sit & Go",
     "sitgo_refund": "Reembolso de inscripción", "sitgo_prize": "Premio Sit & Go (fichas virtuales)",
     "wheel": "Rueda de premios (fichas virtuales)", "cosmetic": "Compra de cosmético", "purchase": "Paquete de fichas", "purchase_refund": "Reembolso de paquete",
+    "dealer_tip": "Propina al crupier (fichas virtuales)",
 }
 
 
@@ -47,6 +49,12 @@ def post(conn, user_id, amount, kind, ref=None, idem_key=None, allow_negative=Fa
     conn.execute("INSERT INTO ledger (user_id, amount, kind, ref, idem_key) VALUES (?, ?, ?, ?, ?)",
                  (user_id, amount, kind, ref, idem_key))
     return True
+
+
+def tip_dealer(conn, user_id, request_id):
+    """Propina de DEALER_TIP fichas al crupier, una por request_id: repetir la petición (doble clic, reintento de
+    red) no cobra dos veces. Devuelve True si cobró ahora. Sin fichas suficientes lanza InsufficientChips."""
+    return post(conn, user_id, -DEALER_TIP, "dealer_tip", ref="propina al crupier", idem_key=f"tip:{request_id}")
 
 
 def history(conn, user_id, limit=50):

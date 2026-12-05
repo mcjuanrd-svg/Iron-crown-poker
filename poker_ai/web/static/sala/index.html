@@ -258,6 +258,7 @@
           <use href="#herraje" transform="translate(789 499) rotate(-28)"/><use href="#herraje" transform="translate(211 499) rotate(28)"/>
           <use href="#herraje" transform="translate(25 376.5) rotate(71)"/><use href="#herraje" transform="translate(25 143.5) rotate(-71)"/>
         </svg>
+        <div class="recogida" id="recogida" aria-hidden="true"></div><!-- cartas retiradas camino del crupier, bajo el centro -->
         <div class="centro">
           <div class="bote-zona">
             <svg class="bote-fichas" viewBox="0 0 64 40" aria-hidden="true" focusable="false"><use href="#pila" x="4" y="14"/><use href="#pila-alta" x="24" y="2"/><use href="#pila" x="44" y="18"/></svg>
@@ -266,6 +267,11 @@
           </div>
           <div class="comunitarias" id="comunitarias" aria-label="Cartas comunitarias"></div>
           <div class="fase" id="fase"></div>
+          <div class="crupier" id="crupier">
+            <span class="crupier-placa" id="crupier-nombre"></span>
+            <button type="button" class="propina" id="propina"></button>
+            <span class="crupier-dice" id="crupier-dice" aria-hidden="true" hidden></span><!-- se lee por #anuncio -->
+          </div>
         </div>
       </div>
       <div id="personajes" aria-hidden="true"></div>
