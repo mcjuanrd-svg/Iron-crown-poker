@@ -687,6 +687,7 @@ function pintarIdioma() {
   $("#reacciones").innerHTML = botonesReaccion(IDIOMA);
   pintarSonido();
   pintarCrupier();
+  pintarAvisoIntro();
 }
 pintarIdioma();
 $("#idioma").addEventListener("change", e => {
@@ -832,4 +833,45 @@ async function levantarse() {
 $("#levantarse").addEventListener("click", levantarse);
 addEventListener("resize", () => { if (estado && !$("#view-mesa").hidden) pintarMesa(estado); });
 
-mostrar();
+
+// ---------------------------------------------------------------- términos e intro de arranque
+function pintarAvisoIntro() {
+  const aviso = $("#intro-aviso");
+  if (!aviso) return;  // la intro ya se fue
+  aviso.innerHTML = `${esc(tr("intro.edad", {edad: EDAD_MINIMA}))} · ${esc(tr("intro.bots"))} · ${esc(tr("intro.acepta"))}
+    <button type="button" class="enlace" data-terminos>${esc(tr("intro.terminos"))}</button>`;
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-terminos]")) return;
+  $("#terminos-texto").innerHTML = Array.from({length: 8}, (_, i) =>
+    `<h3>${esc(tr(`terminos.t${i + 1}`))}</h3><p>${esc(tr(`terminos.p${i + 1}`, {edad: EDAD_MINIMA}))}</p>`).join("");
+  $("#terminos").showModal();
+});
+
+// La intro tapa la sala hasta que la primera vista, las fuentes y las imágenes de la mesa han cargado,
+// y se va en cuanto están, tras un mínimo de INTRO_MIN_MS (el vídeo dura 6 s; no se espera a que acabe). Sin movimiento o sin vídeo: queda el fotograma fijo.
+function arrancar() {
+  const intro = $("#intro"), video = $("#intro-video"), barra = $("#intro-barra");
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sinVideo = () => intro.classList.add("sin-video");
+  video.addEventListener("error", sinVideo, true);  // también el error de <source>
+  if (!quieto) video.play().catch(sinVideo);
+  const imagen = src => new Promise(listo => { const i = new Image(); i.onload = i.onerror = listo; i.src = src; });
+  const tareas = [mostrar(), document.fonts?.ready,
+    ...["/sala/salon.svg", "/sala/silla.svg", ...PERSONAJES.map(p => `/sala/personajes/${p.id}.webp`)].map(imagen)];
+  const pintar = hechas => {
+    const pct = progresoIntro(hechas, tareas.length);
+    barra.style.setProperty("--progreso", `${pct}%`);
+    barra.setAttribute("aria-valuenow", pct);
+  };
+  pintar(0);
+  // shortcut: si algo se cuelga 15 s se abre igual; la sala enseña sus propios errores de red
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  Promise.all([Promise.race([seguirCarga(tareas, pintar), espera(15000)]), espera(INTRO_MIN_MS)]).then(() => {
+    intro.setAttribute("aria-busy", "false");
+    intro.classList.add("fuera");
+    setTimeout(() => intro.remove(), quieto ? 0 : 400);
+  });
+}
+arrancar();
