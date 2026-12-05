@@ -302,8 +302,6 @@ async function cargarLobby() {
 }
 
 function pintarNiveles() {
-  $("#niveles").innerHTML = Object.values(LOBBY.levels).map(l =>
-    `<div class="nivel"><h3>${esc(l.name)} · ${esc(l.label)}</h3><p>${esc(l.description)}</p></div>`).join("");
   $("#f-nivel").innerHTML = `<option value="">Todos</option>` + Object.entries(LOBBY.levels).map(([k, l]) =>
     `<option value="${k}">${esc(l.name)} · ${esc(l.label)}</option>`).join("");
 }

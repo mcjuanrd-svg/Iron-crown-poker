@@ -137,10 +137,6 @@ label.check input { margin-top: 3px; accent-color: var(--gold-500); width: 18px;
 .aviso { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 16px;
   border-radius: 12px; border: 1px solid var(--gold-500); background: rgba(201,164,92,.08); }
 
-.niveles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.nivel { padding: 14px 16px; border-radius: 12px; background: rgba(24, 36, 74, .55); border: 1px solid rgba(201,164,92,.15); }
-.nivel h3 { margin: 0 0 4px; font-size: 16px; color: var(--gold-300); }
-.nivel p { margin: 0; color: var(--text-2); font-size: 13px; }
 
 dialog { background: var(--navy-900); color: var(--text); border: 1px solid var(--gold-500); border-radius: 16px; padding: 22px;
   width: min(420px, 92vw); }
@@ -284,7 +280,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .topbar { padding: 8px 12px; }
   .marca span { display: none; }
   .lobby { padding: 14px 12px 40px; }
-  .categorias, .niveles { grid-template-columns: 1fr; }
+  .categorias { grid-template-columns: 1fr; }
   .categoria { display: grid; grid-template-columns: 96px 1fr; }
   .categoria .arte { height: auto; }
   .categoria .arte svg { height: 70px; }
