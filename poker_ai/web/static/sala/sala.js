@@ -17,19 +17,15 @@ async function api(path, {method = "GET", body} = {}) {
 }
 
 // ---------------------------------------------------------------- ilustraciones originales por modalidad
+// Arte de cada modalidad (fichas de colores, cuatro cartas, mesita de tres): solo decorado, sin billetes ni dinero.
 const ARTE = {
-  cash: `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M30 92h60M38 92V18a22 22 0 0 1 44 0v74" fill="none" stroke="url(#g-gold)" stroke-width="3"/>
-    <g class="pendulo" style="transform-origin:60px 22px"><line x1="60" y1="22" x2="60" y2="70" stroke="#c9a45c" stroke-width="2"/><circle cx="60" cy="75" r="7" fill="url(#g-gold)"/></g>
-    <circle cx="60" cy="22" r="4" fill="#f4ecdc"/><circle cx="96" cy="30" r="9" fill="none" stroke="#c9a45c" stroke-width="2" stroke-dasharray="3 2"/></svg>`,
-  omaha: `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M50 12h20M54 12v24L30 82a8 8 0 0 0 7 12h46a8 8 0 0 0 7-12L66 36V12" fill="none" stroke="url(#g-gold)" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M38 70h44l6 12a6 6 0 0 1-5 9H37a6 6 0 0 1-5-9z" fill="rgba(201,164,92,.35)"/>
-    <g transform="rotate(-12 52 72)"><rect x="46" y="58" width="14" height="20" rx="2" fill="#f4ecdc"/></g><g transform="rotate(10 66 72)"><rect x="60" y="58" width="14" height="20" rx="2" fill="#f4ecdc"/></g>
-    <circle cx="86" cy="30" r="2.5" fill="#e8d3a3"/><circle cx="94" cy="20" r="1.6" fill="#e8d3a3"/><circle cx="30" cy="34" r="2" fill="#e8d3a3"/></svg>`,
-  sitgo: `<svg viewBox="0 0 120 100" aria-hidden="true"><line x1="6" y1="58" x2="114" y2="50" stroke="#c9a45c" stroke-width="2.5"/>
-    <path d="M12 58v34M108 50v42" stroke="#a8843f" stroke-width="3"/>
-    <g transform="rotate(-4 60 40)"><rect x="52" y="24" width="18" height="26" rx="2.5" fill="#f4ecdc"/><text x="56" y="42" font-size="13" font-family="Georgia" fill="#b3261e">K</text></g>
-    <line x1="30" y1="34" x2="92" y2="30" stroke="#e8d3a3" stroke-width="2" stroke-linecap="round"/>
-    <g fill="url(#g-gold)"><ellipse cx="30" cy="34" rx="6" ry="2.5"/><ellipse cx="30" cy="31" rx="6" ry="2.5"/><ellipse cx="92" cy="30" rx="6" ry="2.5"/></g></svg>`,
+  cash: `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="62" cy="74" rx="46" ry="6" fill="rgba(0,0,0,.4)"/>
+    <g transform="translate(20 30) scale(1.5)"><use href="#pila-roja"/></g><g transform="translate(47 14) scale(1.6)"><use href="#pila-alta"/></g>
+    <g transform="translate(77 30) scale(1.5)"><use href="#pila"/></g></svg>`,
+  omaha: `<svg viewBox="0 0 120 100" aria-hidden="true"><g transform="translate(60 96)"><g transform="rotate(-27) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#121212">A</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#121212">♠</text></g><g transform="rotate(-9) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#b3261e">K</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#b3261e">♥</text></g><g transform="rotate(9) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#b3261e">8</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#b3261e">♥</text></g><g transform="rotate(27) translate(-15 -80)"><rect width="30" height="44" rx="3" fill="#f4ecdc" stroke="#1a1408" stroke-width=".8"/><text x="4" y="13" font-size="11" font-weight="700" font-family="Georgia" fill="#121212">10</text><text x="15" y="33" font-size="16" text-anchor="middle" fill="#121212">♣</text></g></g></svg>`,
+  sitgo: `<svg viewBox="0 0 120 100" aria-hidden="true"><g fill="#6b1f1f" stroke="#2a0c0c"><rect x="16" y="34" width="18" height="16" rx="4"/><rect x="86" y="34" width="18" height="16" rx="4"/><rect x="51" y="80" width="18" height="14" rx="4"/></g>
+    <ellipse cx="60" cy="62" rx="48" ry="22" fill="#5a3a1c" stroke="#2a160a" stroke-width="2"/><ellipse cx="60" cy="60" rx="41" ry="16" fill="#1d7a4c" stroke="#0f4a2d"/>
+    <rect x="52" y="46" width="14" height="19" rx="2" fill="#f4ecdc" transform="rotate(-8 59 55)"/><ellipse cx="78" cy="63" rx="6" ry="2.5" fill="#e2b452"/></svg>`,
 };
 const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
   small_blind: "Pone la SB", big_blind: "Pone la BB"};
@@ -313,7 +309,7 @@ function pintarLobby() {
   $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria" role="tab" aria-selected="${c.id === categoria}" aria-controls="lista-mesas" data-cat="${c.id}">
       <span class="etiqueta abierta">Disponible</span>
       <div class="arte">${ARTE[c.id]}</div>
-      <div class="texto"><span class="tipo">${esc(c.kind)}</span><h3>${esc(c.name)}</h3><div class="juego">${esc(c.game)}</div></div>
+      <div class="texto"><h3>${esc(c.kind)}</h3><div class="juego">${esc(c.game)}</div></div>
     </button>`).join("");
   const cat = LOBBY.categories.find(c => c.id === categoria);
   $("#categoria-desc").textContent = cat ? cat.blurb : "";
@@ -342,7 +338,7 @@ function pintarMesas() {
     const buyin = t.category === "sitgo" ? `Inscripción ${fmt(t.min_buy_in)} · premio ${fmt(t.prize)}` : `Buy-in ${fmt(t.min_buy_in)} – ${fmt(t.max_buy_in)}`;
     const gente = t.category === "sitgo"
       ? (t.registered ? `${t.registered}/3 inscritos esperando` : "Sin inscritos ahora")
-      : `${t.humans} ${t.humans === 1 ? "persona" : "personas"} · ${t.bots} bots`;
+      : `${t.humans} ${t.humans === 1 ? "persona" : "personas"}`;
     const boton = t.you_are_seated ? `<a class="btn gold small" href="#/mesa">Volver</a>`
       : `<button class="btn gold small" data-unirse="${t.id}">${t.mode === "sitgo" ? "Inscribirse" : "Sentarse"}</button>`;
     return `<div class="fila-mesa ${t.you_are_seated ? "sentado" : ""}">
@@ -350,7 +346,7 @@ function pintarMesas() {
       <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant === "omaha" ? "Pot-Limit" : "No-Limit"}</div></div>
       <div class="dato">${buyin}</div>
       <div class="dato" aria-label="${gente}">${gente}<div class="asientos-barra" aria-hidden="true">${barra}</div></div>
-      <div>${esc(t.level_name)} <span class="bot-esquina-txt">bots</span><div class="sub" title="Bots de IA en esta mesa">${esc(t.level_label)} · IA: ${esc((t.bot_lineup || []).join(", "))}</div></div>
+      <div>${esc(t.level_name)}<div class="sub">${esc(t.level_label)}</div></div>
       <div class="unirse">${boton}</div>
     </div>`;
   }).join("");
@@ -370,11 +366,6 @@ $("#categorias").addEventListener("keydown", e => {
   pintarLobby();
   $(`[data-cat="${categoria}"]`).focus();
 });
-document.querySelectorAll("[data-ir-categoria]").forEach(b => b.addEventListener("click", () => {
-  categoria = b.dataset.irCategoria;
-  pintarLobby();
-  $("#lista-mesas").scrollIntoView({behavior: "smooth", block: "start"});
-}));
 ["#f-ciegas", "#f-nivel", "#f-abiertas"].forEach(s => $(s).addEventListener("change", pintarMesas));
 
 // ---------------------------------------------------------------- sentarse / inscribirse

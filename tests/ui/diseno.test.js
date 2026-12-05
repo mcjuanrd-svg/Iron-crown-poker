@@ -121,7 +121,9 @@ test("salón del castillo: decorado sin texto, oculto a lectores y con el fuego 
   }
   const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
   assert.match(html, /<div class="salon-deco" aria-hidden="true">/);
-  assert.strictEqual((html.match(/class="antorcha t\d"/g) || []).length, 4);
+  const lobby = html.slice(html.indexOf('<div class="lobby-deco" aria-hidden="true">'), html.indexOf('<header', html.indexOf('lobby-deco')));
+  assert.strictEqual((lobby.match(/class="antorcha t\d"/g) || []).length, 2);  // salón del lobby
+  assert.strictEqual((html.match(/class="antorcha t\d"/g) || []).length, 6);   // y las 4 de la mesa
   assert.match(html, /<svg class="tablero"[^>]*aria-hidden="true"/);
   assert.match(html, /stop-color: var\(--felt/);  // el paño sigue usando el fieltro elegido en la tienda
   assert.ok(reducido.some(r => r.selectores.includes(".antorcha .chispa") && /display:\s*none/.test(r.cuerpo)));
