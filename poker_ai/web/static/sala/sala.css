@@ -142,7 +142,9 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* mesa al 75 % del ancho (un 25 % más pequeña), centrada y sin pasar del alto de la pantalla (deja sitio para reacciones, eventos y acciones).
    56px abajo: tu placa (cartas, medidor de tu mano y nivel) sobresale de la mesa unos 50px; así queda dentro del salón,
    fuera del degradado del borde y lejos de los paneles de reacciones y eventos, a cualquier tamaño de pantalla */
-.mesa { position: relative; width: min(75%, (100dvh - 476px) * 2 / 1.05); min-width: min(100%, 560px); aspect-ratio: 2 / 1.05; margin: 20px auto 56px; }
+/* 18 % más grande que antes (75 % → 88,5 %; el límite por altura, igual): en pantallas bajas o estrechas se encoge
+   en vez de salirse. El margen de abajo deja sitio a tu asiento, que asoma por debajo del tapete. */
+.mesa { position: relative; width: min(88.5%, (100dvh - 476px) * 2.36 / 1.05); min-width: min(100%, 660px); aspect-ratio: 2 / 1.05; margin: 20px auto 72px; }
 /* ---------- salón del castillo: ocupa todo el ancho de la pantalla; la mesa sigue al 75 % del contenido */
 .mesa-vista { overflow-x: clip; background: #120e0b; }
 .salon { position: relative; margin-inline: calc(50% - 50vw); padding: 6px calc(50vw - 50%) 22px; overflow: hidden; isolation: isolate;
@@ -254,10 +256,12 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .placa .pos { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); }
 .placa .estilo { font-size: 11px; color: var(--text-3); }
 .asiento.heroe .placa { border-color: var(--gold-500); }
+/* tu asiento, un poco más abajo: más aire entre tus cartas y la apuesta (la coloca colocarApuestas, en sala.js) */
+.asiento.heroe { transform: translate(-50%, -38%); }
 .asiento.turno .placa { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px rgba(232,211,163,.35); animation: turno-pulso 1.4s ease-in-out infinite alternate; }
 @keyframes turno-pulso { to { box-shadow: 0 0 0 2px var(--gold-bright), 0 0 26px var(--gold-glow); } }
 .asiento.retirado { opacity: .45; }
-.apuesta { position: absolute; left: var(--bx); top: var(--by); transform: translate(-50%, -50%); font-size: 11px; font-weight: 700;
+.apuesta { position: absolute; z-index: 2; left: var(--bx); top: var(--by); transform: translate(-50%, -50%); white-space: nowrap; font-size: 11px; font-weight: 700;
   color: var(--ivory); background: rgba(0,0,0,.45); border-radius: 99px; padding: 2px 8px 2px 19px; font-variant-numeric: tabular-nums; }
 .apuesta::before { content: ""; position: absolute; left: 4px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
   background: radial-gradient(circle, var(--gold-300) 30%, var(--gold-600) 32% 60%, var(--gold-300) 62%); }
@@ -307,7 +311,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .categoria { display: grid; grid-template-columns: 96px 1fr; }
   .categoria .arte { height: auto; }
   .categoria .arte svg, .categoria .arte img { height: 70px; }
-  .mesa { aspect-ratio: 3 / 4; margin: 20px auto 52px; }  /* sitio para el resultado bajo tu asiento */
+  .mesa { aspect-ratio: 3 / 4; margin: 20px auto 68px; }  /* sitio para el resultado bajo tu asiento */
   .mesa-info { font-size: 12px; }
   .fieltro { inset: 10% 14%; }
   .silla { width: 84px; height: 77px; margin: -38px 0 0 -42px; }

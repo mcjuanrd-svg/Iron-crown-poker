@@ -519,7 +519,7 @@ function anguloAsiento(rel, n) {
 
 function geometria(n, yo) {
   const movil = matchMedia("(max-width: 640px)").matches;
-  const rx = movil ? 40 : 45, ry = movil ? 45 : 44;
+  const rx = movil ? 38 : 45, ry = movil ? 45 : 44;  // en móvil, 38: los asientos laterales no se salen de la pantalla
   const frente = (anguloAsiento(0, n) + 180) * Math.PI / 180;  // justo enfrente de tu asiento
   const crupier = {x: 50 + rx * Math.cos(frente), y: 50 + ry * Math.sin(frente)};
   return Object.assign(Array.from({length: n}, (_, i) => {
@@ -531,6 +531,33 @@ function geometria(n, yo) {
     return {x, y, apuesta: lerp(0.55), dealer: [50 + (x - 50) * 0.7 + 5 * Math.sin(a), 50 + (y - 50) * 0.7 - 5 * Math.cos(a)],
       silla: [...lerp(1.1), Math.round(a * 180 / Math.PI + 90)]};
   }), {crupier});
+}
+
+// Apuesta de cada asiento: delante de él, hacia el centro, justo fuera de todo lo que ocupa el asiento (cartas,
+// placa, nivel, medidor y última acción), sea cual sea su tamaño en esta pantalla. Un punto fijo del camino al
+// centro no basta: tu asiento es más alto que los demás y sus cartas tapaban la apuesta.
+const APUESTA_HUECO = 6;  // px libres entre el asiento y la ficha de la apuesta
+function colocarApuestas() {
+  const m = $("#mesa").getBoundingClientRect();
+  if (!m.width) return;
+  const asientos = $("#asientos").querySelectorAll(".asiento");
+  for (const b of $("#asientos").querySelectorAll(".apuesta")) {
+    const a = asientos[b.dataset.asiento];
+    if (!a) continue;
+    const r = [a, ...a.children].map(e => e.getBoundingClientRect()).filter(x => x.width)  // las cartas pueden salirse del asiento
+      .reduce((u, x) => ({l: Math.min(u.l, x.left), t: Math.min(u.t, x.top), r: Math.max(u.r, x.right), b: Math.max(u.b, x.bottom)}),
+        {l: Infinity, t: Infinity, r: -Infinity, b: -Infinity});
+    const sx = (r.l + r.r) / 2 - m.left, sy = (r.t + r.b) / 2 - m.top;
+    let dx = m.width / 2 - sx, dy = m.height / 2 - sy;
+    const largo = Math.hypot(dx, dy) || 1;
+    dx /= largo; dy /= largo;
+    // distancia por el rayo hasta salir del asiento agrandado con media ficha y el hueco
+    const k = Math.min(largo * .8,  // nunca hasta el centro (bote y comunitarias)
+      ((r.r - r.l) / 2 + b.offsetWidth / 2 + APUESTA_HUECO) / Math.max(Math.abs(dx), 1e-6),
+      ((r.b - r.t) / 2 + b.offsetHeight / 2 + APUESTA_HUECO) / Math.max(Math.abs(dy), 1e-6));
+    b.style.setProperty("--bx", `${(sx + dx * k) / m.width * 100}%`);
+    b.style.setProperty("--by", `${(sy + dy * k) / m.height * 100}%`);
+  }
 }
 
 const memoriaCelebracion = {};
@@ -570,7 +597,7 @@ function pintarMesa(t) {
     const u = ultimas[i];
     const neto = final ? final.net[i] : null;
     const dealer = enMano && p.position === "BTN" ? `<span class="dealer" style="--dx:${g.dealer[0]}%;--dy:${g.dealer[1]}%" aria-label="botón del dealer">D</span>` : "";
-    const apuesta = p.bet ? `<span class="apuesta" style="--bx:${g.apuesta[0]}%;--by:${g.apuesta[1]}%">${fmt(p.bet)}</span>` : "";
+    const apuesta = p.bet ? `<span class="apuesta" data-asiento="${i}" style="--bx:${g.apuesta[0]}%;--by:${g.apuesta[1]}%">${fmt(p.bet)}</span>` : "";
     const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
       : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
@@ -588,6 +615,7 @@ function pintarMesa(t) {
   }).join("");
   pintarPersonajes(t, geo);
   llevarAlCrupier(recoger);
+  colocarApuestas();
 
   $("#bote").textContent = `Bote ${fmt(t.pot)}`;
   $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");

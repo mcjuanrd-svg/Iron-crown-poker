@@ -93,8 +93,8 @@ test("las recompensas nunca sugieren dinero real", () => {
   assert.strictEqual((html.match(/class="insignia-virtual"/g) || []).length, 2);  // bono diario y rueda
 });
 
-test("mesa al 75 %, reacciones y eventos lado a lado, acciones debajo", () => {
-  assert.ok(R.some(r => r.selectores.includes(".mesa") && !r.media && /width:\s*min\(75%/.test(r.cuerpo) && /margin:[^;]*auto/.test(r.cuerpo)));
+test("mesa al 88,5 % (75 % + 18 %), reacciones y eventos lado a lado, acciones debajo", () => {
+  assert.ok(R.some(r => r.selectores.includes(".mesa") && !r.media && /width:\s*min\(88\.5%/.test(r.cuerpo) && /margin:[^;]*auto/.test(r.cuerpo)));
   assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && !r.media && /grid-template-columns:\s*1fr 1fr/.test(r.cuerpo)));
   assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && /max-width:\s*640px/.test(r.media) && /grid-template-columns:\s*1fr;/.test(r.cuerpo)));
   const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
