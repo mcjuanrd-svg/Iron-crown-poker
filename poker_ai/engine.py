@@ -100,6 +100,7 @@ class HandResult:
     blinds: tuple = ()              # ((seat, fichas), (seat, fichas))
     folded: list = field(default_factory=list)
     showdown: bool = False
+    payout: dict = field(default_factory=dict)  # fichas cobradas por asiento (botes ganados)
 
 
 def _runouts(rest, to_come, rng, samples):
@@ -249,7 +250,7 @@ class Game:
         net = [payout.get(i, 0) - invested[i] for i in range(n)]
         ev_net = [ev_payout[i] - invested[i] for i in range(n)] if ev_payout and showdown else list(net)
         return HandResult(net, ev_net, list(full_board), holes, log, positions, detail, button, blinds,
-                          folded, showdown)
+                          folded, showdown, payout=dict(payout))
 
     def _betting_round(self, agents, holes, board, street, first, bets, stacks, invested, folded,
                        positions, log, put, on_action=None):

@@ -213,6 +213,35 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .carta.hueco { background: transparent; border: 1px dashed rgba(244,236,220,.2); box-shadow: none; }
 .carta.mini { width: 28px; height: 40px; font-size: 12px; }
 .carta.omaha { width: 34px; height: 48px; font-size: 13px; }
+/* ---------- reparto: cada carta vuela desde el mazo del crupier (--dx/--dy) con un breve escalonado (--retardo, de
+   reparto.js); las que se ven boca arriba llegan de dorso y se giran. Al terminar, la carta queda tal cual. */
+.carta.reparto, .carta.reparto-boca, .carta.revela { position: relative; }
+.carta.reparto { animation: carta-vuela .42s cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
+.carta.reparto-boca { animation: carta-voltea .62s cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
+.carta.revela { animation: carta-gira .5s ease-in-out var(--retardo, 0ms) backwards; }
+.carta.reparto-boca::after, .carta.revela::after { content: ""; position: absolute; inset: -2px; border-radius: inherit;
+  background: repeating-linear-gradient(45deg, #18244a 0 5px, #223260 5px 10px); border: 2px solid var(--gold-600); opacity: 0; }
+.carta.reparto-boca::after { animation: dorso-hasta-girar .62s linear var(--retardo, 0ms) backwards; }
+.carta.revela::after { animation: dorso-hasta-girar-media .5s linear var(--retardo, 0ms) backwards; }
+@keyframes carta-vuela { from { transform: translate(var(--dx, 0), var(--dy, 0)) scale(.55) rotate(-18deg); opacity: 0; } 18% { opacity: 1; } to { transform: none; } }
+@keyframes carta-voltea { 0% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(.55) rotate(-18deg); opacity: 0; } 12% { opacity: 1; }
+  62% { transform: none; } 78% { transform: scaleX(0); } 100% { transform: none; } }
+@keyframes carta-gira { 0%, 100% { transform: none; } 50% { transform: scaleX(0); } }
+@keyframes dorso-hasta-girar { 0%, 77.9% { opacity: 1; } 78%, 100% { opacity: 0; } }
+@keyframes dorso-hasta-girar-media { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+/* las cartas de la jugada ganadora quedan con un aro dorado mientras se ve el resultado */
+.carta.mejor { box-shadow: 0 0 0 2px var(--gold-300), 0 0 10px 2px rgba(243,210,122,.55), 0 3px 8px rgba(0,0,0,.4); }
+/* quien cobra: su avatar y su placa se iluminan con un brillo cálido, en cada mano que gana */
+.asiento.gana-mano .placa { animation: placa-gana 2.2s ease-out 1 both; }
+@keyframes placa-gana { 0% { box-shadow: 0 0 0 0 rgba(243,210,122,0); }
+  25% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 22px 6px rgba(243,210,122,.6); }
+  100% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 10px 2px rgba(243,210,122,.3); } }
+/* resultado de la mano en el panel bajo la mesa: legible, sin tapar asientos, cartas ni el medidor */
+.panel-accion .resultado-lineas { display: flex; flex-direction: column; gap: 2px; width: 100%; font-weight: 700; color: var(--gold-bright); }
+@media (prefers-reduced-motion: reduce) {
+  .carta.reparto, .carta.reparto-boca, .carta.revela, .carta.reparto-boca::after, .carta.revela::after { animation: none; }
+  .asiento.gana-mano .placa { animation: none; box-shadow: 0 0 0 2px var(--gold-300), 0 0 10px 2px rgba(243,210,122,.3); }
+}
 
 .asiento { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 104px;
   display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }

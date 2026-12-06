@@ -7,6 +7,7 @@ la valida con las mismas reglas que el motor. Cada persona recibe solo sus carta
 Cada mesa juega en su propio hilo con el motor existente (Game.play); las personas esperan su turno con un
 tiempo límite y, si no responden, el servidor pasa o se retira por ellas.
 """
+import itertools
 import json
 import secrets
 import threading
@@ -47,7 +48,7 @@ def bot_name(table_id, seat):
 class Settings:
     turn_seconds: float = 10.0      # tiempo para actuar (como mucho MAX_TURN_SECONDS)
     bot_delay: tuple = (0.8, 3.2)   # pausa de los bots (mín, máx) en segundos; 0 = sin pausa (pruebas)
-    hand_pause: float = 2.5         # pausa entre manos, para ver el resultado
+    hand_pause: float = 4.5         # pausa entre manos para ver el resultado (≥ 4 s); «Siguiente mano» la acorta
     sitgo_fill_seconds: float = 20  # espera de otros jugadores antes de completar el Sit & Go con bots
     max_timeouts: int = 2           # turnos seguidos sin responder antes de levantar a la persona (cash)
     one_connection_per_table: bool = True  # anticolusión: dos cuentas de la misma conexión, nunca en la misma mesa
@@ -84,6 +85,35 @@ def hand_moments(res, hand_start, big_blind, omaha, settings):
         else:
             out.append(None)
     return out
+
+
+HAND_KEYS = ["high_card", "pair", "two_pair", "trips", "straight", "flush", "full_house", "quads", "straight_flush"]
+
+
+def best_five(hole, board, omaha):
+    """Las 5 cartas que forman la mejor jugada (y su rango), con las reglas de cada variante."""
+    if omaha:
+        combos = (h + b for h in itertools.combinations(hole, 2) for b in itertools.combinations(board, 3))
+    else:
+        combos = itertools.combinations(list(hole) + list(board), 5)
+    return max(((A.hand_rank(list(c)), c) for c in combos), key=lambda x: x[0])
+
+
+def hand_summary(res, omaha):
+    """Resultado para la pantalla: quién cobra, cuánto y con qué jugada (solo si hubo showdown).
+    Sin showdown (todos los demás se retiraron) no se inventa jugada: se cobra el bote sin disputa."""
+    winners = []
+    for seat, amount in sorted(res.payout.items(), key=lambda x: (-x[1], x[0])):
+        if amount <= 0:
+            continue
+        w = {"seat": seat, "amount": amount, "hand": None, "rank": None, "cards": []}
+        if res.showdown and res.holes[seat] and len(res.board) == 5:
+            rank, cards = best_five(res.holes[seat], res.board, omaha)
+            key = HAND_KEYS[rank[0]]
+            w.update(hand="royal_flush" if key == "straight_flush" and rank[1] == 14 else key,
+                     rank=list(rank[1:]), cards=[A.card_str(c) for c in cards])
+        winners.append(w)
+    return {"uncontested": not res.showdown, "pot": sum(res.payout.values()), "winners": winners}
 
 
 class Clock:
@@ -178,6 +208,7 @@ class OnlineTable:
         self.bot_timer = None             # pausa de bot en curso; None = cancelada o sin pausa
         self.bot_seat = None              # asiento del bot que está «pensando», para mostrar a quién le toca
         self.events, self.result, self.holes, self.hand_start = [], None, {}, [0] * self.n
+        self.next_votes = set()  # quienes pulsaron «Siguiente mano» en esta pausa
         self.join_queue = []             # personas que se sientan al acabar la mano en curso
         self.places = {}
         self.thread = None
@@ -198,6 +229,19 @@ class OnlineTable:
 
     def humans(self):
         return [s for s in self.seats if s and not s.is_bot]
+
+    def _everyone_ready(self):
+        people = {s.user["id"] for s in self.humans() if s.user and s.stack > 0 and not s.leaving}
+        return bool(people) and people <= self.next_votes
+
+    def vote_next(self, user_id):
+        """«Siguiente mano»: solo entre manos y solo cuenta el de quien está sentado; nunca salta el resultado a los demás."""
+        with self.cond:
+            if self.status != "between" or self.seat_of(user_id) is None:
+                return False
+            self.next_votes.add(user_id)
+            self.cond.notify_all()
+            return True
 
     def seat_of(self, user_id):
         return next((i for i, s in enumerate(self.seats) if s and s.user and s.user["id"] == user_id), None)
@@ -378,8 +422,12 @@ class OnlineTable:
                     if self.mode == "sitgo":
                         record_eliminations(self.places, stacks, [s.stack if s else 0 for s in self.seats])
                     self._persist_hand(res)
+                    self.next_votes = set()
                     self._notify()
-                time.sleep(self.settings.hand_pause)
+                    # el resultado se queda en pantalla; si todas las personas sentadas piden la siguiente, se acorta
+                    end = time.monotonic() + self.settings.hand_pause
+                    while (left := end - time.monotonic()) > 0 and not self._everyone_ready():
+                        self.cond.wait(left)
             self._finish()
         except Exception as exc:  # una mesa rota no debe tumbar el servidor ni perder fichas
             with self.cond:
@@ -574,7 +622,8 @@ class OnlineTable:
                              "street": e["street"], "action": e["action"], "chips": e["chips"],
                              # all-in confirmado: puso fichas y se quedó sin ninguna (subida, igualada o ciega)
                              "all_in": e["chips"] > 0 and e["stacks"][e["seat"]] == 0} for e in self.events],
-                "result": {"net": res.net, "showdown": res.showdown,
+                "result": {"net": res.net, "showdown": res.showdown, **hand_summary(res, self.variant == "omaha"),
+                           "next_votes": len(self.next_votes),
                            "moments": hand_moments(res, self.hand_start, self.blinds[1], self.variant == "omaha",
                                                    self.settings)} if res else None,
                 # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti y solo si sigues en la mano

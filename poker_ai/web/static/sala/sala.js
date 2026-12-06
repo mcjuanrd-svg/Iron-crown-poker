@@ -574,7 +574,8 @@ function pintarMesa(t) {
     const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
       : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
       : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
-    return `${silla}${dealer}${apuesta}<div class="asiento ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
+    const cobra = final?.winners?.some(w => w.seat === i) ? "gana-mano" : "";
+    return `${silla}${dealer}${apuesta}<div class="asiento ${cobra} ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa"><span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
@@ -591,6 +592,8 @@ function pintarMesa(t) {
   $("#bote").textContent = `Bote ${fmt(t.pot)}`;
   $("#comunitarias").innerHTML = Array.from({length: 5}, (_, i) => t.board[i] ? carta(t.board[i]) : `<span class="carta hueco"></span>`).join("");
   $("#fase").textContent = final ? (final.showdown ? "Showdown" : "Mano terminada") : t.status === "waiting" ? "En espera" : FASES[calle] || "Preflop";
+  resaltarGanadoras(t);
+  animarReparto(t);
   const evento = h => `${esc(FASES[h.street] || h.street)} · ${esc(h.name)} (${esc(h.position)}): ${esc(ACCIONES[h.action] || h.action)}${h.chips ? ` ${fmt(h.chips)}` : ""}`;
   $("#registro").innerHTML = t.history.map(h => `<li>${evento(h)}</li>`).join("");
   $("#registro").scrollTop = $("#registro").scrollHeight;  // lo último que pasó, siempre a la vista
@@ -600,6 +603,44 @@ function pintarMesa(t) {
   celebrarAllIn(t);
   pintarChat(t);
   arrancarReloj(t);
+}
+
+// ---------------------------------------------------------------- reparto: cada carta sale del mazo del crupier
+// El orden y el momento salen de reparto.js; aquí solo se pone en marcha la animación CSS de cada carta ya pintada.
+// La mesa se repinta con cada mensaje: el retardo (negativo si ya había empezado) continúa el vuelo donde iba.
+const memoriaReparto = {};
+function animarReparto(t) {
+  const plan = planReparto(t, memoriaReparto, performance.now());
+  if (!Object.keys(plan).length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ahora = performance.now();
+  const m = $(".crupier-figura").getBoundingClientRect();
+  const mazo = [m.left + m.width / 2, m.top + m.height * .7];
+  const asientos = $("#asientos").querySelectorAll(".asiento");
+  const poner = (el, t0, clase) => {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--dx", `${Math.round(mazo[0] - r.left - r.width / 2)}px`);
+    el.style.setProperty("--dy", `${Math.round(mazo[1] - r.top - r.height / 2)}px`);
+    el.style.setProperty("--retardo", `${Math.round(t0 - ahora)}ms`);
+    el.classList.add(clase);
+  };
+  for (const [clave, t0] of Object.entries(plan)) {
+    const [tipo, a, b] = clave.split(":");
+    if (tipo === "h") {
+      const el = asientos[a]?.querySelectorAll(".cartas .carta")[b];
+      poner(el, t0, el?.classList.contains("dorso") ? "reparto" : "reparto-boca");  // las tuyas llegan boca arriba
+    } else if (tipo === "b") poner($("#comunitarias").children[a], t0, "reparto-boca");
+    else asientos[a]?.querySelectorAll(".cartas .carta").forEach(el => poner(el, t0, "revela"));
+  }
+}
+
+// Las cartas de la jugada ganadora (tablero y propias) quedan marcadas mientras se ve el resultado.
+function resaltarGanadoras(t) {
+  const mejores = new Set([...cartasGanadoras(t)].map(c => c.replace(/^T/, "10")));
+  if (!mejores.size) return;
+  document.querySelectorAll("#asientos .carta, #comunitarias .carta").forEach(el => {
+    if (mejores.has(el.getAttribute("aria-label"))) el.classList.add("mejor");
+  });
 }
 
 // ---------------------------------------------------------------- cartas retiradas: se deslizan hasta el crupier
@@ -852,6 +893,7 @@ function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor 
   if (t.seconds_left != null) relojTimer = setInterval(tick, 100);
 }
 
+let votoSiguiente = null;  // mano en la que ya pulsaste «Siguiente mano»
 function pintarAcciones(t) {
   const panel = $("#panel-accion");
   panel.classList.toggle("tu-turno", !!t.your_turn);
@@ -872,8 +914,14 @@ function pintarAcciones(t) {
       <button class="btn ghost" data-accion="salir">Anular inscripción</button>`;
   } else if (t.result && t.my_seat != null) {
     const neto = t.result.net[t.my_seat];
-    anuncio = neto > 0 ? `Ganaste ${fmt(neto)} fichas.` : neto < 0 ? `Perdiste ${fmt(-neto)} fichas.` : "Mano terminada.";
-    panel.innerHTML = `<span class="banner-resultado">${anuncio}</span><span class="estado">La siguiente mano empieza enseguida.</span>`;
+    const tuyo = neto > 0 ? `Ganaste ${fmt(neto)} fichas.` : neto < 0 ? `Perdiste ${fmt(-neto)} fichas.` : "Mano terminada.";
+    anuncio = [...lineasResultado(t, tr, fmt), tuyo].join(" ");
+    const pedida = votoSiguiente === `${t.table_id}:${t.hand_number}`;
+    // quién cobra, cuánto y con qué: bajo la mesa, donde no pisa asientos ni cartas; se queda toda la pausa entre manos
+    const lineas = lineasResultado(t, tr, fmt).map(l => `<span>${esc(l)}</span>`).join("");
+    panel.innerHTML = `${lineas ? `<span class="resultado-lineas">${lineas}</span>` : ""}<span class="banner-resultado">${esc(tuyo)}</span>
+      <span class="estado">${esc(tr(pedida ? "resultado.esperando" : "resultado.pronto"))}</span>
+      <button class="btn ghost" data-accion="siguiente"${pedida ? " disabled" : ""}>${esc(tr("resultado.siguiente"))}</button>`;
   } else if (yo && yo.leaving) {
     panel.innerHTML = `<span class="estado">Te levantarás al terminar esta mano.</span>`;
   } else {
@@ -904,6 +952,13 @@ $("#panel-accion").addEventListener("click", async e => {
   if (!b) return;
   const accion = b.dataset.accion;
   if (accion === "salir") { await levantarse(); return; }
+  if (accion === "siguiente") {  // acorta la pausa del resultado (cuando todas las personas sentadas lo piden)
+    votoSiguiente = `${estado.table_id}:${estado.hand_number}`;
+    b.disabled = true;
+    b.previousElementSibling.textContent = tr("resultado.esperando");
+    api("/api/tables/next", {method: "POST"}).catch(err => avisar(err.message));
+    return;
+  }
   $("#panel-accion").querySelectorAll("button").forEach(x => x.disabled = true);
   socket?.send(JSON.stringify(mensajeAccion(accion, estado, $("#subida-valor")?.value)));
 });

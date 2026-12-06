@@ -500,6 +500,13 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         registry.act(user, body.action_id, body.action, body.amount)
         return {"ok": True}
 
+    @app.post("/api/tables/next", dependencies=[Depends(same_origin)])
+    def next_hand(user=Depends(current_user)):
+        """«Siguiente mano»: acorta la pausa del resultado cuando todas las personas sentadas lo piden."""
+        action_limit.check(("act", user["id"]))
+        table = registry.table_of(user["id"])
+        return {"ok": bool(table and table.vote_next(user["id"]))}
+
     # ------------------------------------------------------------ tiempo real
     async def push(table_id, only_user=None):
         table = registry.tables.get(table_id)

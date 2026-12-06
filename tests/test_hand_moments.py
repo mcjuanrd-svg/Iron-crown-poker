@@ -2,7 +2,7 @@ import unittest
 
 from poker_ai import analysis as A
 from poker_ai.engine import HandResult
-from poker_ai.online.tables import Settings, hand_moments
+from poker_ai.online.tables import Settings, hand_moments, hand_summary
 
 C = A.parse_cards
 
@@ -45,6 +45,35 @@ class HandMomentsTest(unittest.TestCase):
                    folded=[False, False, True])
         self.assertEqual(hand_moments(r, [100] * 3, 2, True, self.S)[0], None)
         self.assertEqual(hand_moments(r, [100] * 3, 2, False, self.S)[0], "big_win")
+
+
+
+class HandSummaryTest(unittest.TestCase):
+    def test_uncontested_has_no_invented_hand(self):
+        r = result([15, -10, -5], 15, ["As 3c", None, None], folded=[False, True, True], showdown=False)
+        r.payout = {0: 15}
+        s = hand_summary(r, False)
+        self.assertTrue(s["uncontested"])
+        self.assertEqual(s["winners"], [{"seat": 0, "amount": 15, "hand": None, "rank": None, "cards": []}])
+
+    def test_two_pair_winner_names_the_five_cards(self):
+        r = result([40, -40, 0], 80, ["Kc Qh", "4h 5h", None], board="Kd Qs 7c 2h 3s", folded=[False, False, True])
+        r.payout = {0: 80}
+        w = hand_summary(r, False)["winners"][0]
+        self.assertEqual((w["hand"], w["rank"][:2]), ("two_pair", [13, 12]))
+        self.assertEqual(sorted(w["cards"]), sorted(["K♣", "Q♥", "K♦", "Q♠", "7♣"]))
+
+    def test_split_pot_lists_every_winner_and_share(self):
+        r = result([0, 0, -20], 40, ["As 3c", "Ad 4c", "2c 2d"], board="Kd Ks Kc Kh Qs")
+        r.payout = {0: 20, 1: 20}
+        s = hand_summary(r, False)
+        self.assertEqual([(w["seat"], w["amount"], w["hand"]) for w in s["winners"]], [(0, 20, "quads"), (1, 20, "quads")])
+        self.assertEqual(s["pot"], 40)
+
+    def test_royal_flush_is_named(self):
+        r = result([10, -10, 0], 20, ["Ah Kh", "2c 3d", None], board="Qh Jh Th 2s 3s", folded=[False, False, True])
+        r.payout = {0: 20}
+        self.assertEqual(hand_summary(r, False)["winners"][0]["hand"], "royal_flush")
 
 
 if __name__ == "__main__":
