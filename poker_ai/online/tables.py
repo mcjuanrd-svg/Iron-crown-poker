@@ -87,6 +87,7 @@ def hand_moments(res, hand_start, big_blind, omaha, settings):
     return out
 
 
+GIFT_TTL, GIFT_KEEP = 12.0, 12  # s que un regalo sigue en la vista; regalos guardados por mesa
 HAND_KEYS = ["high_card", "pair", "two_pair", "trips", "straight", "flush", "full_house", "quads", "straight_flush"]
 
 
@@ -217,6 +218,7 @@ class OnlineTable:
         # (que toman registry.lock) se apuntan aquí con cond tomado y se pagan al soltarlo, en _pay_out.
         self.payouts = []
         self.chat = []                    # últimos mensajes del chat de la mesa (el historial completo está en la base)
+        self.gifts = []                   # últimos regalos (solo visuales; se animan al llegar y caducan enseguida)
 
     # ------------------------------------------------------------ consultas
     def shares_connection(self, user):
@@ -632,6 +634,9 @@ class OnlineTable:
                 and not (res.folded[me] if res else folded[me]) else None,
                 "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
                 "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],
+                # sin el remitente: solo asientos y nombres; los viejos no se repiten al volver a la mesa
+                "gifts": [{k: g[k] for k in ("id", "key", "from_seat", "to_seat", "from_name", "to_name")}
+                          for g in self.gifts if g["user_id"] not in blocked and time.time() - g["at"] < GIFT_TTL],
             }
 
     def _tournament_view(self, user_id):
@@ -660,6 +665,7 @@ class Registry:
         self.tables, self.user_table = {}, {}
         self.lock = threading.RLock()
         self.counter = 0
+        self._gift_ids = itertools.count(1)
         self.notifier = None  # la API lo conecta al bucle asyncio de los WebSockets
 
     # ------------------------------------------------------------ bots
@@ -861,6 +867,33 @@ class Registry:
                                          "key": key, "at": time.time()}])[-50:]
         self._notify(table.id)
         return mid
+
+    def gift(self, user, to_seat, key):
+        """Regalo de broma a otro asiento (también a un bot). Gratis y solo visual: no toca fichas ni la mano."""
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("Siéntate en una mesa para enviar regalos")
+        with table.cond:
+            me = table.seat_of(user["id"])
+            target = table.seats[to_seat] if 0 <= to_seat < len(table.seats) else None
+            problem = ("Regalo desconocido" if key not in moderation.GIFTS else "Siéntate en una mesa para enviar regalos"
+                       if me is None else "Ese asiento está vacío" if target is None
+                       else "No puedes regalarte a ti mismo" if to_seat == me else None)
+            to_name = table._name(to_seat) if target else ""
+        with db.transaction(self.db_path) as conn:
+            if not problem and moderation.sanctions(conn, user["id"])["muted"]:
+                problem = "Tus reacciones están silenciadas por moderación"
+            audit.log(conn, "gift.rejected" if problem else "gift.sent", actor_user_id=user["id"], table_id=table.id,
+                      details={"reason": problem} if problem else {"key": key, "to_seat": to_seat})
+        if problem:
+            raise GameError(problem)
+        with table.cond:
+            gid = next(self._gift_ids)
+            table.gifts = (table.gifts + [{"id": gid, "user_id": user["id"], "key": key, "from_seat": me,
+                                           "from_name": user["display_name"], "to_seat": to_seat, "to_name": to_name,
+                                           "at": time.time()}])[-GIFT_KEEP:]
+        self._notify(table.id)
+        return gid
 
     def view_for(self, table, user_id):
         """Vista de la mesa para una persona, sin las reacciones de quien bloqueó ni las ocultadas."""

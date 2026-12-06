@@ -84,6 +84,12 @@ class ReactionIn(BaseModel):
     key: str = Field(max_length=40)
 
 
+class GiftIn(BaseModel):
+    type: str
+    key: str = Field(max_length=40)
+    to_seat: int = Field(ge=0, le=9)
+
+
 class ReportIn(BaseModel):
     target_user_id: int
     reason: str = Field(pattern="^(chat|cheating|name|other)$")
@@ -127,7 +133,8 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
     app.state.registry = registry
     auth_limit, action_limit, ws_limit = RateLimiter(10, 60), RateLimiter(30, 60), RateLimiter(20, 10)
     chat_limit, report_limit = RateLimiter(5, 10), RateLimiter(5, 3600)
-    app.state.limiters = (auth_limit, action_limit, ws_limit, chat_limit, report_limit)
+    gift_limit = RateLimiter(3, 10)
+    app.state.limiters = (auth_limit, action_limit, ws_limit, chat_limit, report_limit, gift_limit)
     data_dir = str(Path(db_path).parent)
     started_at = time.monotonic()
 
@@ -562,6 +569,11 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
                         chat_limit.check(("chat", user["id"]))  # 5 reacciones cada 10 s por persona
                         msg = ReactionIn.model_validate(raw)
                         await asyncio.to_thread(registry.react, user, msg.key)
+                        continue
+                    if isinstance(raw, dict) and raw.get("type") == "gift":
+                        gift_limit.check(("gift", user["id"]))  # 3 regalos cada 10 s por persona
+                        msg = GiftIn.model_validate(raw)
+                        await asyncio.to_thread(registry.gift, user, msg.to_seat, msg.key)
                         continue
                     msg = ActionIn.model_validate(raw)
                     if msg.type != "action":

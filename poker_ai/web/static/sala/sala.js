@@ -602,6 +602,7 @@ function pintarMesa(t) {
   pintarAcciones(t);
   celebrarAllIn(t);
   pintarChat(t);
+  pintarRegalos(t);
   arrancarReloj(t);
 }
 
@@ -837,6 +838,78 @@ $("#reacciones").addEventListener("click", e => {
   const botones = $("#reacciones").querySelectorAll("button");
   botones.forEach(x => x.disabled = true);
   setTimeout(() => botones.forEach(x => x.disabled = false), 2000);
+});
+
+// ---------------------------------------------------------------- regalos (gratis y solo visuales: no tocan la partida)
+const memoriaRegalos = {};
+let regaloPara = null, regaloCat = CATEGORIAS[0], regaloEspera = false, regalosFirma = "";
+function abrirRegalos(abrir) {
+  $("#regalos-abrir").setAttribute("aria-expanded", abrir);
+  $("#regalos-panel").hidden = !abrir;
+  $("#regalos").classList.toggle("abierta", abrir);
+}
+function pintarRegalos(t) {
+  $("#regalos").hidden = t.my_seat == null;  // regala quien está sentado
+  if (regaloPara != null && (t.players[regaloPara]?.empty || regaloPara === t.my_seat)) regaloPara = null;
+  const otros = t.players.map((p, i) => ({p, i})).filter(({p, i}) => !p.empty && i !== t.my_seat);
+  const firma = [IDIOMA, regaloCat, regaloPara, regaloEspera, ...otros.map(({p, i}) => `${i}:${p.name}`)].join("|");
+  if (firma !== regalosFirma) {  // solo si cambia algo: repintar en cada mensaje quitaría el foco del teclado
+    regalosFirma = firma;
+    $("#regalos-destinos").innerHTML = otros.length ? otros.map(({p, i}) =>
+      `<button type="button" class="regalos-destino" data-para="${i}" aria-pressed="${i === regaloPara}">${esc(p.name)}${p.bot ? ` <span class="bot-marca">bot</span>` : ""}</button>`).join("")
+      : `<span class="nota">${esc(tr("regalos.nadie"))}</span>`;
+    $("#regalos-catalogo").innerHTML = catalogoHTML(regaloCat, regaloPara != null && !regaloEspera, (k, v) => esc(tr(k, v)))
+      + (regaloPara == null && otros.length ? `<p class="regalos-aviso">${esc(tr("regalos.elige"))}</p>` : "");
+  }
+  animarRegalos(t);
+}
+function centroAvatar(i, base) {
+  const a = $("#asientos").querySelectorAll(".asiento")[i];
+  const r = (a?.querySelector(".placa-av") || a)?.getBoundingClientRect();
+  return r ? {x: r.left + r.width / 2 - base.left, y: r.top + r.height / 2 - base.top} : null;
+}
+function animarRegalos(t) {
+  const nuevos = nuevosRegalos(t, memoriaRegalos);
+  if (!nuevos.length) return;
+  $("#anuncio").textContent = nuevos.map(g => anuncioRegalo(g, tr)).join(" ");
+  const mesa = $("#mesa");
+  let capa = mesa.querySelector(".regalos-capa");
+  if (!capa) { mesa.insertAdjacentHTML("beforeend", `<div class="regalos-capa" aria-hidden="true"></div>`); capa = mesa.lastElementChild; }
+  const base = mesa.getBoundingClientRect();
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const g of nuevos) {
+    const o = centroAvatar(g.from_seat, base), d = centroAvatar(g.to_seat, base);
+    if (!d) continue;
+    capa.insertAdjacentHTML("beforeend", regaloHTML(g, o || d, d, (k, v) => esc(tr(k, v))));
+    const el = capa.lastElementChild;
+    setTimeout(() => el.remove(), quieto ? 1800 : REGALO_TOTAL);
+    tocarRegalo(sonido, g.key, quieto ? 0 : REGALO_VUELO / 1000);
+  }
+  while (capa.children.length > REGALOS_A_LA_VEZ) capa.firstElementChild.remove();  // nunca se acumulan
+}
+$("#regalos-abrir").addEventListener("click", () => abrirRegalos($("#regalos-abrir").getAttribute("aria-expanded") !== "true"));
+// tocar a otro jugador en la mesa: lo elige como destinatario y abre el catálogo
+$("#asientos").addEventListener("click", e => {
+  const a = e.target.closest(".asiento");
+  if (!a || a.classList.contains("heroe") || a.classList.contains("vacio") || !estado || estado.my_seat == null) return;
+  regaloPara = [...$("#asientos").querySelectorAll(".asiento")].indexOf(a);
+  abrirRegalos(true);
+  pintarRegalos(estado);
+  $("#regalos-panel").scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+});
+$("#regalos-panel").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || !estado) return;
+  if (b.dataset.para) regaloPara = +b.dataset.para;
+  else if (b.dataset.cat) regaloCat = b.dataset.cat;
+  else if (b.dataset.regalo && regaloPara != null && socket?.readyState === 1 && !regaloEspera) {
+    socket.send(JSON.stringify({type: "gift", key: b.dataset.regalo, to_seat: regaloPara}));
+    regaloEspera = true;  // pausa corta: el límite real (3 cada 10 s) lo pone el servidor
+    setTimeout(() => { regaloEspera = false; if (estado) pintarRegalos(estado); }, 1500);
+  } else return;
+  pintarRegalos(estado);
+  const k = ["para", "cat", "regalo"].find(x => b.dataset[x]);  // el foco vuelve al mismo botón tras repintar
+  $(`#regalos-panel [data-${k}="${b.dataset[k]}"]`)?.focus();
 });
 
 let denuncia = null;

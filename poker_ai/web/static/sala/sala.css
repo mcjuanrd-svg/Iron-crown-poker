@@ -1164,3 +1164,121 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .avatar-opcion { min-height: 44px; }
   .perfil-btn > span:last-child { display: none; }
 }
+
+/* ================================================================ paneles compactos bajo la mesa
+   Reacciones y eventos ocupan una línea fina y no molestan; desplegados, con poca altura y su propio scroll. */
+.chat, .registro { padding: 5px 10px; border-radius: 10px; }
+.chat-h, .registro summary { font-size: 13px; }
+.chat-abrir { padding: 2px 10px; font-size: 12.5px; }
+.chat-ultimo, .registro-ultimo { font-size: 12px; }
+.chat-lista { max-height: 64px; font-size: 12px; }
+.registro ol { max-height: 96px; font-size: 11.5px; }
+.reaccion { width: 32px; height: 32px; }
+.reaccion .icono { font-size: 16px; }
+.mesa-paneles { gap: 8px; margin-bottom: 8px; }
+
+/* ================================================================ regalos: barra bajo las reacciones y catálogo */
+.regalos { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(201,164,92,.15); }
+.regalos-barra { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.regalos-pista { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-2); }
+.regalos.abierta .regalos-abrir .flecha { rotate: 180deg; }
+.regalos-panel { margin-top: 6px; }
+.regalos-para { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: var(--text-2); }
+.regalos-destinos { display: contents; }
+.regalos-destino, .regalos-tab { font: inherit; font-size: 12px; color: var(--text); cursor: pointer; min-height: 28px;
+  background: rgba(10,15,30,.6); border: 1px solid rgba(201,164,92,.3); border-radius: 99px; padding: 2px 10px; }
+.regalos-destino[aria-pressed="true"], .regalos-tab[aria-selected="true"] { color: #1a1408; background: var(--gold-600); border-color: var(--gold-300); font-weight: 600; }
+.regalos-destino .bot-marca { font-size: 10px; }
+.regalos-tabs { display: flex; gap: 4px; margin: 6px 0; }
+.regalos-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px; max-height: 148px; overflow-y: auto; }
+.regalo-ficha { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border-radius: 10px; text-align: center;
+  background: linear-gradient(180deg, rgba(20,90,60,.45), rgba(10,52,36,.7)); border: 1px solid rgba(201,164,92,.3); }
+.regalo-muestra { display: inline-block; font-size: 26px; line-height: 1; animation: rg-muestra 2.4s ease-in-out infinite; }
+.regalo-ficha:nth-child(2n) .regalo-muestra { animation-delay: -1.2s; }
+.regalo-nombre { font-size: 11px; color: var(--text); line-height: 1.2; }
+.regalo-enviar { font: inherit; font-size: 11.5px; font-weight: 600; color: #1a1408; background: var(--gold-600); border: 0;
+  border-radius: 99px; padding: 2px 12px; min-height: 26px; cursor: pointer; }
+.regalo-enviar:disabled { opacity: .45; cursor: default; }
+.regalos-destino:focus-visible, .regalos-tab:focus-visible, .regalo-enviar:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+.regalos-aviso { margin: 4px 0 0; font-size: 11.5px; color: var(--gold-300); }
+.regalos .nota { font-size: 10.5px; margin: 5px 0 0; }
+@media (pointer: coarse), (max-width: 640px) {
+  .regalos-destino, .regalos-tab, .regalo-enviar { min-height: 44px; }
+  .reaccion { width: 44px; height: 44px; }
+}
+.asiento:not(.heroe):not(.vacio) { cursor: pointer; }
+@keyframes rg-muestra { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-6deg); } }
+
+/* ================================================================ regalos: animación sobre el avatar de quien lo recibe
+   Viaja desde quien regala (--ox/--oy), aparece con su efecto y se va. La capa no recibe clics. */
+.regalos-capa { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: visible; }
+.regalo { position: absolute; width: 0; height: 0; font-size: clamp(26px, 3.6vw, 44px); }
+.regalo > span, .regalo-pieza { position: absolute; left: 0; top: 0; translate: -50% -50%; line-height: 1; white-space: nowrap; }
+.regalo-vuela { animation: rg-vuela .7s cubic-bezier(.3,.7,.4,1) both; }
+.regalo-pieza { opacity: 0; animation: rg-aparece 2.2s .7s ease-out both; }
+.regalo .regalo-dice { top: -1.25em; font-size: 13px; font-weight: 800; letter-spacing: .04em; color: #1a1408; background: #f4ecdc;
+  border: 2px solid #1a1408; border-radius: 10px; padding: 2px 8px; opacity: 0; animation: rg-dice 2.2s .7s ease-out both; }
+.regalo-pieza svg { display: block; }
+/* cada regalo, su efecto */
+.regalo-tissue .regalo-pieza, .regalo-kisses .regalo-pieza { animation-name: rg-dispersa; font-size: .7em; }
+.regalo-pieza.p0 { --bx: -1.6em; --by: -1.1em; }
+.regalo-pieza.p1 { --bx: .1em; --by: -1.9em; }
+.regalo-pieza.p2 { --bx: 1.6em; --by: -1em; }
+.regalo-pieza.p3 { --bx: .9em; --by: -2.4em; }
+.regalo-bottle .regalo-pieza, .regalo-milk .regalo-pieza, .regalo-beer .regalo-pieza { left: .95em; animation-name: rg-al-lado; }
+.regalo-beer .regalo-pieza { animation-name: rg-brindis; font-size: 1.2em; }
+.regalo-pacifier .regalo-pieza { top: .3em; font-size: .8em; }
+.regalo-hush_hand .regalo-pieza { font-size: 2.1em; animation-name: rg-tapa; }
+.regalo-evil_laugh .regalo-pieza { font-size: 1.4em; animation-name: rg-tiembla; }
+.regalo-egg .regalo-pieza, .regalo-tomato .regalo-pieza { animation-name: rg-plaf; }
+.regalo-egg .regalo-fx::after, .regalo-tomato .regalo-fx::after { content: ""; position: absolute; left: 0; top: 0; width: 1.5em; height: 1.3em;
+  translate: -50% -40%; border-radius: 48% 52% 40% 60% / 55% 45% 55% 45%; opacity: 0; animation: rg-mancha 2.2s .7s ease-out both; }
+.regalo-egg .regalo-fx::after { background: radial-gradient(circle at 50% 45%, #ffcf3a 0 26%, rgba(255,250,235,.95) 28% 62%, transparent 64%); }
+.regalo-tomato .regalo-fx::after { background: radial-gradient(circle at 45% 50%, rgba(214,40,30,.95) 0 50%, rgba(214,40,30,.6) 52% 60%, transparent 63%); }
+.regalo-axe .regalo-pieza { font-size: 1.4em; animation-name: rg-cae; }
+.regalo-sword .regalo-pieza { font-size: 1.5em; transform-origin: 50% 90%; animation-name: rg-tajo; }
+.regalo-goat .regalo-pieza { animation-name: rg-pose; filter: drop-shadow(0 0 6px rgba(255,210,90,.9)); }
+.regalo-goat .regalo-pieza.p1 { font-size: 1.5em; }
+.regalo-goat .regalo-pieza.p0 { left: -1.1em; scale: -1 1; }
+.regalo-goat .regalo-pieza.p2 { left: 1.1em; }
+.regalo-goat .regalo-dice { top: -1.6em; background: linear-gradient(180deg, #ffe08a, #d9a830); }
+@keyframes rg-vuela {
+  0% { transform: translate(var(--ox), var(--oy)) scale(.5) rotate(-20deg); opacity: 0; }
+  12% { opacity: 1; }
+  85% { transform: translate(0, 0) scale(1.15) rotate(8deg); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1); opacity: 0; } }
+@keyframes rg-aparece {
+  0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.25); opacity: 1; } 25% { transform: scale(1); }
+  85% { opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
+@keyframes rg-dice { 0%, 10% { transform: scale(.4); opacity: 0; } 20% { transform: scale(1.1); opacity: 1; } 30% { transform: scale(1); }
+  85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-dispersa { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 10% { opacity: 1; }
+  70% { opacity: 1; } 100% { transform: translate(var(--bx), var(--by)) scale(1.1) rotate(25deg); opacity: 0; } }
+@keyframes rg-al-lado { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; }
+  30%, 50% { transform: rotate(-12deg); } 40%, 60% { transform: rotate(12deg); } 70% { transform: rotate(0); } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-brindis { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.1); opacity: 1; }
+  30% { transform: rotate(-25deg) translateY(-.2em); } 38% { transform: rotate(-30deg) translateY(-.3em); } 55% { transform: rotate(0); }
+  88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-tapa { 0% { transform: scale(3); opacity: 0; } 12% { transform: scale(1); opacity: 1; }
+  16%, 24% { transform: translateX(-3px); } 20%, 28% { transform: translateX(3px); } 32% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-tiembla { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.2); opacity: 1; }
+  20%, 36%, 52%, 68% { transform: rotate(-10deg) scale(1.1); } 28%, 44%, 60%, 76% { transform: rotate(10deg) scale(1.1); }
+  84% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-plaf { 0% { transform: scale(1.2); opacity: 1; } 10% { transform: scale(1.5, .55); } 22% { transform: scale(1.1, .9); }
+  80% { opacity: 1; } 100% { transform: scale(1.1, .9) translateY(.3em); opacity: 0; } }
+@keyframes rg-mancha { 0% { transform: scale(.2); opacity: 0; } 10% { transform: scale(1.15); opacity: .95; } 25% { transform: scale(1); }
+  80% { opacity: .9; } 100% { transform: scale(1) translateY(.25em); opacity: 0; } }
+@keyframes rg-cae { 0% { transform: translateY(-1.6em) rotate(-200deg); opacity: 0; } 15% { transform: translateY(0) rotate(15deg); opacity: 1; }
+  22% { transform: translateY(-.15em) rotate(-5deg); } 28% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rg-tajo { 0% { transform: rotate(-80deg) scale(.6); opacity: 0; } 8% { opacity: 1; } 22% { transform: rotate(60deg) scale(1.1); }
+  32% { transform: rotate(35deg) scale(1); } 85% { opacity: 1; } 100% { transform: rotate(35deg); opacity: 0; } }
+@keyframes rg-pose { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.1); opacity: 1; }
+  25%, 50%, 75% { transform: scale(1.25) translateY(-.08em); } 37%, 62% { transform: scale(1); } 88% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {  /* sin movimiento: el regalo aparece quieto sobre el avatar y se quita */
+  .regalo-vuela { display: none; }
+  .regalo-pieza { animation: none !important; opacity: 1; }
+  .regalo .regalo-dice { animation: none; opacity: 1; }
+  .regalo-egg .regalo-fx::after, .regalo-tomato .regalo-fx::after { display: none; }
+  .regalo-muestra { animation: none; }
+}

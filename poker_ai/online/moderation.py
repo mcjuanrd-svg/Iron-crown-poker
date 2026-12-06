@@ -20,6 +20,10 @@ REPORT_REASONS = {"chat": "Abuso de las reacciones (spam)", "cheating": "Trampas
 # idioma (sala/reacciones.js). Añadir una clave aquí obliga a añadirla allí (lo comprueba test_reactions).
 REACTIONS = ("good_hand", "good_luck", "nice_move", "well_played", "one_more_hand", "thanks",
              "celebrate", "cool", "surprised", "nervous", "thinking", "facepalm", "strong_hand", "unlucky", "winner", "nice_bluff")
+# Regalos de broma entre jugadores: gratis y solo visuales (no tocan fichas, cartas ni apuestas). Viaja la clave;
+# el dibujo, el sonido y el texto están en sala/regalos.js (test_gifts comprueba que coinciden).
+GIFTS = ("tissue", "bottle", "pacifier", "milk", "kisses", "hush_hand", "shush", "egg", "tomato", "evil_laugh",
+         "beer", "axe", "sword", "goat")
 
 
 class ModerationError(ValueError):

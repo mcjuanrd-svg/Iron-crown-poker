@@ -297,6 +297,19 @@
           <span class="chat-abrir-icono" aria-hidden="true">📜</span><span id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</span><span class="flecha" aria-hidden="true">▾</span></button></h2>
         <span class="chat-ultimo" id="chat-ultimo"></span>
       </div>
+      <!-- regalos de broma: debajo de las reacciones, plegados; también se abren tocando a un jugador -->
+      <div class="regalos" id="regalos" hidden>
+        <div class="regalos-barra">
+          <button type="button" class="chat-abrir regalos-abrir" id="regalos-abrir" aria-expanded="false" aria-controls="regalos-panel">
+            <span aria-hidden="true">🎁</span><span data-i18n="regalos.titulo">Regalos</span><span class="flecha" aria-hidden="true">▾</span></button>
+          <span class="regalos-pista" data-i18n="regalos.pista">Toca a un jugador para regalarle algo</span>
+        </div>
+        <div class="regalos-panel" id="regalos-panel" hidden>
+          <div class="regalos-para"><span data-i18n="regalos.para">Para:</span> <span id="regalos-destinos" class="regalos-destinos"></span></div>
+          <div id="regalos-catalogo"></div>
+          <p class="nota" data-i18n="regalos.nota"></p>
+        </div>
+      </div>
       <div class="chat-panel" id="chat-panel" hidden>
       <div class="chat-cabecera">
         <label class="idioma"><span data-i18n="idioma.etiqueta">Idioma</span> <select id="idioma"></select></label>
@@ -434,6 +447,7 @@
 <script src="/sala/reacciones.js"></script>
 <script src="/sala/celebracion.js"></script>
 <script src="/sala/reparto.js"></script>
+<script src="/sala/regalos.js"></script>
 <script src="/sala/allin.js"></script>
 <script src="/sala/bono.js"></script>
 <script src="/sala/rueda.js"></script>
