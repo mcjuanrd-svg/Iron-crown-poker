@@ -1644,7 +1644,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .tematica .v-cancelar, .tematica .v-entrar, .tematica .v-cerrar { padding: 0; border: 0; border-radius: 0; box-shadow: none; cursor: pointer;
   background-repeat: no-repeat; background-color: transparent;
   transition: transform .16s var(--ease), filter .16s var(--ease); }
-.tematica .v-cancelar { left: var(--cancelar-x); top: var(--cancelar-y); width: var(--cancelar-w); height: var(--cancelar-h); }
+#dlg-entrar.tematica .v-cancelar { display: none; }  /* las mesas de Cash solo llevan Entrar, en el centro; se cierra con la ✕ o Esc */
 .tematica .v-cancelar, .tematica .v-entrar { display: grid; place-items: center; font: 700 6.2cqw/1 var(--serif); color: #fbe7b0;
   text-shadow: 0 .35cqw 0 #2b1203, 0 0 .6cqw rgba(0,0,0,.8); }
 .tematica .v-entrar { left: var(--entrar-x); top: var(--entrar-y); width: var(--entrar-w); height: var(--entrar-h); }

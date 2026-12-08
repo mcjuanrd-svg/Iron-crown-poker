@@ -1,6 +1,7 @@
 # Arte de las ventanas de entrada (buy-in) de las seis mesas de Cash, a partir de fuentes/ventanas-{1,2}.webp.
 # Se borran los textos y el selector pintados; la página pone encima los reales (nombre, ciegas, selector, botones).
 # El Dragón Esmeralda no venía en las referencias: sale del Castillo Fantasma teñido de verde con el dragón de su tarjeta.
+# Sin botón Cancelar: el botón Entrar dibujado se guarda aparte y se pone en el centro, a la misma altura.
 # Uso: python ventanas_cash.py [--revisar]   -> static/sala/cash/ventana-<mesa>.webp y static/sala/cash/ventanas.css
 import sys
 import numpy as np, cv2
@@ -90,6 +91,43 @@ def boton(im, color):
     return (x - 9, y - 6, x + w + 9, y + hh + 6)  # con el marco dorado
 
 
+def silueta_boton(z):
+    """Deja solo el botón (cuerpo verde y marco dorado, forma de hexágono alargado): el resto, transparente."""
+    h, w = z.shape[:2]
+    hsv = cv2.cvtColor(np.ascontiguousarray(z[..., :3]), cv2.COLOR_BGR2HSV).astype(int)
+    verde = (hsv[..., 0] > 40) & (hsv[..., 0] < 85) & (hsv[..., 1] > 90) & (hsv[..., 2] > 50)
+    oro = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 35) & (hsv[..., 1] > 70) & (hsv[..., 2] > 90)
+    forma = np.zeros((h, w), np.uint8)  # hexágono que envuelve el botón: así no entran fichas ni cartas de alrededor
+    p = int(h * .55)
+    cv2.fillPoly(forma, [np.array([[0, h // 2], [p, 0], [w - 1 - p, 0], [w - 1, h // 2], [w - 1 - p, h - 1], [p, h - 1]], np.int32)], 1)
+    m = ((verde | oro) & (forma > 0)).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    relleno = m.copy(); borde = np.zeros((h + 2, w + 2), np.uint8)
+    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):  # rellena los huecos de dentro: fuera es lo que toca las esquinas
+        if relleno[y, x] == 0: cv2.floodFill(relleno, borde, (x, y), 2)
+    m = (relleno != 2).astype(np.float32)
+    a = cv2.GaussianBlur(m, (0, 0), .8)
+    if z.shape[2] == 4: a = a * (z[..., 3] / 255)
+    z = z if z.shape[2] == 4 else cv2.cvtColor(z, cv2.COLOR_BGR2BGRA)
+    z[..., 3] = (a * 255).astype(np.uint8)
+    return z
+
+
+def tapar_botones(im, *cajas):
+    """Borra los botones dibujados: la franja que tienen encima se refleja hacia abajo (sigue la textura del fondo)
+    y se funde con bordes suaves."""
+    h, w = im.shape[:2]
+    y0 = min(c[1] for c in cajas) - 14; y1 = max(c[3] for c in cajas) + 2
+    x0 = max(min(c[0] for c in cajas) - 10, 0); x1 = min(max(c[2] for c in cajas) + 10, w)
+    alto = y1 - y0
+    espejo = im[y0 - alto:y0, x0:x1, :3][::-1].astype(np.float32)
+    espejo = cv2.GaussianBlur(espejo, (0, 0), 1.2) * .92        # algo más oscuro y suave: suelo, no copia
+    m = np.zeros((h, w), np.float32); m[y0:y1, x0:x1] = 1
+    m = cv2.GaussianBlur(m, (0, 0), 2.5)[y0:y1, x0:x1, None]
+    zona = im[y0:y1, x0:x1, :3].astype(np.float32)
+    im[y0:y1, x0:x1, :3] = (zona * (1 - m) + espejo * m).clip(0, 255).astype(np.uint8)
+
+
 def cerrar_auto(im):
     hsv = cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2HSV)
     w = im.shape[1]
@@ -140,6 +178,13 @@ def main():
         for nombre in ("cancelar", "entrar"):  # solo el texto del botón: el botón dibujado se queda
             bx0, by0, bx1, by1 = cajas[nombre]; mx, my = (bx1 - bx0) // 9, (by1 - by0) // 6
             borrar_boton(im, bx0 + mx, by0 + my, bx1 - mx, by1 - my)
+        # Sin Cancelar (se cierra con la ✕ o Esc): se guarda el botón Entrar dibujado, se borran los dos del arte
+        # y Entrar vuelve en el centro, a la misma altura
+        ex0, ey0, ex1, ey1 = cajas["entrar"]
+        boton_entrar = silueta_boton(im[ey0:ey1, ex0:ex1].copy())
+        tapar_botones(im, cajas["cancelar"], cajas["entrar"])
+        cx0 = (w - (ex1 - ex0)) // 2
+        cajas["entrar"] = (cx0, ey0, cx0 + ex1 - ex0, ey1)
         for k in ("titulo", "info", "etiqueta", "deslizador", "caja", "nota"):
             if z[k]: cajas[k] = z[k]
         if "--revisar" in sys.argv:
@@ -149,11 +194,13 @@ def main():
             cv2.imwrite(str(AQUI / f"revisar_{mesa}.png"), cv2.resize((v[..., :3] * al + fondo * (1 - al)).astype(np.uint8), None, fx=2, fy=2))
             continue
         cv2.imwrite(str(APP / f"ventana-{mesa}.webp"), im, [cv2.IMWRITE_WEBP_QUALITY, 92])
+        cv2.imwrite(str(APP / f"entrar-{mesa}.webp"), boton_entrar, [cv2.IMWRITE_WEBP_QUALITY, 92])
         reglas = [f"--ar: {w} / {h};", f"background-image: url(ventana-{mesa}.webp);"]
         for k, (a, b, c, d) in cajas.items():
             reglas.append(f"--{k}-x: {a / w * 100:.2f}%; --{k}-y: {b / h * 100:.2f}%; --{k}-w: {(c - a) / w * 100:.2f}%; --{k}-h: {(d - b) / h * 100:.2f}%;")
         css.append(f'#dlg-entrar[data-mesa="{mesa}"] {{ ' + " ".join(reglas) + " }")
-        for k in ("cancelar", "entrar") + (("cerrar",) if z["cerrar"] == "auto" else ()):  # cada botón muestra su trozo del arte
+        css.append(f'#dlg-entrar[data-mesa="{mesa}"] .v-entrar {{ background-image: url(entrar-{mesa}.webp); background-size: 100% 100%; }}')
+        for k in (("cerrar",) if z["cerrar"] == "auto" else ()):  # la ✕ muestra su trozo del arte
             a, b, c, d = cajas[k]; bw, bh = (c - a) / w, (d - b) / h
             css.append(f'#dlg-entrar[data-mesa="{mesa}"] .v-{k} {{ background-image: url(ventana-{mesa}.webp); '
                        f'background-size: {100 / bw:.2f}% {100 / bh:.2f}%; background-position: {a / w / (1 - bw) * 100:.2f}% {b / h / (1 - bh) * 100:.2f}%; }}')
