@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import accounts, audit, db, devtools, economy, ledger, moderation, payments, profile, wheel
+from ..lobby import TABLES
 from .tables import GameError, InsufficientChips, Registry, Settings, TurnError
 
 COOKIE = "rp_session"
@@ -67,7 +68,7 @@ class CheckoutIn(BaseModel):
 
 
 class JoinIn(BaseModel):
-    buy_in: int = Field(ge=1, le=10_000_000)
+    buy_in: int = Field(ge=1, le=max(t["max_buy_in"] for t in TABLES))  # el rango de cada mesa lo comprueba lobby
 
 
 class ProfileIn(BaseModel):
@@ -107,7 +108,7 @@ class ActionIn(BaseModel):
     type: str
     action_id: int
     action: str = Field(pattern="^(fold|check|call|raise|all_in)$")
-    amount: int = Field(default=0, ge=0, le=10_000_000)
+    amount: int = Field(default=0, ge=0, le=10**12)  # tope de cordura: lo que vale de verdad lo decide el motor con el stack
 
 
 def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=None, bots_config=None,
