@@ -849,7 +849,7 @@ function pintarMesa(t) {
     return `${silla}${dealer}<div class="asiento ${cobra} ${celeste} ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         data-asiento="${i}" style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas${fijo ? `, ${esc(tr("regalos.fijo", {regalo: tr(`regalo.${fijo.key}`), de: fijo.from_name, n: fijo.hands_left}))}` : ""}">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
-      <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${regaloFijo}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
+      <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${p.acting && t.seconds_left != null ? ledTiempo(t) : ""}${regaloFijo}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
         <div class="n">${esc(p.name)}</div>
         ${p.bot ? `<div class="estilo"><span class="bot-marca">bot</span> · ${esc(p.style)}</div>` : ""}
         <div class="s"><span class="pila-n">${fmt(p.stack - (vuelo.pagos[i] || 0))}</span>${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div>
@@ -872,7 +872,7 @@ function pintarMesa(t) {
   $("#registro").scrollTop = $("#registro").scrollHeight;  // lo último que pasó, siempre a la vista
   // plegado, el panel enseña solo el último evento; desplegado, toda la mano
   $("#registro-ultimo").innerHTML = t.history.length ? evento(t.history[t.history.length - 1]) : esc(tr("eventos.vacio"));
-  pintarAcciones(t);
+  pintarAcciones(t, geo);
   celebrarAllIn(t);
   pintarChat(t);
   pintarRegalos(t);
@@ -1529,13 +1529,17 @@ function arrancarReloj(t) {  // cuenta atrás local entre mensajes; el servidor 
 }
 
 let votoSiguiente = null;  // mano en la que ya pulsaste «Siguiente mano»
-function pintarAcciones(t) {
-  const panel = $("#panel-accion");
+function pintarAcciones(t, geo) {
+  const panel = $("#panel-accion"), mando = $("#mando");
   panel.classList.toggle("tu-turno", !!t.your_turn);
+  mando.hidden = !t.your_turn;
+  if (!t.your_turn) mando.innerHTML = "";
   const yo = t.my_seat != null ? t.players[t.my_seat] : null;
   let anuncio = "";
   if (t.your_turn) {
-    panel.innerHTML = turnoHTML(t, fmt);
+    mando.style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
+    mando.innerHTML = turnoHTML(t, fmt);
+    panel.innerHTML = "";
     anuncio = turnoAnuncio(t);
   } else if (t.tournament && t.tournament.finished) {
     const puesto = t.tournament.hero_place;
@@ -1566,23 +1570,24 @@ function pintarAcciones(t) {
   if (anuncio && anuncio !== anuncioPrevio) $("#anuncio").textContent = anuncio;
   anuncioPrevio = anuncio;
   // el foco va a Pasar/Igualar, nunca a Retirarse: un Enter distraído no puede tirar la mano
-  if (t.your_turn) panel.querySelector("[data-defecto]")?.focus({preventScroll: true});
+  if (t.your_turn) mando.querySelector("[data-defecto]")?.focus({preventScroll: true});
 }
 
-$("#panel-accion").addEventListener("input", e => {
-  if (!["subida-rango", "subida-valor"].includes(e.target.id)) return;
-  const v = e.target.value;
-  $("#subida-rango").value = v;
-  $("#subida-valor").value = v;
-  $("#subida-total").textContent = fmt(estado.players[estado.my_seat].bet + +v);
+// la cantidad elegida, en el deslizador, la casilla y el botón; en el tope del deslizador, el botón dice «All-in»
+function fijarSubida(v) {
+  $("#subida-rango").value = $("#subida-valor").value = v;
+  const todo = esTodo(estado, v);
+  $("#subida-boton").innerHTML = textoSubida(estado, v, fmt);
+  $("#subida-boton").classList.toggle("todo", todo);
+  $(".mando .subida").classList.toggle("todo", todo);
+  $(".mando .subida").style.setProperty("--tono", tonoSubida(estado, v));
+}
+$("#mando").addEventListener("input", e => {
+  if (["subida-rango", "subida-valor"].includes(e.target.id)) fijarSubida(e.target.value);
 });
-$("#panel-accion").addEventListener("click", async e => {
+async function pulsarAccion(e) {
   const p = e.target.closest("[data-preset]");
-  if (p) {
-    $("#subida-valor").value = $("#subida-rango").value = p.dataset.preset;
-    $("#subida-total").textContent = fmt(estado.players[estado.my_seat].bet + +p.dataset.preset);
-    return;
-  }
+  if (p) { fijarSubida(p.dataset.preset); return; }
   const b = e.target.closest("[data-accion]");
   if (!b) return;
   const accion = b.dataset.accion;
@@ -1594,9 +1599,11 @@ $("#panel-accion").addEventListener("click", async e => {
     api("/api/tables/next", {method: "POST"}).catch(err => avisar(err.message));
     return;
   }
-  $("#panel-accion").querySelectorAll("button").forEach(x => x.disabled = true);
+  e.currentTarget.querySelectorAll("button").forEach(x => x.disabled = true);  // una sola acción por pulsación
   socket?.send(JSON.stringify(mensajeAccion(accion, estado, $("#subida-valor")?.value)));
-});
+}
+$("#panel-accion").addEventListener("click", pulsarAccion);
+$("#mando").addEventListener("click", pulsarAccion);
 
 // Levantarse. Entre manos: sales ya. Durante una mano: el servidor tira tu mano, los demás la terminan y, al acabar,
 // vuelves al lobby antes de que se reparta la siguiente (que nunca se pinta). Las fichas las liquida siempre el servidor.

@@ -66,6 +66,7 @@ const TEXTOS = {
     "accion.tres_cuartos": "¾",
     "accion.bote": "Bote",
     "accion.all_in": "All-in {fichas}",
+    "accion.al_maximo": "All-in",
     "accion.si_todo": "Sí a todo", "accion.si_todo_aria": "Sí a todo: igualar lo apostado ({fichas} fichas), sin subir",
     "accion.si_todo_nada": "Sí a todo: no hay ninguna apuesta que igualar",
     "ganador.wins": "WINS",

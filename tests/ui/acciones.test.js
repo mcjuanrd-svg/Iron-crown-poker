@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 globalThis.tr = require(path.join(SALA, "i18n.js")).tr;  // como en el navegador: i18n.js se carga antes
-const {turnoHTML, mensajeAccion, barraTiempo} = require(path.join(SALA, "acciones.js"));
+const {turnoHTML, mensajeAccion, ledTiempo, esTodo, tonoSubida} = require(path.join(SALA, "acciones.js"));
 
 function turno(extra) {
   return {legal: ["fold", "check", "all_in", "raise"], to_call: 0, min_raise: 20, max_raise: 0, hero_stack: 1000,
@@ -54,13 +54,30 @@ test("Retirarse manda exactamente fold, sin fichas, con el action_id del turno",
   assert.strictEqual(mensajeAccion("raise", turno(), "120").amount, 120);
 });
 
-test("cuenta atrás: número visible y barra decorativa proporcional al tiempo que da el servidor", () => {
+test("cuenta atrás: sin barra aparte; el LED de la placa sigue el tiempo que da el servidor", () => {
   const html = turnoHTML(turno({seconds_left: 7.2}));
-  assert.match(html, /<span class="reloj" data-reloj>8<\/span>/);
-  assert.match(html, /class="barra-tiempo" aria-hidden="true"/);
-  assert.match(barraTiempo({seconds_left: 5, turn_seconds: 10}), /--resto:0\.500/);
-  assert.match(barraTiempo({seconds_left: 12, turn_seconds: 10}), /--resto:1\.000/);  // nunca pasa del total
-  assert.match(barraTiempo({seconds_left: 0, turn_seconds: 10}), /--resto:0\.000/);
+  assert.match(html, /<span class="reloj" data-reloj>8<\/span>/);  // para el lector de pantalla
+  assert.ok(!html.includes("barra-tiempo") && !html.includes("data-barra"));
+  assert.match(ledTiempo({seconds_left: 5, turn_seconds: 10}), /data-barra aria-hidden="true" style="--resto:0\.500"/);
+  assert.match(ledTiempo({seconds_left: 12, turn_seconds: 10}), /--resto:1\.000/);  // nunca pasa del total
+  assert.match(ledTiempo({seconds_left: 0, turn_seconds: 10}), /--resto:0\.000/);
+});
+
+test("sin botón de all-in: el deslizador vertical llega a tu stack y en el tope exacto se manda all_in, una vez", () => {
+  const html = turnoHTML(turno());
+  assert.ok(!acciones(html).includes("all_in"));
+  assert.match(html, /id="subida-rango" min="20" max="1000"[^>]*aria-orientation="vertical"/);
+  assert.match(html, /class="marca-todo"/);
+  assert.deepStrictEqual(mensajeAccion("raise", turno(), "1000"), {type: "action", action_id: 7, action: "all_in", amount: 0});
+  assert.deepStrictEqual(mensajeAccion("raise", turno(), "999"), {type: "action", action_id: 7, action: "raise", amount: 999});  // cerca no basta
+  assert.ok(!esTodo(turno(), 999) && esTodo(turno(), 1000));
+  // stack corto: el mínimo ya es todo, así que el botón nace como all-in
+  assert.match(turnoHTML(turno({min_raise: 300, hero_stack: 300})), /class="btn accion confirmar todo"[^>]*>All-in 300/);
+  // pot-limit: el tope es el bote, no tu stack; ahí no hay all-in
+  const pl = turno({pot_limit: true, max_raise: 90});
+  assert.ok(!esTodo(pl, 90));
+  assert.strictEqual(mensajeAccion("raise", pl, "90").action, "raise");
+  assert.ok(!turnoHTML(pl).includes("marca-todo"));
 });
 
 test("Sí a todo: iguala solo lo apostado ahora (call), nunca sube; desactivado sin nada que igualar", () => {
@@ -74,4 +91,13 @@ test("Sí a todo: iguala solo lo apostado ahora (call), nunca sube; desactivado 
   assert.ok(!sin.includes("data-accion"));  // aunque se forzara el clic, no manda ninguna acción
   // sin fichas suficientes: la etiqueta dice lo que de verdad se iguala (el servidor lo convierte en all-in)
   assert.match(turnoHTML(turno({legal: ["fold", "call", "all_in"], to_call: 5000, hero_stack: 300})), /igualar lo apostado \(300 fichas\)/);
+});
+
+test("color del deslizador: granate hasta el 75 %, luego verde que se dora hasta el oro del all-in", () => {
+  const t = turno();  // de 20 a 1000
+  assert.strictEqual(tonoSubida(t, 20), "rgb(163,58,72)");
+  assert.strictEqual(tonoSubida(t, 20 + 0.74 * 980), "rgb(163,58,72)");
+  assert.strictEqual(tonoSubida(t, 20 + 0.75 * 980), "rgb(60,191,106)");
+  assert.strictEqual(tonoSubida(t, 1000), "rgb(212,168,73)");
+  assert.match(turnoHTML(t), /class="subida" style="--tono:rgb\(163,58,72\)"/);
 });

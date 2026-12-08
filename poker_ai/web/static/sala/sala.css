@@ -257,8 +257,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .asiento.heroe .placa { border-color: var(--gold-500); }
 /* tu asiento, un poco más abajo: más aire entre tus cartas y el centro de la mesa */
 .asiento.heroe { transform: translate(-50%, -38%); }
-.asiento.turno .placa { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px rgba(232,211,163,.35); animation: turno-pulso 1.4s ease-in-out infinite alternate; }
-@keyframes turno-pulso { to { box-shadow: 0 0 0 2px var(--gold-bright), 0 0 26px var(--gold-glow); } }
 .asiento.retirado { opacity: .45; }
 .dealer { position: absolute; left: var(--dx); top: var(--dy); transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%;
   background: var(--ivory); color: #111; font-weight: 800; font-size: 10px; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
@@ -272,27 +270,41 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   margin: 2px 0 8px; padding: 0; font-size: 14px; }
 .panel-accion .estado strong, .panel-accion .reloj { font-variant-numeric: tabular-nums; }
 .panel-accion .estado { color: var(--text-2); }
-/* la mecha del tiempo, en su cajita pequeña aparte */
-.turno-cabeza { display: flex; align-items: center; flex: 0 0 140px; padding: 7px 9px; border-radius: 8px;
-  background: var(--panel); border: 1px solid var(--gold-500); box-shadow: 0 2px 6px rgba(0,0,0,.45); }
-.turno-cabeza .barra-tiempo { flex: 1 1 auto; }
-.botones-accion { display: flex; flex: 0 1 auto; gap: 5px; align-items: center; justify-content: center; flex-wrap: wrap; }
-.panel-accion .btn.accion { min-width: 0; min-height: 26px; padding: 3px 10px; font-size: 12px; font-weight: 700; line-height: 1.2;
+/* tu mando, a la derecha de tu asiento: botones en columna y, a su lado, el deslizador vertical de la subida */
+.mando { position: absolute; left: var(--x); top: var(--y); z-index: 6; transform: translate(72px, -22%);
+  display: flex; gap: 8px; align-items: stretch; }
+/* cada parte en su casilla: el deslizador a la izquierda, un poco separado de los botones */
+.mando > .subida, .mando > .botones-accion { flex: none; box-sizing: content-box; padding: 7px; border-radius: 10px;
+  background: rgba(10,15,30,.86); border: 1px solid var(--gold-500); box-shadow: 0 4px 14px rgba(0,0,0,.55); }
+.mando[hidden] { display: none; }
+.botones-accion { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 212px; align-content: start; }
+.mando .basicas, .mando .presets { grid-column: 1 / -1; }
+.mando .basicas > * { flex: 1; }
+.mando #subida-boton { grid-area: 2 / 2; }  /* junto a «Sí a todo»; los atajos de bote, debajo */
+.mando .btn.accion { width: 100%; }
+.mando .presets .btn.accion { flex: 1; width: auto; padding: 2px 1px; font-size: 10px; white-space: nowrap; }
+/* en el tope del deslizador te lo juegas todo: el botón y la marca se doran */
+.mando .btn.accion.confirmar.todo { color: #2a1a05; background: linear-gradient(#f3d27a, #c99a3a); border-color: #fff1c2; }
+.subida { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50px; }
+.subida input[type=number] { width: 50px; font-size: 11px; padding: 2px 3px; text-align: center; }
+.subida input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 26px; flex: 1 1 0; min-height: 50px; margin: 0;
+  accent-color: var(--tono, #a33a48); cursor: pointer; }
+.marca-todo { white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-300); opacity: .6;
+  border-bottom: 2px solid currentColor; line-height: 1.3; }
+.subida.todo .marca-todo { opacity: 1; color: var(--gold-bright, #f3d27a); text-shadow: 0 0 6px rgba(243,210,122,.7); }
+:is(.panel-accion, .mando) .btn.accion { min-width: 0; min-height: 26px; padding: 3px 10px; font-size: 12px; font-weight: 700; line-height: 1.2;
   color: #f4ecdc; background: linear-gradient(#7a1f2b, #4a0f18); border: 1px solid #a33a48; border-radius: 6px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.5); }
-.panel-accion .btn.accion:hover:not(:disabled) { background: linear-gradient(#8f2634, #5a1320); border-color: #c9505f; }
-.panel-accion .btn.accion:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 1px; }
-.panel-accion .btn.accion.principal { border-color: var(--gold-500); }
+:is(.panel-accion, .mando) .btn.accion:hover:not(:disabled) { background: linear-gradient(#8f2634, #5a1320); border-color: #c9505f; }
+:is(.panel-accion, .mando) .btn.accion:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 1px; }
+:is(.panel-accion, .mando) .btn.accion.principal { border-color: var(--gold-500); }
 /* «Sí a todo»: mismo granate pero con filete dorado y ✔✔, para distinguirlo de Igualar */
-.panel-accion .btn.accion.si-todo { color: var(--gold-bright, #f3d27a); background: linear-gradient(#5e1622, #33070f);
+:is(.panel-accion, .mando) .btn.accion.si-todo { color: var(--gold-bright, #f3d27a); background: linear-gradient(#5e1622, #33070f);
   border: 1px dashed var(--gold-500); letter-spacing: .02em; }
-.panel-accion .btn.accion:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+:is(.panel-accion, .mando) .btn.accion:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .basicas { display: flex; gap: 5px; }  /* Retirarse y Pasar/Igualar siempre juntos */
-.subida { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.subida input[type=range] { width: 110px; accent-color: #a33a48; }
-.subida input[type=number] { width: 72px; font-size: 12px; padding: 2px 4px; }
 .presets { display: flex; gap: 3px; }
-.panel-accion .presets .btn.accion { padding: 2px 7px; font-size: 11px; min-height: 22px; }
+.mando .presets .btn.accion { padding: 2px 7px; font-size: 11px; min-height: 22px; }
 /* reacciones y eventos lado a lado, con la misma altura; en el móvil, una debajo de otra */
 .mesa-paneles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: stretch; }
 .registro { padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); color: var(--text-2); min-width: 0; }
@@ -337,14 +349,17 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .mesa-vista .mesa-main { display: flex; flex-direction: column; }
   .mesa-vista .panel-accion { order: 1; margin-bottom: 10px; }
   .mesa-paneles { order: 2; grid-template-columns: 1fr; }
-  .botones-accion { justify-content: stretch; width: 100%; }
-  .turno-cabeza { flex: 1 1 100%; }
-  .panel-accion .btn.accion { flex: 1; }
-  .basicas { width: 100%; }
-  /* en pantallas táctiles los botones mantienen 44 px de alto para no fallar el dedo */
-  .basicas .btn.accion, .panel-accion .btn.accion.si-todo { flex: 1; min-height: 44px; }
-  .subida { width: 100%; }
-  .subida input[type=range] { flex: 1; }
+  /* el mando, a la derecha de tu asiento, más estrecho para caber hasta el borde de la pantalla */
+  .mando { transform: translate(54px, -64%); gap: 3px; }
+  .mando > .subida, .mando > .botones-accion { padding: 4px; }
+  .botones-accion { display: flex; flex-direction: column; width: 82px; gap: 4px; }
+  .mando .basicas { flex-direction: column; }
+  .mesa .mando .btn.accion { font-size: 11px; padding: 3px 4px; min-height: 32px; }  /* tu asiento va abajo del todo: más bajito para caber */
+  .subida input[type=range] { min-height: 90px; }
+  .mando #subida-boton { grid-area: auto; }
+  .subida { width: 34px; }
+  .subida input[type=number] { width: 34px; font-size: 10px; padding: 2px 0; }
+  .marca-todo { font-size: 8px; letter-spacing: 0; }
 }
 
 /* ---------- celebración: brillo cálido en las cartas de quien gana y destellos alrededor, nunca encima del valor.
@@ -391,18 +406,14 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   padding: 8px 14px; border-radius: 10px; color: var(--gold-300); z-index: 10; }
 .reloj { font-variant-numeric: tabular-nums; color: var(--gold-300); font-weight: 700; }
 .reloj.urgente { color: var(--danger); }
-/* tiempo del turno: una mecha que se consume, con su llama en la punta, sobre una tira de cuero con remaches de oro */
-.barra-tiempo { display: block; flex-basis: 100%; height: 5px; border-radius: 2px; position: relative;
-  background: radial-gradient(circle, var(--gold-500) 0 .9px, transparent 1.2px) 0 50% / 9px 100% repeat-x, linear-gradient(#2a170c, #3d2414);
-  border: 1px solid #6b4a1e; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
-.barra-tiempo > span { display: block; height: 100%; width: calc(var(--resto, 1) * 100%); position: relative;
-  background: linear-gradient(#f3d27a, #c98a2a 60%, #8a4f14); transition: width .1s linear, background-color .3s; }
-.barra-tiempo > span::after { content: ""; position: absolute; right: -3px; top: 50%; width: 6px; height: 9px; translate: 0 -62%;
-  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; background: radial-gradient(ellipse at 50% 70%, #fff6c8, #ffb23a 45%, rgba(214,72,24,.85) 75%, transparent 80%);
-  filter: drop-shadow(0 0 3px rgba(255,170,60,.8)); animation: mecha 0.5s ease-in-out infinite alternate; }
-@keyframes mecha { to { scale: .85 1.12; } }
-.barra-tiempo > span.urgente { background: linear-gradient(#ff8a6a, var(--danger)); }
-@media (prefers-reduced-motion: reduce) { .barra-tiempo > span { transition: none; } .barra-tiempo > span::after { animation: none; } }
+/* tiempo del turno: tira LED verde por el borde de la placa de quien juega, que se apaga con el tiempo que queda
+   (--resto, 1 → 0: lo pone el reloj del servidor). Sin turno no existe. */
+.led-tiempo { position: absolute; inset: -3px; pointer-events: none; z-index: 2; }
+.led-tiempo svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.led-tiempo rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: 12px; fill: none;
+  stroke: #5dff9a; stroke-width: 2.5px; stroke-linecap: round; stroke-dasharray: calc(var(--resto, 0) * 100) 100;
+  filter: drop-shadow(0 0 3px rgba(80,255,150,.85)) drop-shadow(0 0 7px rgba(40,220,120,.45)); transition: stroke-dasharray .1s linear; }
+@media (prefers-reduced-motion: reduce) { .led-tiempo rect { transition: none; } }
 /* aviso de 3 s: flota arriba sin mover la mesa ni tapar botones (no recibe clics) */
 .alerta-tiempo { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 20; pointer-events: none; margin: 0;
   max-width: calc(100vw - 24px); padding: 10px 18px; border-radius: 12px; background: var(--navy-900); border: 1px solid var(--danger);
@@ -412,7 +423,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* intermitente: encendido/apagado ~1,25 veces por segundo, muy por debajo del límite de 3 destellos/s (WCAG 2.3.1) */
 @keyframes alerta-parpadeo { 50% { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) { .alerta-tiempo { animation: none; } }
-.asiento.actuando .placa { box-shadow: 0 0 0 2px rgba(232,211,163,.6); }
 .asiento.vacio .placa { opacity: .4; border-style: dashed; }
 @media (max-width: 640px) { .usuario, #bono { display: none; } }
 
@@ -706,7 +716,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @media (prefers-reduced-motion: reduce) {  /* pulido: sin desplazamientos ni pulsos */
   .btn { transition: none; }
   .btn:active:not(:disabled) { transform: none; }
-  .asiento.turno .placa { animation: none; }
   .rueda-girar-listo { animation: none; }
   .rueda-marco { transition: none; } .rueda-marco.rueda-lista:hover, .rueda-marco.rueda-lista:active { transform: none; }
   .rueda-resultado.nuevo, .estado-premio.nuevo { animation: none; }
@@ -1662,7 +1671,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   #dlg-entrar.tematica[open], #dlg-entrar.tematica[open]::backdrop, #dlg-entrar.tematica.cerrando, #dlg-entrar.tematica.cerrando::backdrop { animation: none; }
   .tematica .v-cancelar, .tematica .v-entrar, .tematica .v-cerrar, .tematica .v-flechas button, .tematica .v-deslizador::-webkit-slider-thumb { transition: none; }
 }
-@media (pointer: coarse) { .panel-accion .btn.accion { min-height: 44px; } }
+@media (pointer: coarse) { :is(.panel-accion, .mando) .btn.accion { min-height: 40px; } }
 
 /* ---------- anuncio de quien gana la mano (ganador.js): «Nombre» en acero forjado como IRON del logo y «WINS» en oro
    natural como CROWN (mismos tonos que herramientas/intro: hierro.py y oro_natural), en una línea como «IRON CROWN» del

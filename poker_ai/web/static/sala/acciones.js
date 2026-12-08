@@ -4,16 +4,42 @@
 
 function fmtFichas(n) { return Number(n).toLocaleString("es-ES"); }
 
-// Retirarse va siempre justo a la izquierda de Pasar/Igualar, en un grupo que no se parte en dos líneas.
-// Pasar solo aparece si no hay nada que igualar; si lo hay, en su sitio está Igualar.
-// Bajo tu avatar: la mecha del tiempo en su cajita y, al lado, cada acción con su propio botón (granate), sin recuadro.
-// El texto «Te toca · N s» solo lo oye el lector de pantalla.
+// Mando del turno, a la derecha de tu asiento: primero, en su propia casilla, el deslizador vertical con la cantidad
+// encima; a su derecha, en otra, los botones (Retirarse y Pasar/Igualar juntos, Sí a todo, los atajos de bote y el
+// botón que confirma la subida). No hay botón de all-in aparte: el tope del deslizador es tu stack y, con el deslizador justo ahí, el botón de
+// confirmar dice «All-in» y manda la acción all_in de siempre (mensajeAccion). Pasar solo aparece si no hay nada que
+// igualar; si lo hay, en su sitio está Igualar. El texto «Te toca · N s» solo lo oye el lector de pantalla: el tiempo
+// se ve en el borde LED de tu placa (ledTiempo).
 // «Sí a todo» iguala lo que hay apostado ahora mismo (si no llegas, el servidor lo deja en all-in, como Igualar);
 // nunca sube ni acepta apuestas futuras. Sin nada que igualar, está desactivado y no manda nada.
+function topeSubida(t) { return t.max_raise || t.hero_stack; }
+
+// ¿Con esta cantidad te lo juegas todo? Solo en el tope exacto del deslizador y si ese tope es todo tu stack
+// (en pot-limit el tope puede ser el bote, y entonces no es all-in).
+function esTodo(t, valor) {
+  const tope = topeSubida(t);
+  return t.legal.includes("raise") && tope >= t.hero_stack && +valor >= tope;
+}
+
+// Color del deslizador: granate hasta el 75 % del recorrido; desde ahí, verde que se va dorando hasta el oro del all-in.
+const ROJO_SUBIDA = [163, 58, 72], VERDE_SUBIDA = [60, 191, 106], ORO_SUBIDA = [212, 168, 73];
+function tonoSubida(t, valor) {
+  const tope = topeSubida(t), f = tope > t.min_raise ? (+valor - t.min_raise) / (tope - t.min_raise) : 1;
+  if (f < 0.75) return `rgb(${ROJO_SUBIDA})`;
+  const k = Math.min(1, (f - 0.75) / 0.25);
+  return `rgb(${VERDE_SUBIDA.map((v, i) => Math.round(v + (ORO_SUBIDA[i] - v) * k))})`;
+}
+
+// Texto del botón que confirma la subida: «Subir a N» (lo que tendrás apostado) o, en el tope, «All-in N».
+function textoSubida(t, valor, fmt = fmtFichas) {
+  if (esTodo(t, valor)) return tr("accion.all_in", {fichas: fmt(t.hero_stack)});
+  const apuesta = t.players[t.my_seat]?.bet || 0;
+  return tr("accion.subir_a", {total: fmt(apuesta + +valor)});
+}
+
 function turnoHTML(t, fmt = fmtFichas) {
   const subir = t.legal.includes("raise");
-  const tope = t.max_raise || t.hero_stack;
-  const apuesta = t.players[t.my_seat]?.bet || 0;
+  const tope = topeSubida(t);
   const preset = f => Math.max(t.min_raise, Math.min(tope, Math.round(t.to_call + f * (t.pot + t.to_call))));
   const retirarse = t.legal.includes("fold")
     ? `<button type="button" class="btn accion" data-accion="fold" aria-label="${tr("accion.retirarse_aria")}">${tr("accion.retirarse")}</button>` : "";
@@ -25,30 +51,33 @@ function turnoHTML(t, fmt = fmtFichas) {
   const siTodo = puedeTodo
     ? `<button type="button" class="btn accion si-todo" data-accion="call" aria-label="${tr("accion.si_todo_aria", {fichas: Math.min(t.to_call, t.hero_stack)})}"><span aria-hidden="true">✔✔</span> ${tr("accion.si_todo")}</button>`
     : `<button type="button" class="btn accion si-todo" disabled aria-label="${tr("accion.si_todo_nada")}"><span aria-hidden="true">✔✔</span> ${tr("accion.si_todo")}</button>`;
-  return `<div class="turno-cabeza"><span class="estado sr-only">${tr("turno.estado", {tiempo: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
+  const todo = esTodo(t, t.min_raise);  // stack corto: el mínimo ya es todo
+  return `<span class="estado sr-only">${tr("turno.estado", {tiempo: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
       ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
-    ${barraTiempo(t)}</div>
+    ${subir ? `<div class="subida${todo ? " todo" : ""}" style="--tono:${tonoSubida(t, t.min_raise)}">
+      <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
+      ${tope >= t.hero_stack ? `<span class="marca-todo" aria-hidden="true">${tr("accion.al_maximo")}</span>` : ""}
+      <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-orientation="vertical" aria-label="${tr("accion.subir_fichas")}">
+    </div>` : ""}
     <div class="botones-accion">
-    <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>
-    ${siTodo}
-    ${subir ? `<div class="subida">
-      <div class="presets">
+      <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>
+      ${siTodo}
+      ${subir ? `<div class="presets">
         <button type="button" class="btn accion preset" data-preset="${preset(0.5)}">${tr("accion.medio_bote")}</button>
         <button type="button" class="btn accion preset" data-preset="${preset(0.75)}">${tr("accion.tres_cuartos")}</button>
         <button type="button" class="btn accion preset" data-preset="${t.pot_limit ? tope : preset(1)}">${tr("accion.bote")}</button>
       </div>
-      <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
-      <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
-      <button type="button" class="btn accion" data-accion="raise">${tr("accion.subir_a", {total: `<span id="subida-total">${fmt(apuesta + t.min_raise)}</span>`})}</button>
-    </div>` : ""}
-    ${tope >= t.hero_stack ? `<button type="button" class="btn accion" data-accion="all_in">${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}</button>` : ""}
-    </div>`;
+      <button type="button" class="btn accion confirmar${todo ? " todo" : ""}" data-accion="raise" id="subida-boton">${textoSubida(t, t.min_raise, fmt)}</button>` : ""}
+    </div>
+`;
 }
 
-// Barra que se vacía con el tiempo que queda; el número del reloj es el texto accesible, la barra es decorativa.
-function barraTiempo(t) {
+// Borde LED de la placa de quien tiene el turno: la tira verde se apaga a medida que pasa el tiempo. --resto lo pone
+// aquí el estado del servidor y luego el reloj de sala.js (arrancarReloj), el mismo que cuenta los segundos.
+function ledTiempo(t) {
   const resto = t.turn_seconds ? Math.max(0, Math.min(1, t.seconds_left / t.turn_seconds)) : 0;
-  return `<span class="barra-tiempo" aria-hidden="true"><span data-barra style="--resto:${resto.toFixed(3)}"></span></span>`;
+  return `<span class="led-tiempo" data-barra aria-hidden="true" style="--resto:${resto.toFixed(3)}">` +
+    `<svg><rect pathLength="100"></rect></svg></span>`;
 }
 
 function turnoAnuncio(t) {
@@ -72,7 +101,9 @@ function alertaTiempo(t, s, memoria) {
 }
 
 // Lo que se manda al servidor al pulsar un botón: exactamente la acción de ese botón, nada más.
+// Subir con el deslizador en su tope (todo tu stack) es el all-in de siempre: una sola acción all_in.
 function mensajeAccion(accion, t, valorSubida) {
+  if (accion === "raise" && esTodo(t, valorSubida)) return {type: "action", action_id: t.action_id, action: "all_in", amount: 0};
   return {type: "action", action_id: t.action_id, action: accion, amount: accion === "raise" ? +valorSubida : 0};
 }
 
@@ -89,4 +120,4 @@ function medidorManoHTML(m) {
     `<span class="leds" aria-hidden="true">${leds}</span><span class="medidor-texto" aria-hidden="true">${texto}</span></div>`;
 }
 
-if (typeof module !== "undefined") module.exports = {medidorManoHTML, turnoHTML, turnoAnuncio, mensajeAccion, barraTiempo, alertaTiempo, AVISO_SEGUNDOS};
+if (typeof module !== "undefined") module.exports = {medidorManoHTML, turnoHTML, turnoAnuncio, mensajeAccion, ledTiempo, esTodo, textoSubida, tonoSubida, alertaTiempo, AVISO_SEGUNDOS};
