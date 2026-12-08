@@ -302,6 +302,13 @@
       <div id="asientos"></div>
       <!-- en tu turno, tus acciones: a la derecha de tu asiento (--x/--y), con el deslizador vertical -->
       <div class="mando" id="mando" aria-label="Acciones" hidden></div>
+      <!-- regalos y reacciones: solo iconos, en el hueco libre a la izquierda de tu personaje -->
+      <div class="atajos" id="atajos" hidden>
+        <button type="button" class="atajo" id="regalos-abrir" aria-expanded="false" aria-controls="regalos-panel" data-i18n-aria="regalos.titulo" aria-label="Regalos">
+          <img src="/sala/iconos/regalo.png" alt="" draggable="false"></button>
+        <button type="button" class="atajo" id="chat-abrir" aria-expanded="false" aria-controls="chat-panel" data-i18n-aria="reacciones.titulo" aria-label="Reacciones de la mesa">
+          <img src="/sala/iconos/reacciones.png" alt="" draggable="false"></button>
+      </div>
       <div class="anuncio-ganador" id="anuncio-ganador" aria-hidden="true"></div><!-- «Nombre WINS» hasta la mano siguiente -->
     </div>
     </div>
@@ -311,20 +318,11 @@
     <p class="sr-only" id="anuncio" aria-live="polite"></p>
     <p class="aviso-red" id="aviso-red" role="status" hidden></p>
     <div class="mesa-paneles"><!-- reacciones y eventos lado a lado; las acciones van encima, bajo tu avatar -->
-    <section class="chat" aria-labelledby="chat-titulo">
+    <section class="chat" aria-labelledby="chat-titulo" hidden>
       <!-- barra plegada: el botón abre/cierra el panel; a su lado, la última reacción recibida -->
-      <div class="chat-barra">
-        <h2 class="chat-h"><button type="button" class="chat-abrir" id="chat-abrir" aria-expanded="false" aria-controls="chat-panel">
-          <span class="chat-abrir-icono" aria-hidden="true">📜</span><span id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</span><span class="flecha" aria-hidden="true">▾</span></button></h2>
-        <span class="chat-ultimo" id="chat-ultimo"></span>
-      </div>
+      <h2 class="sr-only" id="chat-titulo" data-i18n="reacciones.titulo">Reacciones de la mesa</h2>
       <!-- regalos de broma: debajo de las reacciones, plegados; también se abren tocando a un jugador -->
       <div class="regalos" id="regalos" hidden>
-        <div class="regalos-barra">
-          <button type="button" class="chat-abrir regalos-abrir" id="regalos-abrir" aria-expanded="false" aria-controls="regalos-panel">
-            <span aria-hidden="true">🎁</span><span data-i18n="regalos.titulo">Regalos</span><span class="flecha" aria-hidden="true">▾</span></button>
-          <span class="regalos-pista" data-i18n="regalos.pista">Toca a un jugador para regalarle algo</span>
-        </div>
         <div class="regalos-panel" id="regalos-panel" hidden>
           <div class="regalos-para"><span data-i18n="regalos.para">Para:</span> <span id="regalos-destinos" class="regalos-destinos"></span></div>
           <div id="regalos-catalogo"></div>

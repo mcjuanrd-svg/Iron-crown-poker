@@ -16,10 +16,11 @@ async function api(path, {method = "GET", body} = {}) {
   return data;
 }
 
-// ---------------------------------------------------------------- ilustraciones originales por modalidad
-// Arte de cada modalidad (fichas, cuatro cartas, mesita), recortado de la referencia: solo decorado, sin billetes ni dinero.
+// ---------------------------------------------------------------- ilustraciones por modalidad
+// Cara de cada entrada (ya trae su nombre escrito) y, encima, una capa con el brillo dorado de ese nombre.
+// Las ilustraciones anteriores (lobby/arte-*.webp) se conservan como copia.
 const ARTE = Object.fromEntries(["cash", "omaha", "sitgo"].map(id =>
-  [id, `<img src="/sala/lobby/arte-${id}.webp" alt="" draggable="false">`]));
+  [id, `<img src="/sala/lobby/entrada-${id}.webp" alt="" draggable="false"><img class="brillo-nombre" src="/sala/lobby/entrada-${id}-brillo.webp" alt="" draggable="false">`]));
 const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
   small_blind: "Pone la SB", big_blind: "Pone la BB"};
 const FASES = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River"};
@@ -344,7 +345,7 @@ function pintarLobby() {
   const sentado = LOBBY.tables.find(t => t.you_are_seated);
   $("#aviso-mesa").innerHTML = sentado ? `<div class="aviso"><span>Estás en <strong>${esc(nombreMesa(sentado))}</strong>.</span>
     <a class="btn gold small" href="#/mesa">Volver a la mesa</a></div>` : "";
-  $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria" aria-haspopup="dialog" data-cat="${c.id}">
+  $("#categorias").innerHTML = LOBBY.categories.map(c => `<button class="categoria${$("#modal-mesas").open && c.id === categoria ? " elegida" : ""}" aria-haspopup="dialog" data-cat="${c.id}">
       <span class="etiqueta abierta">Disponible</span>
       <div class="arte">${ARTE[c.id]}</div>
       <div class="texto"><h3>${esc(c.kind)}</h3><div class="juego">${esc(c.game)}</div></div>
@@ -471,7 +472,9 @@ $("#categorias").addEventListener("click", e => {
   sessionStorage.setItem("reyes.categoria", categoria);
   pintarModalidad();
   $("#modal-mesas").showModal();
+  b.classList.add("elegida");  // la entrada elegida sigue grande e iluminada mientras su ventana de mesas está abierta
 });
+$("#modal-mesas").addEventListener("close", () => document.querySelectorAll(".categoria.elegida").forEach(c => c.classList.remove("elegida")));
 ["#f-ciegas", "#f-nivel", "#f-abiertas"].forEach(s => $(s).addEventListener("change", pintarMesas));
 
 // ---------------------------------------------------------------- perfil
@@ -849,7 +852,7 @@ function pintarMesa(t) {
     return `${silla}${dealer}<div class="asiento ${cobra} ${celeste} ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         data-asiento="${i}" style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas${fijo ? `, ${esc(tr("regalos.fijo", {regalo: tr(`regalo.${fijo.key}`), de: fijo.from_name, n: fijo.hands_left}))}` : ""}">
       <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
-      <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${p.acting && t.seconds_left != null ? ledTiempo(t) : ""}${regaloFijo}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
+      <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${p.acting && t.seconds_left != null ? ledTiempo(t) : ""}${regaloFijo}${!p.hero && !p.empty && t.my_seat != null ? `<button type="button" class="regalo-rapido" data-regalo-rapido aria-label="${esc(tr("regalos.para_nombre", {nombre: p.name}))}"><img src="/sala/iconos/regalo.png" alt="" draggable="false"></button>` : ""}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
         <div class="n">${esc(p.name)}</div>
         ${p.bot ? `<div class="estilo"><span class="bot-marca">bot</span> · ${esc(p.style)}</div>` : ""}
         <div class="s"><span class="pila-n">${fmt(p.stack - (vuelo.pagos[i] || 0))}</span>${pos ? `<span class="pos">${esc(pos)}</span>` : ""}</div>
@@ -1254,8 +1257,6 @@ function pintarChat(t) {
       <button type="button" data-denunciar="${m.user_id}" data-msg="${m.id}" data-nombre="${esc(m.name)}">${esc(tr("reacciones.denunciar"))}</button></span>` : ""}</li>`).join("")
     : `<li class="nota">${esc(tr("reacciones.vacio"))}</li>`;
   lista.scrollTop = lista.scrollHeight;
-  // plegada, la barra enseña solo la última reacción (bloquear y denunciar, al desplegar)
-  $("#chat-ultimo").innerHTML = msgs.length ? lineaReaccion(msgs[msgs.length - 1], IDIOMA) : esc(tr("reacciones.vacio"));
 }
 
 function pintarIdioma() {
@@ -1276,11 +1277,17 @@ $("#idioma").addEventListener("change", e => {
 });
 
 // barra de reacciones: plegada al entrar; el botón la abre y la cierra
+// sección de reacciones y regalos: solo ocupa sitio con alguno de sus paneles abierto; al abrir, se lleva a la vista
+function mostrarPanel(panel) {
+  $(".chat").hidden = $("#chat-panel").hidden && $("#regalos-panel").hidden;
+  if (panel && !panel.hidden) panel.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
 $("#chat-abrir").addEventListener("click", () => {
   const abrir = $("#chat-abrir").getAttribute("aria-expanded") !== "true";
   $("#chat-abrir").setAttribute("aria-expanded", abrir);
   $("#chat-panel").hidden = !abrir;
   $(".chat").classList.toggle("abierta", abrir);
+  mostrarPanel($("#chat-panel"));
 });
 
 $("#chat-ocultar").checked = localStorage.getItem("chat-oculto") === "1";
@@ -1309,6 +1316,16 @@ function abrirRegalos(abrir) {
   $("#regalos-abrir").setAttribute("aria-expanded", abrir);
   $("#regalos-panel").hidden = !abrir;
   $("#regalos").classList.toggle("abierta", abrir);
+  mostrarPanel($("#regalos-panel"));
+}
+// abre el catálogo con el destinatario ya elegido (desde la ficha o el regalito de la placa)
+function regalarA(i) {
+  regaloPara = i;
+  regaloConfirma = null;
+  cerrarFicha();
+  abrirRegalos(true);
+  pintarRegalos(estado);
+  $("#regalos-panel .regalo-enviar:not([disabled])")?.focus({preventScroll: true});
 }
 function pintarRegalos(t) {
   $("#regalos").hidden = t.my_seat == null;  // regala quien está sentado
@@ -1400,15 +1417,7 @@ function fichaJugador() {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.cerrar != null) return cerrarFicha();
-      if (b.dataset.regalar != null) {
-        regaloPara = fichaDe;
-        regaloConfirma = null;
-        cerrarFicha();
-        abrirRegalos(true);
-        pintarRegalos(estado);
-        $("#regalos-panel").scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
-        $("#regalos-panel .regalo-enviar:not([disabled])")?.focus();
-      }
+      if (b.dataset.regalar != null) regalarA(fichaDe);
     });
   }
   return f;
@@ -1447,6 +1456,7 @@ $("#asientos").addEventListener("click", e => {
   const a = e.target.closest(".asiento");
   if (!a || a.classList.contains("heroe") || a.classList.contains("vacio") || !estado || estado.my_seat == null) return;
   e.stopPropagation();
+  if (e.target.closest("[data-regalo-rapido]")) return regalarA(+a.dataset.asiento);
   abrirFicha([...$("#asientos").querySelectorAll(".asiento")].indexOf(a));
 });
 document.addEventListener("click", e => { const f = $("#ficha-jugador"); if (f && !f.hidden && !f.contains(e.target)) cerrarFicha(); });
@@ -1534,6 +1544,8 @@ function pintarAcciones(t, geo) {
   panel.classList.toggle("tu-turno", !!t.your_turn);
   mando.hidden = !t.your_turn;
   if (!t.your_turn) mando.innerHTML = "";
+  $("#atajos").hidden = t.my_seat == null;  // regalos y reacciones, junto a tu placa
+  if (t.my_seat != null) $("#atajos").style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
   const yo = t.my_seat != null ? t.players[t.my_seat] : null;
   let anuncio = "";
   if (t.your_turn) {
