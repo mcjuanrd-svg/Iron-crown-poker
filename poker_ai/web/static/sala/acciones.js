@@ -6,32 +6,43 @@ function fmtFichas(n) { return Number(n).toLocaleString("es-ES"); }
 
 // Retirarse va siempre justo a la izquierda de Pasar/Igualar, en un grupo que no se parte en dos líneas.
 // Pasar solo aparece si no hay nada que igualar; si lo hay, en su sitio está Igualar.
+// Bajo tu avatar: la mecha del tiempo en su cajita y, al lado, cada acción con su propio botón (granate), sin recuadro.
+// El texto «Te toca · N s» solo lo oye el lector de pantalla.
+// «Sí a todo» iguala lo que hay apostado ahora mismo (si no llegas, el servidor lo deja en all-in, como Igualar);
+// nunca sube ni acepta apuestas futuras. Sin nada que igualar, está desactivado y no manda nada.
 function turnoHTML(t, fmt = fmtFichas) {
   const subir = t.legal.includes("raise");
   const tope = t.max_raise || t.hero_stack;
   const apuesta = t.players[t.my_seat]?.bet || 0;
   const preset = f => Math.max(t.min_raise, Math.min(tope, Math.round(t.to_call + f * (t.pot + t.to_call))));
   const retirarse = t.legal.includes("fold")
-    ? `<button type="button" class="btn ghost" data-accion="fold" aria-label="${tr("accion.retirarse_aria")}">${tr("accion.retirarse")}</button>` : "";
+    ? `<button type="button" class="btn accion" data-accion="fold" aria-label="${tr("accion.retirarse_aria")}">${tr("accion.retirarse")}</button>` : "";
   const seguir = t.to_call
-    ? `<button type="button" class="btn gold" data-accion="call" data-defecto aria-label="${tr("accion.igualar_aria", {fichas: t.to_call})}">${tr("accion.igualar", {fichas: fmt(t.to_call)})}</button>`
+    ? `<button type="button" class="btn accion principal" data-accion="call" data-defecto aria-label="${tr("accion.igualar_aria", {fichas: t.to_call})}">${tr("accion.igualar", {fichas: fmt(t.to_call)})}</button>`
     : t.legal.includes("check")
-      ? `<button type="button" class="btn gold" data-accion="check" data-defecto aria-label="${tr("accion.pasar_aria")}">${tr("accion.pasar")}</button>` : "";
-  return `<span class="estado">${tr("turno.estado", {tiempo: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
+      ? `<button type="button" class="btn accion principal" data-accion="check" data-defecto aria-label="${tr("accion.pasar_aria")}">${tr("accion.pasar")}</button>` : "";
+  const puedeTodo = t.to_call > 0 && t.legal.includes("call");
+  const siTodo = puedeTodo
+    ? `<button type="button" class="btn accion si-todo" data-accion="call" aria-label="${tr("accion.si_todo_aria", {fichas: Math.min(t.to_call, t.hero_stack)})}"><span aria-hidden="true">✔✔</span> ${tr("accion.si_todo")}</button>`
+    : `<button type="button" class="btn accion si-todo" disabled aria-label="${tr("accion.si_todo_nada")}"><span aria-hidden="true">✔✔</span> ${tr("accion.si_todo")}</button>`;
+  return `<div class="turno-cabeza"><span class="estado sr-only">${tr("turno.estado", {tiempo: `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left)}</span>`})}
       ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
-    ${barraTiempo(t)}
+    ${barraTiempo(t)}</div>
+    <div class="botones-accion">
     <div class="basicas" role="group" aria-label="${tr("accion.basicas")}">${retirarse}${seguir}</div>
+    ${siTodo}
     ${subir ? `<div class="subida">
       <div class="presets">
-        <button type="button" class="btn ghost" data-preset="${preset(0.5)}">${tr("accion.medio_bote")}</button>
-        <button type="button" class="btn ghost" data-preset="${preset(0.75)}">${tr("accion.tres_cuartos")}</button>
-        <button type="button" class="btn ghost" data-preset="${t.pot_limit ? tope : preset(1)}">${tr("accion.bote")}</button>
+        <button type="button" class="btn accion preset" data-preset="${preset(0.5)}">${tr("accion.medio_bote")}</button>
+        <button type="button" class="btn accion preset" data-preset="${preset(0.75)}">${tr("accion.tres_cuartos")}</button>
+        <button type="button" class="btn accion preset" data-preset="${t.pot_limit ? tope : preset(1)}">${tr("accion.bote")}</button>
       </div>
       <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
       <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
-      <button type="button" class="btn gold" data-accion="raise">${tr("accion.subir_a", {total: `<span id="subida-total">${fmt(apuesta + t.min_raise)}</span>`})}</button>
+      <button type="button" class="btn accion" data-accion="raise">${tr("accion.subir_a", {total: `<span id="subida-total">${fmt(apuesta + t.min_raise)}</span>`})}</button>
     </div>` : ""}
-    ${tope >= t.hero_stack ? `<button type="button" class="btn ghost" data-accion="all_in">${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}</button>` : ""}`;
+    ${tope >= t.hero_stack ? `<button type="button" class="btn accion" data-accion="all_in">${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}</button>` : ""}
+    </div>`;
 }
 
 // Barra que se vacía con el tiempo que queda; el número del reloj es el texto accesible, la barra es decorativa.

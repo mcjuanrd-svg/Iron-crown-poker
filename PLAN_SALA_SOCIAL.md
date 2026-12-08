@@ -72,7 +72,7 @@ Backoffice (panel actual, solo admin) ────────────┘   
 
 | Hecho | Pendiente |
 |---|---|
-| Lobby y mesa de Reyes Poker (prompt 2) | Activar pagos: revisión de mercados/tiendas y prueba con Stripe en modo test |
+| Lobby y mesa de Iron Crown Poker (prompt 2) | Activar pagos: revisión de mercados/tiendas y prueba con Stripe en modo test |
 | Reglas de Hold'em NL, Omaha PLO-4 y Sit & Go (prompt 3) | Cerebro (nivel III) para Omaha: hoy Omaha usa solo bots por perfil |
 | Backend online: cuentas, cartera, mesas multijugador por WebSocket, Sit & Go con premio (prompt 4, ver ONLINE.md) | Motor por pasos (fase 1), git (fase 0), PostgreSQL para varios procesos |
 | Bots por perfil que entienden Omaha | Recuperación de contraseña (requiere email) |
@@ -148,8 +148,8 @@ El backoffice (el panel actual: entrenador, Cerebro, simulador, propuestas) se m
   Cada mesa del lobby muestra su nivel (por ejemplo Principiante / Intermedio / Experto).
 - **Referencias visuales recibidas**: ver §8.
 
-- **Marca: Reyes Poker.** Logo del usuario: corona dorada con A y K sobre un emblema azul marino con borde
-  dorado. Pendiente: verificar que la marca está libre en los países de lanzamiento.
+- **Marca: Iron Crown Poker.** Logo del usuario: corona dorada sobre un emblema azul marino con borde dorado y las letras IRON CROWN POKER
+  en oro. Pendiente: verificar que la marca está libre en los países de lanzamiento.
 - **Sit & Go**: Hold'em, **las ciegas se duplican cada 2 manos**, **el ganador se lleva todo el premio**.
   **3 jugadores** (confirmado por el usuario); los bots completan los asientos libres.
 - **Edad: 18 años o más** (confirmado por el usuario), con confirmación en el registro. Es lo que exigen
@@ -164,7 +164,7 @@ El backoffice (el panel actual: entrenador, Cerebro, simulador, propuestas) se m
 
 ### Abiertas
 Ninguna bloquea el desarrollo. Pendiente para la fase 8: lista final de países tras la revisión legal y
-comprobación de que "Reyes Poker" y los nombres de las colecciones están libres como marca.
+comprobación de que "Iron Crown Poker" y los nombres de las colecciones están libres como marca.
 7. **Frontend**: TypeScript sin framework (recomendado) o React.
 8. **Hosting**: dónde se despliega (VPS, Fly.io, Render, AWS…) y el dominio.
 9. **Login social** (Google o Apple) desde el principio o más adelante.
@@ -172,7 +172,7 @@ comprobación de que "Reyes Poker" y los nombres de las colecciones están libre
 
 ---
 
-## 8. Dirección visual: Reyes Poker
+## 8. Dirección visual: Iron Crown Poker
 
 ### Identidad
 - **Paleta tomada del logo**: azul marino profundo (fondos y emblemas), oro viejo y latón (acentos,
@@ -197,7 +197,7 @@ Los nombres técnicos (Cash, Omaha, Sit & Go) siguen visibles bajo cada nombre t
 ### Los 16 conceptos: un papel para cada grupo
 | Grupo | Papel | Contenido |
 |---|---|---|
-| **2. Relojería y alquimia** | **Identidad base** de Reyes Poker (encaja con el logo oro y azul marino) | Péndulo = Cash · Cuerda Floja = Sit & Go · Alquimia del Farol = Omaha · Contrapeso = niveles de los bots |
+| **2. Relojería y alquimia** | **Identidad base** de Iron Crown Poker (encaja con el logo oro y azul marino) | Péndulo = Cash · Cuerda Floja = Sit & Go · Alquimia del Farol = Omaha · Contrapeso = niveles de los bots |
 | **1. Sueños y mente** | **Colección cosmética** de la tienda ("Colección Nocturna") | Noche de Tinta, Espejo Ciego, Insomnio & Cartas, Subconsciente: cada uno es un set de fieltro, baraja, avatar y animación de victoria |
 | **3. Naturaleza y expedición** | **Colección cosmética** de la tienda ("Colección Expedición") | Marea Baja, Viento en Contra, Cosecha de Fichas, Brújula Rota: mismos tipos de set |
 | **4. Nombres cortos** | **Dorsos y sellos premium** de cartas | Kuro, Faro Negro, Tregua, Vértice |
@@ -245,7 +245,18 @@ pérdida de fichas en la mesa y los cosméticos ya actúan como sumidero.
 | Bono diario (al entrar una vez al día) | 1.000 |
 | Rescate (si el saldo baja de 200, una vez al día) | 2.000 |
 
-**Mesas Cash y Omaha** (Omaha con apuestas pot-limit)
+**Mesas Cash** (Texas Hold'em No-Limit; el servidor exige el nivel del perfil al sentarse)
+
+| Mesa | Ciegas | Buy-in | Nivel mínimo |
+|---|---|---|---|
+| Mesa del León Valiente | 100 / 200 | 1.000 – 10.000 | 1 |
+| La Torre Real | 500 / 1.000 | 10.000 – 100.000 | 3 |
+| El Dragón Esmeralda | 2.500 / 5.000 | 40.000 – 300.000 | 8 |
+| Torre del Mago | 5.000 / 10.000 | 100.000 – 1.000.000 | 15 |
+| El Salón del Rey | 25.000 / 50.000 | 500.000 – 5.000.000 | 25 |
+| El Castillo Fantasma | 125.000 / 250.000 | 1.000.000 – 20.000.000 | 40 |
+
+**Mesas Omaha** (apuestas pot-limit)
 
 | Nivel | Ciegas | Buy-in |
 |---|---|---|

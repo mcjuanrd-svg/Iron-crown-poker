@@ -20,9 +20,10 @@ REPORT_REASONS = {"chat": "Abuso de las reacciones (spam)", "cheating": "Trampas
 # idioma (sala/reacciones.js). Añadir una clave aquí obliga a añadirla allí (lo comprueba test_reactions).
 REACTIONS = ("good_hand", "good_luck", "nice_move", "well_played", "one_more_hand", "thanks",
              "celebrate", "cool", "surprised", "nervous", "thinking", "facepalm", "strong_hand", "unlucky", "winner", "nice_bluff")
-# Regalos de broma entre jugadores: gratis y solo visuales (no tocan fichas, cartas ni apuestas). Viaja la clave;
+# Regalos de broma entre jugadores: cuestan ledger.GIFT_PRICE fichas de la cartera y en la mesa son solo visuales
+# (no tocan fichas en juego, cartas ni apuestas). Viaja la clave;
 # el dibujo, el sonido y el texto están en sala/regalos.js (test_gifts comprueba que coinciden).
-GIFTS = ("tissue", "bottle", "pacifier", "milk", "kisses", "hush_hand", "shush", "egg", "tomato", "evil_laugh",
+GIFTS = ("tissue", "bottle", "drumstick", "pacifier", "milk", "kisses", "hush_hand", "shush", "egg", "tomato", "evil_laugh",
          "beer", "axe", "sword", "goat")
 
 
@@ -146,7 +147,7 @@ def chip_flows(conn, min_hands=5, min_share=0.6, min_chips=2000):
 
 # ---------------------------------------------------------------- línea de comandos
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Moderación de Reyes Poker")
+    ap = argparse.ArgumentParser(description="Moderación de Iron Crown Poker")
     ap.add_argument("--online-db", default=str(db.DEFAULT_ONLINE_DB))
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("reports", help="denuncias abiertas")

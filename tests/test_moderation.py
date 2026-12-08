@@ -202,8 +202,8 @@ class ApiModerationTest(unittest.TestCase):
     def test_anti_collusion_separates_same_connection(self):
         self.make(accounts_per_connection_day=0)  # one_connection_per_table activo por defecto
         a, b = self.guest(), self.guest()       # TestClient: misma conexión para las dos
-        self.assertEqual(a.post("/api/tables/cash-1/join", json={"buy_in": 500}).status_code, 200)
-        self.assertEqual(b.post("/api/tables/cash-1/join", json={"buy_in": 500}).status_code, 200)
+        self.assertEqual(a.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
+        self.assertEqual(b.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
         reg = self.app.state.registry
         self.assertNotEqual(reg.table_of(a.me["id"]).id, reg.table_of(b.me["id"]).id)
         self.assertIn("table.join", self.events())
@@ -212,7 +212,7 @@ class ApiModerationTest(unittest.TestCase):
         self.make(accounts_per_connection_day=0, settings={"one_connection_per_table": False})
         a, b = self.guest(), self.guest()
         for c in (a, b):
-            self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 500}).status_code, 200)
+            self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
         reg = self.app.state.registry
         ua = {**a.me, "ip_hash": None}
         ub = {**b.me, "ip_hash": None}
@@ -263,7 +263,7 @@ class ApiModerationTest(unittest.TestCase):
         import time
         self.make(accounts_per_connection_day=0, settings={"turn_seconds": 0.05, "max_timeouts": 10_000})
         c = self.guest()
-        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 500}).status_code, 200)
+        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
         reg = self.app.state.registry
         uid = c.me["id"]
         with db.transaction(self.path) as conn:

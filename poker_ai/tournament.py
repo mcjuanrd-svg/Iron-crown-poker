@@ -1,13 +1,22 @@
 """Sit & Go "Justa Real": Texas Hold'em, 3 jugadores, ciegas dobles cada 2 manos, gana quien se queda con todo.
 
 Solo reglas de torneo: ciegas, eliminaciones, posiciones finales y botón. Todas las fichas son virtuales.
-shortcut: el pago del premio (3 inscripciones al ganador) no se hace aquí; lo hará la cartera de fichas
-virtuales cuando exista (fase 3 del plan).
+Premio: un solo ganador; el múltiplo de la inscripción se sortea una vez al crear el torneo (draw_prize_multiplier)
+y lo paga la cartera (online/tables.py, Registry._sitgo_finished).
 """
 from .engine import Game, shuffled_deck
 
 RULES = {"variant": "holdem", "players": 3, "starting_stack": 500, "small_blind": 10, "big_blind": 20,
          "double_every": 2}
+
+
+# 75 %: 2× la inscripción; el 25 % restante, 3×, 4× o 5× a partes iguales. 5× es el máximo (sin sumar otra inscripción).
+PRIZE_MULTIPLIERS = (2, 3, 4, 5)
+
+
+def draw_prize_multiplier(rng):
+    """Múltiplo de la inscripción que se lleva el campeón, sorteado con `rng` (random.Random o SystemRandom)."""
+    return 2 if rng.random() < 0.75 else rng.choice((3, 4, 5))
 
 
 def blinds_for_hand(hand_index, small_blind=10, big_blind=20, double_every=2):

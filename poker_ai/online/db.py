@@ -211,6 +211,22 @@ MIGRATIONS = [
         "ALTER TABLE hand_players ADD COLUMN won_rank TEXT",
         "CREATE INDEX hand_players_user ON hand_players(user_id)",
     ]),
+    (5, "nivel guardado y rangos", [
+        # nivel y fichas ganadas dentro del nivel (profile.add_winnings); el nivel ya no se recalcula desde las manos
+        "ALTER TABLE users ADD COLUMN level INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE users ADD COLUMN level_progress INTEGER NOT NULL DEFAULT 0",
+        # nadie baja de nivel con la tabla de costes nueva: se conserva el que tenía con la antigua y lo que llevaba
+        # ganado dentro de él (si ya paga el nivel siguiente, sube al leerlo; profile.advance)
+        """UPDATE users SET level_progress = (SELECT COALESCE(SUM(hp.net), 0) FROM hand_players hp JOIN hands h ON h.id = hp.hand_id
+             WHERE hp.user_id = users.id AND hp.net > 0 AND h.mode = 'cash')""",
+        """UPDATE users SET level = CASE WHEN level_progress < 10000 THEN 1 WHEN level_progress < 20000 THEN 2
+             WHEN level_progress < 3720000 THEN 3 + (level_progress - 20000) / 100000
+             WHEN level_progress < 63720000 THEN 40 + (level_progress - 3720000) / 1000000
+             ELSE 100 + (level_progress - 63720000) / 1000000000 END""",
+        """UPDATE users SET level_progress = level_progress - CASE WHEN level = 1 THEN 0 WHEN level = 2 THEN 10000
+             WHEN level <= 40 THEN 20000 + (level - 3) * 100000 WHEN level <= 100 THEN 3720000 + (level - 40) * 1000000
+             ELSE 63720000 + (level - 100) * 1000000000 END""",
+    ]),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

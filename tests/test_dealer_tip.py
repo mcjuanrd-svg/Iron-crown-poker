@@ -47,7 +47,7 @@ class TipApiTest(unittest.TestCase):
     def test_only_seated_players_tip_and_a_retry_is_not_charged_twice(self):
         tip = lambda rid: self.http.post("/api/tables/tip", json={"request_id": rid})
         self.assertEqual(tip("propina-aaaa").status_code, 409)  # sin mesa no hay crupier
-        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
+        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 1000}).status_code, 200)
         before = self.http.get("/api/me").json()["balance"]
         first = tip("propina-bbbb").json()
         self.assertEqual((first["balance"], first["tip"]), (before - 10, {"chips": 10, "charged": True}))

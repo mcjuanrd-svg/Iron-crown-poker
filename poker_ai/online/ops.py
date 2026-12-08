@@ -63,7 +63,7 @@ def status(online_db):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Operación de Reyes Poker")
+    ap = argparse.ArgumentParser(description="Operación de Iron Crown Poker")
     ap.add_argument("--online-db", default=str(db.DEFAULT_ONLINE_DB))
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("backup")

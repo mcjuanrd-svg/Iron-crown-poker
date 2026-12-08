@@ -1,4 +1,4 @@
-"""Perfil: niveles por fichas ganadas (nunca bajan), estadísticas reales, nombre y avatar que se guardan."""
+"""Perfil: niveles y rangos por fichas ganadas en cada nivel (nunca bajan), estadísticas reales, nombre y avatar que se guardan."""
 import os
 import sqlite3
 import tempfile
@@ -25,16 +25,51 @@ def mano(conn, uid, net, mode="cash", rank=None):
 
 
 class LevelTest(unittest.TestCase):
-    def test_thresholds(self):
-        nivel = lambda won: profile.level_for(won)["level"]
-        casos = {0: 1, 9_999: 1, 10_000: 2, 19_999: 2, 20_000: 3, 119_999: 3, 120_000: 4,
-                 3_719_999: 39, 3_720_000: 40, 4_719_999: 40, 4_720_000: 41,
-                 63_719_999: 99, 63_720_000: 100, 1_063_719_999: 100, 1_063_720_000: 101}
-        for won, esperado in casos.items():
-            self.assertEqual(nivel(won), esperado, won)
-        info = profile.level_for(25_000)
-        self.assertEqual((info["floor"], info["next"]), (20_000, 120_000))
-        self.assertEqual(nivel(-500), 1)
+    def test_costs_per_level(self):
+        paje = [100_000, 110_000, 120_000, 130_000, 140_000, 150_000, 160_000, 180_000, 200_000]
+        self.assertEqual([profile.level_cost(n) for n in range(1, 10)], paje)
+        casos = {10: 230_000, 11: 260_000, 39: 1_100_000,          # Escudero: +30.000
+                 40: 1_140_000, 41: 1_180_000, 69: 2_300_000,      # Caballero: +40.000
+                 70: 2_350_000, 99: 3_800_000,                     # Conde: +50.000
+                 100: 3_850_000, 101: 3_900_000, 150: 6_350_000}   # Lord: +50.000, sin tope
+        for nivel, coste in casos.items():
+            self.assertEqual(profile.level_cost(nivel), coste, nivel)
+
+    def test_ranks_do_not_overlap(self):
+        casos = {1: "paje", 9: "paje", 10: "escudero", 39: "escudero", 40: "caballero", 69: "caballero",
+                 70: "conde", 99: "conde", 100: "lord", 250: "lord"}
+        for nivel, rango in casos.items():
+            self.assertEqual(profile.rank_of(nivel), rango, nivel)
+
+    def test_progress_resets_on_promotion_and_carries_the_rest(self):
+        self.assertEqual(profile.advance(1, 99_999), (1, 99_999))
+        self.assertEqual(profile.advance(1, 100_000), (2, 0))
+        self.assertEqual(profile.advance(1, 210_005), (3, 5))
+        self.assertEqual(profile.advance(0, -10), (1, 0))
+
+    def test_winnings_persist_and_losses_never_lower_the_level(self):
+        path = new_db()
+        uid = new_user(path)
+        with db.transaction(path) as conn:
+            self.assertEqual(profile.add_winnings(conn, uid, 60_000), 1)
+            self.assertEqual(profile.add_winnings(conn, uid, 50_000), 2)     # 110.000: sube y sobran 10.000
+            self.assertEqual(profile.add_winnings(conn, uid, -90_000), 2)    # perder no resta
+        with db.connect(path) as conn:
+            self.assertEqual(profile.level_info(conn, uid), {"level": 2, "rank": "paje", "progress": 10_000, "cost": 110_000})
+
+    def test_migration_keeps_the_old_level(self):
+        """Con los costes nuevos nadie baja: el nivel antiguo (por fichas ganadas en total) se conserva."""
+        path = new_db()
+        uids = [new_user(path) for _ in range(3)]
+        with db.transaction(path) as conn:
+            mano(conn, uids[0], 25_000)                 # nivel 3 antiguo, 5.000 dentro del nivel
+            mano(conn, uids[1], 4_720_000)              # nivel 41 antiguo justo
+            mano(conn, uids[1], 9_000, mode="sitgo")    # torneo: no cuenta
+            for sql in db.MIGRATIONS[-1][2][2:]:        # vuelve a pasar las actualizaciones de la migración 5
+                conn.execute(sql)
+            info = [profile.level_info(conn, u) for u in uids]
+        self.assertEqual([(i["level"], i["progress"]) for i in info], [(3, 5_000), (41, 0), (1, 0)])
+        self.assertEqual(info[1]["rank"], "caballero")
 
 
 class StatsTest(unittest.TestCase):
@@ -51,8 +86,7 @@ class StatsTest(unittest.TestCase):
                 conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net) VALUES (?, ?, 0, 8000)", (h, uid))
         with db.connect(path) as conn:
             p = profile.get(conn, uid)
-        self.assertEqual(p["level"]["won"], 10_500)
-        self.assertEqual(p["level"]["level"], 2)
+        self.assertEqual((p["level"]["level"], p["level"]["rank"]), (1, "paje"))  # el nivel lo sube la mesa (add_winnings)
         s = p["stats"]
         self.assertEqual((s["hands_played"], s["hands_lost"], s["biggest_win"]), (4, 1, 8_000))
         self.assertEqual(sorted((r["rank"], r["count"]) for r in s["hands_won_by_rank"]), [("flush", 1), ("pair", 1)])
@@ -96,12 +130,25 @@ class ProfileApiTest(unittest.TestCase):
         self.assertEqual(self.http.put("/api/me/profile", json={"display_name": "Raymer"}).status_code, 400)
         me = self.http.get("/api/me").json()
         self.assertEqual((me["display_name"], me["avatar"]), ("Doña Pepa", "bufon"))
-        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
+        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 1000}).status_code, 200)
         self.assertEqual(self.http.get("/api/me/profile").json()["stats"]["tables_played"], 1)
         self.assertEqual(self.http.put("/api/me/profile", json={"avatar": ""}).json()["avatar"], None)
 
+    def test_table_counts_only_the_net_won_in_cash_hands(self):
+        """La mesa sube el progreso con lo neto que se lleva en cada mano (res.net), en la misma transacción que la mano."""
+        from tests.test_online_bots import FAST, guest, play_hands
+        from poker_ai.online.tables import Registry
+        path = new_db()
+        user = guest(path)
+        play_hands(Registry(path, Settings(**FAST)), user, "cash-1", 10000, hands=12)
+        with db.connect(path) as conn:
+            won = conn.execute("SELECT COALESCE(SUM(hp.net), 0) FROM hand_players hp JOIN hands h ON h.id = hp.hand_id"
+                               " WHERE hp.user_id = ? AND hp.net > 0 AND h.mode = 'cash'", (user["id"],)).fetchone()[0]
+            info = profile.level_info(conn, user["id"])
+        self.assertEqual((info["level"], info["progress"]), profile.advance(1, won))
+
     def test_avatar_change_reaches_the_table_at_once(self):
-        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
+        self.assertEqual(self.http.post("/api/tables/cash-1/join", json={"buy_in": 1000}).status_code, 200)
         uid = self.http.get("/api/me").json()["id"]
         self.http.put("/api/me/profile", json={"display_name": "Sir Pepe", "avatar": "caballero"})
         reg = self.app.state.registry

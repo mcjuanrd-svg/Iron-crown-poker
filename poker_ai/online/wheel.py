@@ -31,7 +31,8 @@ PRIZES = ((100, 400_000), (250, 250_000), (500, 150_000), (1_000, 100_000), (2_5
           (10_000, 10_000), (25_000, 4_000), (100_000, 990), (1_000_000, 10))
 TOTAL_WEIGHT = sum(w for _, w in PRIZES)
 assert TOTAL_WEIGHT == 1_000_000
-# orden de las casillas en la rueda (alternando pequeñas y grandes); el índice es lo que viaja al cliente
+# índice de casilla que viaja al cliente junto a las fichas; el dibujo (rueda medieval de 8 casillas) coloca cada
+# premio según sus fichas (CASILLAS_RUEDA en rueda.js), así que este orden ya no decide dónde se ve
 SEGMENTS = (100, 5_000, 250, 25_000, 500, 1_000_000, 1_000, 100_000, 2_500, 10_000)
 assert sorted(SEGMENTS) == sorted(c for c, _ in PRIZES)
 COOLDOWN = datetime.timedelta(hours=4)

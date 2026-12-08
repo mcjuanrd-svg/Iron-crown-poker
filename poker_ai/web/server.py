@@ -27,8 +27,8 @@ from ..strategy import KIND_NAMES, KINDS, POLICIES, RuleBook
 
 STATIC = Path(__file__).parent / "static"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
-SALA_MOVED = ("<!doctype html><meta charset=utf-8><title>Reyes Poker</title>"
-              "<p style='font-family:sans-serif'>La sala Reyes Poker ahora es online. Arráncala con "
+SALA_MOVED = ("<!doctype html><meta charset=utf-8><title>Iron Crown Poker</title>"
+              "<p style='font-family:sans-serif'>La sala Iron Crown Poker ahora es online. Arráncala con "
               "<code>.venv\Scripts\python -m poker_ai.online</code> y entra en "
               "<a href='http://127.0.0.1:8080/sala/'>http://127.0.0.1:8080/sala/</a>.</p>")
 MAX_BODY = 1_000_000

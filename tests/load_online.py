@@ -26,7 +26,7 @@ while not server.started:
     time.sleep(0.05)
 base = f"http://127.0.0.1:{port}"
 
-TABLES = ["cash-1", "cash-2", "cash-3", "omaha-1", "omaha-2", "sitgo-1"]
+TABLES = ["cash-1", "omaha-1", "omaha-2", "sitgo-1"]
 lat, errors = [], []
 stats = {"actions": 0, "illegal_sent": 0, "reconnects": 0, "leaves": 0, "foreign_cards": 0, "states": 0, "error_msgs": 0}
 lock = threading.Lock()
@@ -45,7 +45,7 @@ def player(k):
     while time.time() < end:
         tid = TABLES[k % len(TABLES)] if rng.random() < .8 else rng.choice(TABLES)
         r = (c.post(f"/api/sitgo/{tid}/register", json={}) if tid.startswith("sitgo")
-             else c.post(f"/api/tables/{tid}/join", json={"buy_in": rng.choice([200, 500, 1000])}))
+             else c.post(f"/api/tables/{tid}/join", json={"buy_in": rng.choice([1000, 2000, 5000])}))
         if r.status_code != 200:
             c.post("/api/wallet/rescue", json={})
             time.sleep(0.3)

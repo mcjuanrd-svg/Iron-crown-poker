@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const {RITMO_MANO} = require(path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala", "ritmo.js"));
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 const C = require(path.join(SALA, "celebracion.js"));
@@ -43,7 +44,7 @@ test("estado visual: clase ganador con desfase solo en el asiento que gana", () 
 
 test("CSS: duración igual a la del código, sin tapar las cartas y con movimiento reducido", () => {
   const css = fs.readFileSync(path.join(SALA, "sala.css"), "utf8");
-  const ms = +css.match(/animation: brillo-ganador ([\d.]+)s/)[1] * 1000;
+  const ms = Math.round(+css.match(/animation: brillo-ganador calc\(([\d.]+)s \* var\(--ritmo, 1\)\)/)[1] * 1000 * RITMO_MANO);
   assert.strictEqual(ms, C.DURACION_CELEBRACION);
   assert.match(css, /animation: brillo-ganador [^;]* 1 both/);                 // una sola vez, no infinita
   assert.match(css, /\.cartas\.ganador::before, \.cartas\.ganador::after \{[^}]*pointer-events: none/);

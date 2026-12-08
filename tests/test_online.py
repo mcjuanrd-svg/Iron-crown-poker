@@ -160,14 +160,18 @@ class OnlineTest(unittest.TestCase):
         anon = httpx.Client(base_url=self.base, headers={"Content-Type": "application/json"})
         self.assertEqual(anon.get("/api/me").status_code, 401)
         c = self.client()
-        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 500},
+        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000},
                                 headers={"Origin": "http://evil.example"}).status_code, 403)
-        self.assertEqual(c.post("/api/tables/cash-1/join", content=b'{"buy_in": 500}',
+        self.assertEqual(c.post("/api/tables/cash-1/join", content=b'{"buy_in": 2000}',
                                 headers={"Content-Type": "text/plain"}).status_code, 415)
         self.assertEqual(c.get("/api/me", headers={"Host": "evil.example"}).status_code, 400)
         self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 50}).status_code, 400)       # buy-in bajo
         self.assertEqual(c.post("/api/tables/cash-6/join", json={"buy_in": 20000}).status_code, 400)    # sin saldo
         self.assertEqual(c.post("/api/tables/nada/join", json={"buy_in": 500}).status_code, 400)
+        # nivel 1 con saldo de sobra: la Torre Real (nivel 3) se rechaza en el servidor, aunque el cliente la pida
+        locked = c.post("/api/tables/cash-2/join", json={"buy_in": 10_000})
+        self.assertEqual((locked.status_code, locked.json()["error"]), (400, "Se necesita nivel 3 para poder acceder a esta mesa"))
+        self.assertEqual(c.get("/api/lobby").json()["player_level"], 1)
         self.assertEqual(self.balance(c), ledger.WELCOME_BONUS)  # ningún intento fallido tocó la cartera
 
     def test_login_rate_limit(self):
@@ -178,23 +182,23 @@ class OnlineTest(unittest.TestCase):
 
     # ------------------------------------------------------------ varias personas en la misma mesa
     def test_two_players_same_table_realtime(self):
-        self.registry.settings.max_timeouts = 1000  # nadie se levanta solo mientras la prueba espera
+        antes, self.registry.settings.max_timeouts = self.registry.settings.max_timeouts, 1000  # nadie se levanta solo
         try:
             self._two_players()
         finally:
-            self.registry.settings.max_timeouts = 2
+            self.registry.settings.max_timeouts = antes
 
     def _two_players(self):
         a, b = self.client(), self.client()
-        ra = a.post("/api/tables/cash-2/join", json={"buy_in": 1000})
+        ra = a.post("/api/tables/cash-1/join", json={"buy_in": 1000})
         self.assertEqual(ra.status_code, 200, ra.text)
-        rb = b.post("/api/tables/cash-2/join", json={"buy_in": 800})
+        rb = b.post("/api/tables/cash-1/join", json={"buy_in": 1500})
         self.assertEqual(rb.status_code, 200, rb.text)
         self.assertEqual(ra.json()["table_id"], rb.json()["table_id"])  # misma mesa
         self.assertEqual(self.balance(a), ledger.WELCOME_BONUS - 1000)
-        self.assertEqual(a.post("/api/tables/cash-3/join", json={"buy_in": 1000}).status_code, 400)  # una mesa a la vez
+        self.assertEqual(a.post("/api/tables/cash-1/join", json={"buy_in": 1000}).status_code, 400)  # una mesa a la vez
         lobby = a.get("/api/lobby").json()
-        row = next(t for t in lobby["tables"] if t["id"] == "cash-2")
+        row = next(t for t in lobby["tables"] if t["id"] == "cash-1")
         self.assertEqual((row["humans"], row["you_are_seated"]), (2, True))
 
         with self.ws(a) as wa, self.ws(b) as wb:
@@ -268,8 +272,8 @@ class OnlineTest(unittest.TestCase):
 
     def test_turn_timeout_and_auto_leave(self):
         c = self.client()
-        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 500}).status_code, 200)
-        # no actúa nunca: el servidor pasa/se retira por él y, tras 2 turnos sin responder, lo levanta
+        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
+        # no actúa nunca: el servidor pasa/se retira por él y, tras max_timeouts (5) manos sin responder, lo levanta
         for _ in range(400):
             if c.get("/api/me").json()["table_id"] is None:
                 break
@@ -278,7 +282,7 @@ class OnlineTest(unittest.TestCase):
         with db.connect(self.db_path) as conn:
             s = conn.execute("SELECT stack, closed_at FROM table_sessions WHERE user_id = ?", (c.me["id"],)).fetchone()
         self.assertIsNotNone(s["closed_at"])
-        self.assertEqual(self.balance(c), ledger.WELCOME_BONUS - 500 + s["stack"])
+        self.assertEqual(self.balance(c), ledger.WELCOME_BONUS - 2000 + s["stack"])
 
     def test_sit_and_go_two_people_one_bot(self):
         a, b = self.client(), self.client()
@@ -308,10 +312,67 @@ class OnlineTest(unittest.TestCase):
             entries = conn.execute("SELECT user_id, status, place, prize FROM sitgo_entries WHERE sitgo_id = ?",
                                    (finished["table_id"],)).fetchall()
         self.assertEqual({e["status"] for e in entries}, {"finished"})
+        prize = finished["tournament"]["prize"]  # sorteado al crear el torneo: 2× a 5× la inscripción, un solo premio
+        self.assertEqual(prize, finished["tournament"]["prize_multiplier"] * 500)
+        self.assertIn(finished["tournament"]["prize_multiplier"], (2, 3, 4, 5))
         for e, c in zip(sorted(entries, key=lambda e: e["user_id"]), sorted((a, b), key=lambda c: c.me["id"])):
-            expected = ledger.WELCOME_BONUS - 500 + (1500 if e["place"] == 1 else 0)
-            self.assertEqual(e["prize"], 1500 if e["place"] == 1 else 0)
+            expected = ledger.WELCOME_BONUS - 500 + (prize if e["place"] == 1 else 0)
+            self.assertEqual(e["prize"], prize if e["place"] == 1 else 0)
             self.assertEqual(self.balance(c), expected)
+
+    def test_leave_between_hands_is_immediate(self):
+        # entre manos: «left» al momento y las fichas de la mesa ya están en la cartera (sin esperar a la mano siguiente)
+        c = self.client()
+        self.registry.settings.hand_pause = 4
+        try:
+            self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
+            with self.ws(c) as sock:
+                end = time.time() + 60
+                while time.time() < end:
+                    msg = json.loads(sock.recv(timeout=10))
+                    if msg.get("type") != "state" or not msg.get("started"):
+                        continue
+                    if msg["status"] == "between":
+                        break
+                    if msg.get("your_turn"):
+                        sock.send(json.dumps({"type": "action", "action_id": msg["action_id"],
+                                              "action": "check" if not msg["to_call"] else "call"}))
+                stack = msg["players"][msg["my_seat"]]["stack"]
+                hand = msg["hand_number"]
+                self.assertEqual(c.post("/api/tables/leave", json={}).json()["status"], "left")
+                me = c.get("/api/me").json()
+                self.assertIsNone(me["table_id"])
+                self.assertEqual(me["balance"], ledger.WELCOME_BONUS - 2000 + stack)
+            time.sleep(0.3)
+            with db.connect(self.db_path) as conn:  # nada se cobra dos veces al vaciar el asiento antes de repartir
+                rows = conn.execute("SELECT COUNT(*) FROM ledger WHERE user_id = ? AND kind = 'cash_out'", (c.me["id"],)).fetchone()[0]
+            self.assertEqual(rows, 1)
+            self.assertEqual(self.balance(c), ledger.WELCOME_BONUS - 2000 + stack)
+            self.assertGreaterEqual(hand, 1)
+        finally:
+            self.registry.settings.hand_pause = 0.05
+
+    def test_leave_during_hand_folds_and_settles_after(self):
+        # durante la mano: el servidor tira la mano por ti (aunque pasar fuera gratis), los demás la terminan
+        # y tus fichas vuelven a la cartera antes de la mano siguiente
+        c = self.client()
+        self.assertEqual(c.post("/api/tables/cash-1/join", json={"buy_in": 2000}).status_code, 200)
+        with self.ws(c) as sock:
+            turn = self.until(sock, lambda m: m.get("started") and m.get("your_turn"))
+            self.assertEqual(c.post("/api/tables/leave", json={}).json()["status"], "leaving")
+            done = self.until(sock, lambda m: m.get("started") is False or (
+                m.get("hand_number") == turn["hand_number"] and m.get("result")))
+            if done.get("started"):
+                mine = [h for h in done["history"] if h["seat"] == turn["my_seat"]]
+                self.assertEqual(mine[-1]["action"], "fold")
+                stack = done["players"][turn["my_seat"]]["stack"]
+            self.leave_and_settle(c)
+        with db.connect(self.db_path) as conn:
+            s = conn.execute("SELECT stack, closed_at FROM table_sessions WHERE user_id = ?", (c.me["id"],)).fetchone()
+        self.assertIsNotNone(s["closed_at"])
+        self.assertEqual(self.balance(c), ledger.WELCOME_BONUS - 2000 + s["stack"])
+        if done.get("started"):
+            self.assertEqual(s["stack"], stack)
 
     def test_sit_and_go_unregister_refunds(self):
         c = self.client()

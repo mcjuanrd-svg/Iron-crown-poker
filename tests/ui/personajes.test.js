@@ -9,7 +9,7 @@ const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala
 const jug = (name, extra = {}) => ({name, stack: 100, ...extra});
 const mesa = (players, extra = {}) => ({status: "playing", hand_number: 3, result: null, players, ...extra});
 
-test("cada personaje tiene su recorte, sus animaciones y el mercader lleva el pavo", () => {
+test("cada personaje tiene su recorte y sus animaciones; nadie sujeta el muslo de pavo (ahora es un regalo)", () => {
   const css = fs.readFileSync(path.join(SALA, "sala.css"), "utf8");
   assert.strictEqual(PERSONAJES.length, 9);
   for (const pj of PERSONAJES) {
@@ -17,8 +17,7 @@ test("cada personaje tiene su recorte, sus animaciones y el mercader lleva el pa
     assert.match(css, new RegExp(`\\[data-pj="${pj.id}"\\][^}]*--idle:[^}]*--gana:[^}]*--pierde:`), pj.id);
   }
   assert.ok(fs.existsSync(path.join(SALA, "personajes", "pavo.svg")));
-  assert.deepStrictEqual(PERSONAJES.filter(p => p.pavo).map(p => p.id), ["mercader"]);
-  assert.match(personajeHTML(PERSONAJES.find(p => p.pavo)), /pj-pavo/);
+  for (const pj of PERSONAJES) assert.doesNotMatch(personajeHTML(pj), /pavo/, pj.id);
   assert.match(personajeHTML(PERSONAJES[0]), /alt=""/);  // decorado: el nombre sigue en la placa
 });
 

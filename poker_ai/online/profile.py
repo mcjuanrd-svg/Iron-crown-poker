@@ -1,8 +1,9 @@
 """Perfil del jugador: nombre visible, avatar de personaje, estadísticas reales y nivel.
 
 Todo sale de la base de datos (hand_players, table_sessions, sitgo_entries, users); nada se inventa.
-El nivel crece con las fichas ganadas en manos cash terminadas (la parte neta que se lleva cada mano, botes
-divididos incluidos) y nunca baja: perder o gastar fichas no resta. Las fichas de Sit & Go son de torneo y no cuentan.
+El nivel se guarda en users (level y level_progress = fichas ganadas dentro del nivel actual). Sube con lo que se
+lleva de más en cada mano cash terminada (res.net: sin contar lo que puso él mismo; botes divididos incluidos) y nunca
+baja: perder, gastar o comprar fichas no lo toca. Las fichas de Sit & Go son de torneo y no cuentan.
 """
 import re
 
@@ -16,44 +17,52 @@ class ProfileError(Exception):
     pass
 
 
-def level_floor(level):
-    """Fichas ganadas acumuladas que hacen falta para llegar a un nivel (nivel 1 = 0)."""
-    if level <= 1:
-        return 0
-    if level == 2:
-        return 10_000
-    if level <= 40:
-        return 20_000 + (level - 3) * 100_000
-    if level <= 100:
-        return level_floor(40) + (level - 40) * 1_000_000
-    return level_floor(100) + (level - 100) * 1_000_000_000
+# rangos por nivel (el primero cuyo nivel mínimo se alcanza): llegar a 10, 40, 70 y 100 asciende al siguiente
+RANKS = ((100, "lord"), (70, "conde"), (40, "caballero"), (10, "escudero"), (1, "paje"))
+PAJE_COSTS = (100_000, 110_000, 120_000, 130_000, 140_000, 150_000, 160_000, 180_000, 200_000)  # 1→2 … 9→10
 
 
-def level_for(won):
-    """Nivel alcanzado con `won` fichas ganadas en total, y el tramo hasta el siguiente."""
-    won = max(0, int(won or 0))
-    if won < 10_000:
-        level = 1
-    elif won < 20_000:
-        level = 2
-    elif won < level_floor(40):
-        level = 3 + (won - 20_000) // 100_000
-    elif won < level_floor(100):
-        level = 40 + (won - level_floor(40)) // 1_000_000
-    else:
-        level = 100 + (won - level_floor(100)) // 1_000_000_000
-    return {"level": level, "won": won, "floor": level_floor(level), "next": level_floor(level + 1)}
+def level_cost(level):
+    """Fichas que hay que ganar dentro de `level` para subir al siguiente."""
+    if level < 10:
+        return PAJE_COSTS[max(level, 1) - 1]
+    if level < 40:
+        return 230_000 + (level - 10) * 30_000         # Escudero: 10→11 son 230.000 y cada nivel +30.000
+    if level < 70:
+        return level_cost(39) + (level - 39) * 40_000  # Caballero: +40.000 por nivel
+    return level_cost(69) + (level - 69) * 50_000      # Conde y Lord (sin tope de nivel): +50.000 por nivel
 
 
-def lifetime_won(conn, user_id):
-    """Fichas ganadas en manos cash: suma de lo que se llevó en cada mano con saldo a favor (una fila por mano)."""
-    return conn.execute(
-        "SELECT COALESCE(SUM(hp.net), 0) FROM hand_players hp JOIN hands h ON h.id = hp.hand_id"
-        " WHERE hp.user_id = ? AND hp.net > 0 AND h.mode = 'cash'", (user_id,)).fetchone()[0]
+def rank_of(level):
+    return next(name for floor, name in RANKS if level >= floor)
+
+
+def advance(level, progress):
+    """Sube los niveles completos que pague `progress`; lo que sobra queda como progreso del nuevo nivel."""
+    level, progress = max(1, int(level)), max(0, int(progress))
+    while progress >= level_cost(level):
+        progress -= level_cost(level)
+        level += 1
+    return level, progress
+
+
+def level_info(conn, user_id):
+    row = conn.execute("SELECT level, level_progress FROM users WHERE id = ?", (user_id,)).fetchone()
+    level, progress = advance(row["level"], row["level_progress"])
+    return {"level": level, "rank": rank_of(level), "progress": progress, "cost": level_cost(level)}
 
 
 def level_of(conn, user_id):
-    return level_for(lifetime_won(conn, user_id))["level"]
+    return level_info(conn, user_id)["level"]
+
+
+def add_winnings(conn, user_id, chips):
+    """Suma lo ganado en una mano cash (en la misma transacción que la mano) y devuelve el nivel resultante."""
+    if chips > 0:
+        row = conn.execute("SELECT level, level_progress FROM users WHERE id = ?", (user_id,)).fetchone()
+        level, progress = advance(row["level"], row["level_progress"] + chips)
+        conn.execute("UPDATE users SET level = ?, level_progress = ? WHERE id = ?", (level, progress, user_id))
+    return level_of(conn, user_id)
 
 
 def stats(conn, user_id):
@@ -76,7 +85,7 @@ def get(conn, user_id):
     u = conn.execute("SELECT id, display_name, avatar, is_guest, created_at FROM users WHERE id = ?",
                      (user_id,)).fetchone()
     return {"display_name": u["display_name"], "avatar": u["avatar"], "is_guest": bool(u["is_guest"]),
-            "registered_at": u["created_at"], "stats": stats(conn, user_id), "level": level_for(lifetime_won(conn, user_id)),
+            "registered_at": u["created_at"], "stats": stats(conn, user_id), "level": level_info(conn, user_id),
             "avatars": list(AVATARS)}
 
 

@@ -83,7 +83,7 @@ class StoreApiTest(unittest.TestCase):
                            ("/api/store/equip", {"slot": "outfit", "item_id": "atuendo-insomnio"})):
             self.assertEqual(a.post(path, json=body).status_code, 200, path)
         self.assertEqual(a.post("/api/store/cosmetics/fieltro-tinta/buy", json={}).status_code, 400)  # 20.000: no le llega
-        self.assertEqual(a.post("/api/tables/cash-1/join", json={"buy_in": 200}).status_code, 200)
+        self.assertEqual(a.post("/api/tables/cash-1/join", json={"buy_in": 1000}).status_code, 200)
         for _ in range(100):
             view = a.get("/api/tables/current").json()
             if view["my_seat"] is not None:

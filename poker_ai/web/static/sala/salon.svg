@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid slice">
-  <!-- Salón del castillo para la mesa: muros de piedra, columnas, estandartes con la corona de Reyes Poker y suelo
+  <!-- Salón del castillo para la mesa: muros de piedra, columnas, estandartes con la corona de Iron Crown Poker y suelo
        de losas. Sin personas ni texto. Las antorchas (con fuego animado) van en el HTML, encima de este fondo. -->
   <defs>
     <linearGradient id="muro" x1="0" y1="0" x2="0" y2="1">
@@ -32,7 +32,7 @@
     <radialGradient id="vineta" cx=".5" cy=".55" r=".75">
       <stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/>
     </radialGradient>
-    <!-- corona de Reyes Poker, centrada en 0,0 -->
+    <!-- corona de Iron Crown Poker, centrada en 0,0 -->
     <g id="corona">
       <path d="M-34 14 L-40 -22 L-20 -4 L0 -32 L20 -4 L40 -22 L34 14 Z" fill="url(#oro)" stroke="#5a4416" stroke-width="2.5" stroke-linejoin="round"/>
       <rect x="-36" y="12" width="72" height="12" rx="3" fill="url(#oro)" stroke="#5a4416" stroke-width="2.5"/>

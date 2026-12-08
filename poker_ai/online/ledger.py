@@ -9,6 +9,7 @@ WELCOME_BONUS = 10_000
 DAILY_BONUS = 5_000        # una vez por cuenta y día UTC; fichas virtuales sin valor
 RESCUE_BONUS = 2_000
 DEALER_TIP = 10             # propina al crupier: fichas virtuales que salen de tu cartera (no van a ninguna persona)
+GIFT_PRICE = 10             # regalo de broma en la mesa: sale de tu cartera; quien lo recibe no recibe fichas
 RESCUE_BELOW = 200          # el rescate solo se puede pedir con menos de 200 fichas (y sin estar en una mesa)
 
 # Tipos de movimiento: todo lo que entra o sale de una cartera tiene un motivo explícito.
@@ -17,7 +18,8 @@ KINDS = {
     "buy_in": "Entrada en mesa", "cash_out": "Salida de mesa", "sitgo_fee": "Inscripción Sit & Go",
     "sitgo_refund": "Reembolso de inscripción", "sitgo_prize": "Premio Sit & Go (fichas virtuales)",
     "wheel": "Rueda de premios (fichas virtuales)", "cosmetic": "Compra de cosmético", "purchase": "Paquete de fichas", "purchase_refund": "Reembolso de paquete",
-    "dealer_tip": "Propina al crupier (fichas virtuales)",
+    "dealer_tip": "Propina al crupier (fichas virtuales)", "gift": "Regalo en la mesa (fichas virtuales)",
+    "dev_adjust": "Ajuste de la cuenta de pruebas (solo desarrollo, herramientas/cuenta_pruebas.py)",
 }
 
 

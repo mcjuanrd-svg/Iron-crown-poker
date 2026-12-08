@@ -1,10 +1,10 @@
-# Reyes Poker: preparación para un lanzamiento controlado
+# Iron Crown Poker: preparación para un lanzamiento controlado
 
 Este documento describe lo que ya está hecho en el código para un lanzamiento pequeño y vigilado
 (pocas personas, por invitación o por un país), cómo operarlo, y **qué decisiones no puede tomar el código**
 y debe revisar el propietario con asesoría legal y con cada plataforma.
 
-> **Importante.** Nada de este documento ni del producto afirma que Reyes Poker esté aprobado por un regulador
+> **Importante.** Nada de este documento ni del producto afirma que Iron Crown Poker esté aprobado por un regulador
 > ni que cumpla la ley de ningún país. Esa revisión no está hecha (ver §8). Tampoco hay apuestas con dinero real
 > ni forma de convertir fichas en dinero: las fichas son virtuales, no se canjean, no se retiran y no se transfieren.
 
@@ -81,7 +81,7 @@ lista de palabras prohibidas: el abuso posible es el spam de reacciones (límite
 | Fabricar cuentas para acumular fichas gratis | Máximo 5 cuentas nuevas por conexión y día (`accounts_per_connection_day`); los rechazos se auditan |
 | Fuerza bruta de contraseñas | Límite de intentos por conexión; fallos auditados (sin la contraseña) |
 | Acciones duplicadas, fuera de turno o manipuladas | El servidor decide todo; cada acción lleva `action_id`; rechazos auditados |
-| Tiempo de decisión | `POKER_TURN_SECONDS` (10 s por defecto, nunca más de 10); al agotarse, el servidor pasa o se retira por la persona. Los bots esperan entre 0,8 y 3,2 s, distinto en cada decisión y siempre menos que el tiempo de turno |
+| Tiempo de decisión | `POKER_TURN_SECONDS` (14 s por defecto, nunca más de 14); al agotarse, el servidor pasa o se retira por la persona. Los bots esperan entre 1 y 4 s, distinto en cada decisión y siempre menos que el tiempo de turno |
 | Varias cuentas en la misma mesa (colusión) | Dos cuentas desde la misma conexión nunca se sientan en la misma mesa |
 | Traspaso de fichas perdiendo a propósito | `moderation flows` señala parejas donde las fichas van casi siempre en un sentido. Es una señal para revisar, no una prueba |
 | Saldos manipulados | Las fichas solo cambian con movimientos del libro (inmutable, idempotente). `ops status` y `ops verify` comprueban que cuadra y que no hay saldos negativos |
@@ -193,7 +193,7 @@ cada plataforma. Hasta entonces: **pagos apagados** (`POKER_PAYMENTS_ENABLED` va
     contacto, cómo se notifica una decisión de moderación y cómo se recurre.
 
 **Marca**
-11. Comprobar la disponibilidad de la marca "Reyes Poker" y su registro en los mercados de lanzamiento.
+11. Comprobar la disponibilidad de la marca "Iron Crown Poker" y su registro en los mercados de lanzamiento.
 12. **Rueda de premios** (cada 4 h, de 100 a 1.000.000 fichas, tabla de probabilidades publicada en la tienda y en
     `poker_ai/online/wheel.py`). Es gratis y solo da fichas virtuales, pero algunos reguladores miran con lupa las
     mecánicas aleatorias con premios en casinos sociales, sobre todo si las fichas también se pueden comprar

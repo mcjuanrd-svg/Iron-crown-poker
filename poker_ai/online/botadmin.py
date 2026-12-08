@@ -37,7 +37,7 @@ def bot_report(online_db, examples=3):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Bots de Reyes Poker: aprobar estrategias e informe")
+    ap = argparse.ArgumentParser(description="Bots de Iron Crown Poker: aprobar estrategias e informe")
     ap.add_argument("--online-db", default=str(db.DEFAULT_ONLINE_DB))
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("approve-rules", help="copiar reglas activas del entrenador a un conjunto aprobado")

@@ -13,7 +13,7 @@ from poker_ai.strategy import RuleBook
 
 try:
     from poker_ai.bots import BotConfigError
-    from poker_ai.online import accounts, botadmin, db, strategies
+    from poker_ai.online import accounts, botadmin, db, ledger, strategies
     from poker_ai.online.app import create_app
     from poker_ai.online.tables import Registry, Settings
     DEPS = True
@@ -23,9 +23,13 @@ except ImportError:
 FAST = dict(turn_seconds=0.05, bot_delay=0, hand_pause=0, sitgo_fill_seconds=0.05, max_timeouts=10_000)
 
 
-def guest(path):
+def guest(path, level=1, chips=0):
+    """Invitado nuevo; level y chips le dan nivel y saldo para sentarse en las mesas altas."""
     with db.transaction(path) as conn:
         uid = accounts.create_guest(conn)
+        conn.execute("UPDATE users SET level = ? WHERE id = ?", (level, uid))
+        if chips:
+            ledger.post(conn, uid, chips, "purchase", idem_key=f"test:{uid}")
     return {"id": uid, "display_name": f"Invitado {uid}", "username": None, "is_guest": True}
 
 
@@ -54,7 +58,7 @@ class OnlineBotsTest(unittest.TestCase):
 
     def test_decisions_and_results_are_logged_and_explained(self):
         reg = Registry(self.online, Settings(**FAST))
-        table = play_hands(reg, guest(self.online), "cash-4", 2000, hands=3)  # nivel III: el Cerebro
+        table = play_hands(reg, guest(self.online, 15, 100_000), "cash-4", 100_000, hands=3)  # nivel III: el Cerebro
         with db.connect(self.online) as conn:
             decisions = conn.execute("SELECT * FROM bot_decisions").fetchall()
             per_hand = conn.execute(
@@ -119,7 +123,7 @@ class OnlineBotsTest(unittest.TestCase):
         loaded = reg.make_bot("cerebro_agresivo", "holdem", random.Random(1)).rules
         self.assertEqual([r.id for r in loaded], [shared.id])  # el bot carga exactamente la copia aprobada
         self.assertEqual(reg.make_bot("engine", "holdem", random.Random(1)).rules, [])  # sin aprobar: sin reglas
-        play_hands(reg, guest(self.online), "cash-6", 4000, hands=4)
+        play_hands(reg, guest(self.online, 40, 1_000_000), "cash-6", 1_000_000, hands=4)
         with db.connect(self.online) as conn:
             applied = {rid for (info,) in conn.execute("SELECT info FROM bot_decisions WHERE bot_id = 'cerebro_agresivo'")
                        for rid in json.loads(info).get("rules_applied", [])}
@@ -133,13 +137,43 @@ class OnlineBotsTest(unittest.TestCase):
         with self.assertRaises(BotConfigError):
             Registry(self.online, Settings(**FAST), cfg)
 
+    def test_folded_cards_stay_private_and_the_meter_keeps_going(self):
+        reg = Registry(self.online, Settings(turn_seconds=5, bot_delay=(0.05, 0.1), hand_pause=0.4, max_timeouts=10_000))
+        a, b = guest(self.online), guest(self.online)
+        table = reg.join_cash(a, "cash-1", 1000)
+        reg.join_cash(b, "cash-1", 1000)
+        seen = None
+        for _ in range(3000):  # a se retira en cuanto le toca; luego se mira la mesa mientras sigue la mano
+            va = table.view(a["id"])
+            me = va["my_seat"]
+            if va["your_turn"] and seen is None:
+                table.submit(a["id"], va["action_id"], "fold")
+                seen = {"hand": va["hand_number"], "boards": set()}
+            elif seen and va["hand_number"] == seen["hand"] and va["players"][me]["folded"]:
+                self.assertEqual(len(va["players"][me]["hole"]), 2)       # sus cartas, a la vista solo para él
+                self.assertIsNotNone(va["hand_meter"])                    # y el medidor sigue con cada carta común
+                seen["boards"].add(len(va["board"]))
+                vb = table.view(b["id"])
+                if not (vb["result"] and vb["result"]["showdown"]):
+                    self.assertIsNone(vb["players"][me]["hole"])          # los demás no las reciben
+                self.assertFalse(va["your_turn"])                         # retirado: no vuelve a actuar
+                if va["result"]:
+                    self.assertNotIn(me, [w["seat"] for w in va["result"]["winners"]])  # ni cobra
+            elif seen and va["hand_number"] != seen["hand"]:
+                if len(seen["boards"]) > 1:
+                    break
+                seen = None  # la mano acabó sin calles: se prueba otra
+            time.sleep(0.005)
+        self.assertTrue(seen and len(seen["boards"]) > 1, "no se vio avanzar el medidor tras retirarse")
+        reg.leave(a); reg.leave(b)
+
     def test_players_never_see_bot_internals_or_other_users_data(self):
         app = create_app(self.online, Settings(**FAST))
         paths = [getattr(r, "path", "") for r in app.routes]
         self.assertFalse([p for p in paths if "bot" in p or "ruleset" in p or "trainer" in p or "rules" in p])
         reg = app.state.registry
         a, b = guest(self.online), guest(self.online)
-        table = reg.join_cash(a, "cash-2", 1000)
+        table = reg.join_cash(a, "cash-1", 1000)
         for _ in range(300):
             if table.hand_no >= 2:
                 break

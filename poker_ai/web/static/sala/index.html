@@ -3,18 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reyes Poker</title>
+<title>Iron Crown Poker</title>
 <link rel="stylesheet" href="/sala/sala.css">
+<link rel="stylesheet" href="/sala/cash/ventanas.css">
 </head>
 <body>
 <!-- INTRO DE ARRANQUE: tapa la sala hasta que ha cargado de verdad (sala.js, arrancar) -->
 <div id="intro" class="intro" aria-busy="true">
-  <video id="intro-video" muted playsinline preload="auto" poster="/sala/intro/reyes_poker_intro.webp" aria-hidden="true">
-    <source src="/sala/intro/reyes_poker_intro.mp4" type="video/mp4">
+  <video id="intro-video" muted playsinline preload="auto" aria-hidden="true">
+    <source src="/sala/intro/iron_crown_poker_intro.mp4" type="video/mp4">
   </video>
   <div class="intro-pie">
     <div class="intro-barra" id="intro-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
-      data-i18n-aria="intro.cargando" aria-label="Cargando Reyes Poker"><span></span></div>
+      data-i18n-aria="intro.cargando" aria-label="Cargando Iron Crown Poker"><span></span></div>
+    <!-- solo si el navegador aún no deja sonar la música: este toque abre el lobby y la arranca (sala.js, arrancar) -->
+    <button type="button" class="btn intro-entrar" id="intro-entrar" data-i18n="intro.entrar" hidden>Entrar</button>
     <p class="intro-aviso" id="intro-aviso">Solo +18 · Los rivales pueden incluir bots · Al continuar, aceptas los Términos y condiciones</p>
   </div>
 </div>
@@ -23,19 +26,25 @@
     <linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f0dca8"/><stop offset=".5" stop-color="#c9a45c"/><stop offset="1" stop-color="#8f6d2f"/>
     </linearGradient>
-    <!-- fichas del bote (decorativas): una ficha de canto mide 18 x 4 y las pilas crecen hacia arriba -->
+    <!-- fichas del bote: una ficha de canto mide 18 x 4.2; pintarBote (sala.js) las apila hacia arriba -->
     <g id="ficha-v"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#1f6e4c"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#f4ecdc" stroke-width="1.6"/></g>
     <g id="ficha-r"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#a3251f"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#f4ecdc" stroke-width="1.6"/></g>
     <g id="ficha-o"><rect x="0" y="0" width="18" height="4.2" rx="1.5" fill="#c9a45c"/><path d="M3 0v4.2M9 0v4.2M15 0v4.2" stroke="#3a2a0c" stroke-width="1.6"/></g>
-    <g id="pila"><use href="#ficha-v" y="20"/><use href="#ficha-o" y="16"/><use href="#ficha-v" y="12"/><use href="#ficha-r" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#d14a40" stroke="#f4ecdc" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
-    <g id="pila-alta"><use href="#ficha-o" y="32"/><use href="#ficha-o" y="28"/><use href="#ficha-v" y="24"/><use href="#ficha-o" y="20"/><use href="#ficha-o" y="16"/><use href="#ficha-v" y="12"/><use href="#ficha-o" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#e8c878" stroke="#5a4416" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
-    <g id="pila-roja"><use href="#ficha-r" y="24"/><use href="#ficha-r" y="20"/><use href="#ficha-v" y="16"/><use href="#ficha-r" y="12"/><use href="#ficha-r" y="8"/><ellipse cx="9" cy="8" rx="9" ry="2.4" fill="#d14a40" stroke="#f4ecdc" stroke-width="1" stroke-dasharray="2.5 2.5"/></g>
     <symbol id="emblem" viewBox="0 0 64 64">
       <circle cx="32" cy="32" r="30" fill="#111a33" stroke="url(#g-gold)" stroke-width="2.5"/>
       <path d="M14 40 L17 20 L25 29 L32 15 L39 29 L47 20 L50 40 Z" fill="none" stroke="url(#g-gold)" stroke-width="2.6" stroke-linejoin="round"/>
+      <!-- naipes A♥ y K♠ (los del logo), grandes para que índice y palo se lean a 40-52 px -->
+      <g transform="rotate(-10 24.5 33)">
+        <rect x="17" y="22" width="15" height="20" rx="1.8" fill="#f8f2e4" stroke="#1a1408" stroke-width=".6"/>
+        <text x="18.6" y="29.6" font-family="Georgia, serif" font-weight="700" font-size="8" fill="#c8102e">A</text>
+        <path d="M24.5 39.6 C21.4 37.2 20.2 35.8 20.2 34.2 C20.2 32.4 22.4 31.5 24.5 33.4 C26.6 31.5 28.8 32.4 28.8 34.2 C28.8 35.8 27.6 37.2 24.5 39.6Z" fill="#c8102e"/>
+      </g>
+      <g transform="rotate(10 39.5 33)">
+        <rect x="32" y="22" width="15" height="20" rx="1.8" fill="#f8f2e4" stroke="#1a1408" stroke-width=".6"/>
+        <text x="33.5" y="29.6" font-family="Georgia, serif" font-weight="700" font-size="8" fill="#141414">K</text>
+        <path d="M39.5 31 C42.6 33.4 43.8 34.8 43.8 36.4 C43.8 38.2 41.6 39 39.9 37.4 L40.8 40.2 H38.2 L39.1 37.4 C37.4 39 35.2 38.2 35.2 36.4 C35.2 34.8 36.4 33.4 39.5 31Z" fill="#141414"/>
+      </g>
       <rect x="15" y="40" width="34" height="5" rx="1.5" fill="url(#g-gold)"/>
-      <rect x="22" y="27" width="10" height="14" rx="1.5" fill="#f4ecdc" transform="rotate(-10 27 34)"/>
-      <rect x="32" y="27" width="10" height="14" rx="1.5" fill="#f4ecdc" transform="rotate(10 37 34)"/>
       <circle cx="32" cy="12" r="2.2" fill="url(#g-gold)"/>
     </symbol>
     <!-- bot: escudo con una torre de ajedrez (pieza, no persona) -->
@@ -54,12 +63,13 @@
 <!-- INICIO DE SESIÓN -->
 <section id="view-entrar" class="view entrar" hidden>
   <div class="entrar-card">
-    <img src="/sala/logo-reyes-poker.jpg" alt="Reyes Poker" class="entrar-logo">
-    <h1 class="sr-only">Reyes Poker</h1>
+    <img src="/sala/intro/iron_crown_poker_intro.webp" alt="Iron Crown Poker" class="entrar-logo">
+    <h1 class="sr-only">Iron Crown Poker</h1>
     <p class="entrar-lema">Póker social con fichas virtuales. Precisión, calma y un poco de alquimia.</p>
     <form id="entrar-form" class="entrar-form">
       <div class="pestanas" role="tablist" aria-label="Forma de entrar">
         <button type="button" role="tab" class="pestana" aria-selected="true" data-modo="invitado">Invitado</button>
+        <button type="button" role="tab" class="pestana" aria-selected="false" data-modo="desarrollo" id="pestana-dev" hidden data-i18n="entrada.dev">Desarrollo</button>
         <button type="button" role="tab" class="pestana" aria-selected="false" data-modo="entrar">Iniciar sesión</button>
         <button type="button" role="tab" class="pestana" aria-selected="false" data-modo="registro">Crear cuenta</button>
       </div>
@@ -92,10 +102,12 @@
     <img class="ficha-suelta fs1" src="/sala/lobby/ficha-roja.webp" alt=""><img class="ficha-suelta fs2" src="/sala/lobby/ficha-azul.webp" alt=""><img class="ficha-suelta fs3" src="/sala/lobby/ficha-verde.webp" alt="">
   </div>
   <header class="topbar">
-    <a class="marca" href="#/lobby" aria-label="Reyes Poker, inicio">
+    <a class="marca" href="#/lobby" aria-label="Iron Crown Poker, inicio">
       <svg class="emblema" aria-hidden="true"><use href="#emblem"/></svg>
-      <span><strong>REYES</strong> POKER</span>
+      <span class="marca-gotica"><img class="marca-iron" src="/sala/lobby/iron.webp" alt="Iron" width="148" height="72"> Crown Poker</span>
     </a>
+    <!-- rótulo del juego en la barra negra, entre la marca y los botones (colores de la bandera de Texas) -->
+    <p class="titulo-juego" lang="en"><span class="tj-texas">TEXAS</span> <span class="tj-hold">HOLD</span><span class="tj-em">’EM</span></p>
     <div class="topbar-der">
       <span class="saldo" id="saldo" aria-label="Tus fichas"></span>
       <a class="btn rojo small" href="#/tienda">Tienda</a>
@@ -104,6 +116,12 @@
       <button class="btn rojo small" id="salir">Salir</button>
     </div>
   </header>
+  <!-- música del lobby (sala.js, musica): bajo «Salir». La nota es solo la música; el altavoz, todo el sonido del juego -->
+  <div class="panel-musica" role="group" data-i18n-aria="musica.grupo" aria-label="Música y sonido">
+    <button type="button" class="pm-btn" id="musica-silencio" aria-pressed="false"></button>
+    <button type="button" class="pm-btn" id="todo-silencio" aria-pressed="false"></button>
+    <input type="range" id="musica-volumen" min="0" max="100" step="5" data-i18n-aria="musica.volumen" aria-label="Volumen de la música del lobby">
+  </div>
 
   <main class="lobby">
     <div id="aviso-mesa" aria-live="polite"></div>
@@ -116,7 +134,7 @@
         <span class="figura reina"><span class="ojo" style="--x:328;--y:103;--w:16;--h:6;--piel:#b07f68"><span class="iris"></span><span class="parpado"></span></span><span class="ojo" style="--x:364;--y:102;--w:16;--h:6;--piel:#a87661"><span class="iris"></span><span class="parpado"></span></span></span>
         <span class="brillo-antorcha" style="--x:52;--y:84"></span><span class="brillo-antorcha b2" style="--x:271;--y:83"></span>
       </div>
-      <img class="banner-logo" src="/sala/lobby/logo.webp" alt="Reyes Poker" width="418" height="440" draggable="false">
+      <img class="banner-logo" src="/sala/lobby/logo.webp" alt="Iron Crown Poker" width="568" height="440" draggable="false">
       <div class="banner-mesa" aria-hidden="true">
         <img src="/sala/lobby/mesa.webp" alt="" width="524" height="312" draggable="false">
         <span class="destello" style="--x:31;--y:9"></span><span class="destello d2" style="--x:71;--y:17"></span>
@@ -161,7 +179,7 @@
     <span class="saldo" id="saldo-tienda" aria-label="Tus fichas"></span>
   </header>
   <main class="lobby">
-    <p class="aviso-ia">Las fichas son <strong>virtuales</strong>: solo sirven para jugar en Reyes Poker. No se pueden canjear por dinero
+    <p class="aviso-ia">Las fichas son <strong>virtuales</strong>: solo sirven para jugar en Iron Crown Poker. No se pueden canjear por dinero
       ni por premios, retirar ni transferir a otras personas. Los cosméticos no dan ninguna ventaja en el juego. <a href="#/normas">Normas y avisos</a></p>
     <p class="aviso-tienda" id="tienda-aviso" role="status" hidden></p>
     <section aria-labelledby="t-gratis">
@@ -207,10 +225,6 @@
       <p class="nota" id="t-pagos-nota"></p>
       <div class="paquetes" id="t-packs"></div>
     </section>
-    <section aria-labelledby="t-mov">
-      <h2 id="t-mov" class="seccion-titulo">Movimientos de tu cartera</h2>
-      <div class="table-wrap"><table class="movimientos" id="t-movimientos"></table></div>
-    </section>
   </main>
 </section>
 
@@ -235,6 +249,7 @@
       <span class="antorcha t4"><span class="luz"></span><span class="soporte"></span><span class="fuego"><span class="llama l1"></span><span class="llama l2"></span><span class="llama l3"></span><span class="chispa c1"></span><span class="chispa c2"></span><span class="chispa c3"></span></span></span>
     </div>
     <div class="mesa" id="mesa">
+      <div class="sala-arte" id="sala-arte" aria-hidden="true"></div><!-- salas Cash con arte propio (salas.js): mesa, salón y fuego -->
       <div class="fieltro">
         <svg class="tablero" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
@@ -267,9 +282,9 @@
         <div class="recogida" id="recogida" aria-hidden="true"></div><!-- cartas retiradas camino del crupier, bajo el centro -->
         <div class="centro">
           <div class="bote-zona">
-            <svg class="bote-fichas" viewBox="0 0 64 40" aria-hidden="true" focusable="false"><use href="#pila" x="4" y="14"/><use href="#pila-alta" x="24" y="2"/><use href="#pila" x="44" y="18"/></svg>
+            <!-- el montón del bote: solo lo que hay de verdad (al empezar, la SB y la BB); lo pinta pintarBote en sala.js -->
+            <svg class="bote-fichas" id="bote-pila" viewBox="0 0 80 26" aria-hidden="true" focusable="false"></svg>
             <div class="bote" id="bote" aria-live="off"></div>
-            <svg class="bote-fichas" viewBox="0 0 64 40" aria-hidden="true" focusable="false"><use href="#pila-alta" x="2" y="2"/><use href="#pila" x="22" y="16"/><use href="#pila-roja" x="42" y="10"/></svg>
           </div>
           <div class="comunitarias" id="comunitarias" aria-label="Cartas comunitarias"></div>
           <div class="fase" id="fase"></div>
@@ -283,13 +298,17 @@
         <span class="crupier-dice" id="crupier-dice" aria-hidden="true" hidden></span><!-- se lee por #anuncio -->
       </div>
       <div id="personajes" aria-hidden="true"></div>
+      <div class="halos-ganador" id="halos-ganador" aria-hidden="true"></div><!-- halo celeste tras el avatar de quien gana -->
       <div id="asientos"></div>
+      <div class="anuncio-ganador" id="anuncio-ganador" aria-hidden="true"></div><!-- «Nombre WINS» hasta la mano siguiente -->
     </div>
     </div>
+    <!-- acciones: justo debajo de tu avatar (entre la mesa y los paneles), sin recuadro; la mecha va en su cajita -->
+    <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
     <p class="alerta-tiempo" id="alerta-tiempo" aria-hidden="true" hidden></p><!-- se lee por #anuncio, una vez -->
     <p class="sr-only" id="anuncio" aria-live="polite"></p>
     <p class="aviso-red" id="aviso-red" role="status" hidden></p>
-    <div class="mesa-paneles"><!-- reacciones y eventos lado a lado; las acciones, debajo -->
+    <div class="mesa-paneles"><!-- reacciones y eventos lado a lado; las acciones van encima, bajo tu avatar -->
     <section class="chat" aria-labelledby="chat-titulo">
       <!-- barra plegada: el botón abre/cierra el panel; a su lado, la última reacción recibida -->
       <div class="chat-barra">
@@ -326,7 +345,6 @@
       <ol id="registro"></ol>
     </details>
     </div>
-    <div class="panel-accion" id="panel-accion" aria-label="Acciones"></div>
   </main>
 </section>
 
@@ -334,7 +352,7 @@
 <section id="view-perfil" class="view" hidden>
   <header class="topbar">
     <a class="btn ghost small" href="#/lobby" data-i18n="perfil.volver">← Volver</a>
-    <div class="mesa-info"><strong data-i18n="perfil.titulo">Tu perfil</strong>Reyes Poker</div><span></span>
+    <div class="mesa-info"><strong data-i18n="perfil.titulo">Tu perfil</strong>Iron Crown Poker</div><span></span>
   </header>
   <main class="lobby perfil">
     <section class="perfil-cabecera">
@@ -345,7 +363,10 @@
           <div class="perfil-fila">
             <input id="perfil-nombre-input" maxlength="20" autocomplete="nickname" required>
             <button class="btn gold small" data-i18n="perfil.guardar">Guardar</button>
+            <!-- solo desarrollo: aparece si el servidor local va en modo pruebas (POKER_DEV_TOOLS=1) -->
+            <button type="button" class="btn small perfil-dev" id="perfil-dev" hidden data-i18n="perfil.dev">Cuenta de pruebas</button>
           </div>
+          <p class="nota" id="perfil-dev-nota" hidden data-i18n="perfil.dev_nota">Solo en modo pruebas: deja esta cuenta en nivel 101 con 100.000.000 fichas virtuales.</p>
           <p class="error" id="perfil-error" role="alert"></p>
           <p class="nota" id="perfil-ok" aria-live="polite"></p>
         </form>
@@ -363,7 +384,7 @@
 <section id="view-normas" class="view" hidden>
   <header class="topbar">
     <a class="btn ghost small" href="#/lobby">← Volver</a>
-    <div class="mesa-info"><strong>Normas y avisos</strong>Reyes Poker</div><span></span>
+    <div class="mesa-info"><strong>Normas y avisos</strong>Iron Crown Poker</div><span></span>
   </header>
   <main class="lobby normas">
     <h2 class="seccion-titulo">Bots de IA</h2>
@@ -377,7 +398,7 @@
     <p data-i18n="rueda.nota_casillas"></p>
     <table class="movimientos normas-rueda" id="rueda-tabla"></table>
     <h2 class="seccion-titulo">Edad</h2>
-    <p>Reyes Poker es solo para mayores de 18 años.</p>
+    <p>Iron Crown Poker es solo para mayores de 18 años.</p>
     <p><button type="button" class="enlace" data-terminos data-i18n="intro.terminos">Términos y condiciones</button></p>
     <h2 class="seccion-titulo">Normas de conducta</h2>
     <ul>
@@ -416,21 +437,30 @@
   </form>
 </dialog>
 
+<!-- Ventana de buy-in. En las mesas de Cash lleva el arte de su mesa (cash/ventana-<mesa>.webp, posiciones en cash/ventanas.css);
+     en Omaha y Sit & Go, el estilo de siempre. Todos los textos y controles son reales. -->
 <dialog id="dlg-entrar" aria-labelledby="dlg-titulo">
   <form method="dialog" id="dlg-form">
-    <h2 id="dlg-titulo">Sentarse a la mesa</h2>
-    <p id="dlg-detalle" class="nota"></p>
-    <label for="dlg-buyin">Fichas con las que te sientas</label>
+    <h2 id="dlg-titulo" class="v-titulo">Sentarse a la mesa</h2>
+    <p id="dlg-detalle" class="nota v-info"></p>
+    <label for="dlg-buyin" class="v-etiqueta" data-i18n="entrar.fichas">Fichas con las que te sientas:</label>
     <div class="buyin">
-      <input type="range" id="dlg-rango">
-      <input type="number" id="dlg-buyin" required>
+      <input type="range" id="dlg-rango" class="v-deslizador" data-i18n-aria="entrar.fichas">
+      <div class="v-caja">
+        <input type="text" inputmode="numeric" id="dlg-buyin" autocomplete="off" required>
+        <span class="v-flechas">
+          <button type="button" id="dlg-subir" data-i18n-aria="entrar.mas">▲</button>
+          <button type="button" id="dlg-bajar" data-i18n-aria="entrar.menos">▼</button>
+        </span>
+      </div>
     </div>
-    <p class="nota" id="dlg-saldo"></p>
-    <p class="error" id="dlg-error" role="alert"></p>
+    <p class="nota v-nota" id="dlg-saldo"></p>
+    <p class="error v-error" id="dlg-error" role="alert"></p>
     <div class="acciones">
-      <button class="btn ghost" value="cancel" formnovalidate>Cancelar</button>
-      <button class="btn gold" id="dlg-ok" value="ok">Entrar</button>
+      <button class="btn ghost v-cancelar" value="cancel" formnovalidate data-i18n="entrar.cancelar">Cancelar</button>
+      <button class="btn gold v-entrar" id="dlg-ok" value="ok">Entrar</button>
     </div>
+    <button type="button" class="v-cerrar" id="dlg-cerrar" data-i18n-aria="entrar.cerrar"><span aria-hidden="true">✕</span></button>
   </form>
 </dialog>
 
@@ -442,11 +472,15 @@
 </dialog>
 
 <script src="/sala/i18n.js"></script>
+<script src="/sala/ritmo.js"></script>
 <script src="/sala/intro.js"></script>
 <script src="/sala/acciones.js"></script>
 <script src="/sala/reacciones.js"></script>
 <script src="/sala/celebracion.js"></script>
+<script src="/sala/ganador.js"></script>
+<script src="/sala/salas.js"></script>
 <script src="/sala/reparto.js"></script>
+<script src="/sala/fichas.js"></script>
 <script src="/sala/regalos.js"></script>
 <script src="/sala/allin.js"></script>
 <script src="/sala/bono.js"></script>

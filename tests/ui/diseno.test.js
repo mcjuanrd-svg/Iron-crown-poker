@@ -93,14 +93,14 @@ test("las recompensas nunca sugieren dinero real", () => {
   assert.strictEqual((html.match(/class="insignia-virtual"/g) || []).length, 2);  // bono diario y rueda
 });
 
-test("mesa al 88,5 % (75 % + 18 %), reacciones y eventos lado a lado, acciones debajo", () => {
+test("mesa al 88,5 % (75 % + 18 %), acciones bajo tu avatar y luego reacciones y eventos lado a lado", () => {
   assert.ok(R.some(r => r.selectores.includes(".mesa") && !r.media && /width:\s*min\(88\.5%/.test(r.cuerpo) && /margin:[^;]*auto/.test(r.cuerpo)));
   assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && !r.media && /grid-template-columns:\s*1fr 1fr/.test(r.cuerpo)));
   assert.ok(R.some(r => r.selectores.includes(".mesa-paneles") && /max-width:\s*640px/.test(r.media) && /grid-template-columns:\s*1fr;/.test(r.cuerpo)));
   const html = fs.readFileSync(path.join(SALA, "index.html"), "utf8");
-  const [paneles, chat, eventos, acciones] = ['class="mesa-paneles"', 'class="chat"', 'class="registro"', '<div class="panel-accion"'].map(s => html.indexOf(s));
-  assert.ok(paneles > 0 && paneles < chat && chat < eventos && eventos < acciones, "orden: [reacciones | eventos] y luego acciones");
-  assert.match(html.slice(eventos, acciones), /<\/div>\s*$/, "las acciones quedan fuera de la fila de paneles");
+  const [mesa, acciones, paneles, chat, eventos] = ['<div class="mesa" id="mesa"', '<div class="panel-accion"', 'class="mesa-paneles"', 'class="chat"', 'class="registro"'].map(s => html.indexOf(s));
+  assert.ok(mesa > 0 && mesa < acciones && acciones < paneles && paneles < chat && chat < eventos,
+            "orden: mesa, acciones (bajo tu avatar) y luego [reacciones | eventos]");
 });
 
 test("las reacciones muestran solo el icono pero conservan su texto para lectores y tooltip", () => {

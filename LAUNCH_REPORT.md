@@ -1,4 +1,4 @@
-# Reyes Poker: informe de verificación y de lanzamiento
+# Iron Crown Poker: informe de verificación y de lanzamiento
 
 Fecha: 01/12/2026 · Alcance: todo el proyecto (entrenador, motor, sala online, tienda, moderación y operación).
 
@@ -118,7 +118,7 @@ mesa de 9** (solo panel del entrenador; la sala no tiene mesas de 9); API del pa
 8. Normas de Apple y Google si hay app (casino social, edad, compras dentro de la app).
 9. Restricciones de publicidad del "social casino".
 10. Obligaciones de moderación de la Ley de Servicios Digitales de la UE.
-11. Registro de la marca "Reyes Poker".
+11. Registro de la marca "Iron Crown Poker".
 
 ## 6. Siguiente fase recomendada
 

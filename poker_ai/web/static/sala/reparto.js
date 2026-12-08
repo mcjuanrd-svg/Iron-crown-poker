@@ -2,10 +2,11 @@
 // Todo sale del estado real que manda el servidor: aquí solo se decide el orden y el momento de cada carta,
 // nunca qué carta es. Las cartas ocultas de los rivales llegan como null y se reparten boca abajo.
 
-const REPARTO_PASO = 110;      // ms entre carta y carta propia
-const REPARTO_VUELO = 420;     // ms que tarda una carta en llegar del mazo (igual que «carta-vuela» en sala.css)
-const REPARTO_VOLTEO = 620;    // ms de las que llegan boca arriba (vuelo + giro: «carta-voltea»)
-const TABLERO_PASO = 170;      // ms entre las tres cartas del flop
+const RITMO_REPARTO = typeof module !== "undefined" ? require("./ritmo.js").RITMO_MANO : RITMO_MANO;  // ritmo.js: un 60 % más lento que el original
+const REPARTO_PASO = Math.round(110 * RITMO_REPARTO);     // ms entre carta y carta propia
+const REPARTO_VUELO = Math.round(420 * RITMO_REPARTO);    // ms que tarda una carta en llegar del mazo (igual que «carta-vuela» en sala.css)
+const REPARTO_VOLTEO = Math.round(620 * RITMO_REPARTO);   // ms de las que llegan boca arriba (vuelo + giro: «carta-voltea»)
+const TABLERO_PASO = Math.round(170 * RITMO_REPARTO);     // ms entre las tres cartas del flop
 
 // Orden del reparto: una carta a cada jugador con cartas, empezando a la izquierda del botón y en el sentido de
 // las agujas del reloj (asientos en orden creciente), y luego la segunda (y en Omaha, la tercera y la cuarta).

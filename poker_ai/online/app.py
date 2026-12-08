@@ -1,4 +1,4 @@
-"""API de la sala online Reyes Poker: cuentas, cartera, lobby, mesas y WebSocket en tiempo real.
+"""API de la sala online Iron Crown Poker: cuentas, cartera, lobby, mesas y WebSocket en tiempo real.
 
 Seguridad: sesión en cookie HttpOnly + SameSite; las peticiones que cambian datos exigen JSON y un Origin
 propio (CSRF); hosts permitidos por configuración (DNS rebinding); límites de frecuencia por IP y por usuario.
@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import accounts, audit, db, economy, ledger, moderation, payments, profile, wheel
+from . import accounts, audit, db, devtools, economy, ledger, moderation, payments, profile, wheel
 from .tables import GameError, InsufficientChips, Registry, Settings, TurnError
 
 COOKIE = "rp_session"
@@ -88,6 +88,8 @@ class GiftIn(BaseModel):
     type: str
     key: str = Field(max_length=40)
     to_seat: int = Field(ge=0, le=9)
+    # el mismo envío (doble clic, reintento) lleva el mismo id: se cobra y se entrega una sola vez
+    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
 
 
 class ReportIn(BaseModel):
@@ -128,7 +130,7 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         loop_ref["loop"] = asyncio.get_running_loop()  # las mesas (hilos) avisan a los WebSockets por aquí
         yield
 
-    app = FastAPI(title="Reyes Poker", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="Iron Crown Poker", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h.strip() for h in hosts])
     app.state.registry = registry
     auth_limit, action_limit, ws_limit = RateLimiter(10, 60), RateLimiter(30, 60), RateLimiter(20, 10)
@@ -388,9 +390,40 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         return {"result": result}
 
     @app.get("/api/me/profile")
-    def my_profile(user=Depends(current_user)):
+    def my_profile(request: Request, user=Depends(current_user)):
         with db.connect(db_path) as conn:
+            return {**profile.get(conn, user["id"]), "dev_tools": devtools.enabled(request.client and request.client.host)}
+
+    # solo desarrollo (POKER_DEV_TOOLS=1 y desde el propio ordenador): si no, la ruta no existe (404)
+    @app.post("/api/dev/test-account", dependencies=[Depends(same_origin)])
+    def dev_test_account(request: Request, user=Depends(current_user)):
+        if not devtools.enabled(request.client and request.client.host):
+            raise HTTPException(404, "Not Found")
+        with db.transaction(db_path) as conn:
+            devtools.set_test_account(conn, user["id"])
             return profile.get(conn, user["id"])
+
+    @app.get("/api/dev/status")
+    def dev_status(request: Request):
+        if not devtools.enabled(request.client and request.client.host):
+            raise HTTPException(404, "Not Found")
+        return {"enabled": True}
+
+    # botón «Desarrollo» de la pantalla de entrada: entra en la cuenta de pruebas con nivel 101 y saldo de pruebas
+    @app.post("/api/dev/login", dependencies=[Depends(same_origin)])
+    def dev_login(body: GuestIn, request: Request, response: Response):
+        if not devtools.enabled(request.client and request.client.host):
+            raise HTTPException(404, "Not Found")
+        if not body.age_confirmed:
+            raise HTTPException(400, "Debes confirmar que tienes 18 años o más")
+        try:
+            with db.transaction(db_path) as conn:
+                user_id = devtools.dev_account(conn)
+        except accounts.AuthError as exc:
+            raise HTTPException(409, str(exc))
+        start_session(response, user_id)
+        with db.connect(db_path) as conn:
+            return me_payload(_user(conn, user_id))
 
     @app.put("/api/me/profile", dependencies=[Depends(same_origin)])
     def edit_profile(body: ProfileIn, user=Depends(current_user)):
@@ -424,6 +457,8 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         table = registry.table_of(user["id"])
         for t in out["tables"]:
             t["you_are_seated"] = bool(table and table.catalog["id"] == t["id"])
+        with db.connect(db_path) as conn:
+            out["player_level"] = profile.level_of(conn, user["id"])  # para pintar los candados; el servidor vuelve a mirarlo al entrar
         return out
 
     @app.post("/api/tables/{catalog_id}/join", dependencies=[Depends(same_origin)])
@@ -573,7 +608,11 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
                     if isinstance(raw, dict) and raw.get("type") == "gift":
                         gift_limit.check(("gift", user["id"]))  # 3 regalos cada 10 s por persona
                         msg = GiftIn.model_validate(raw)
-                        await asyncio.to_thread(registry.gift, user, msg.to_seat, msg.key)
+                        gid = await asyncio.to_thread(registry.gift, user, msg.to_seat, msg.key, msg.request_id)
+                        with db.connect(db_path) as conn:  # el regalo se paga de la cartera: el saldo nuevo, a quien lo envió
+                            await ws.send_json({"type": "gift_sent", "key": msg.key, "request_id": msg.request_id,
+                                                "charged": gid is not None, "price": ledger.GIFT_PRICE,
+                                                "balance": ledger.balance(conn, user["id"])})
                         continue
                     msg = ActionIn.model_validate(raw)
                     if msg.type != "action":

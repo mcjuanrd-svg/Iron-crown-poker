@@ -7,13 +7,12 @@
 // nombre: el de los bots que lo llevan (BOT_NAMES en online/tables.py); los dragones no tienen y solo los lleva gente.
 // Se ven desde arriba y miran hacia abajo de la imagen (el dragón, hacia arriba: frente 180); se giran para mirar
 // a la mesa. lateral: de perfil hacia la derecha, solo se refleja. retrato: de frente, no se gira.
-// pavo: el mercader sujeta un muslo de pavo con la mano libre (y golpea la mesa con él cuando pierde).
 // reac: [x, y] en % de la imagen, donde nace el efecto de la reacción grande (g: al ganar, p: al perder): corona, hacha,
 // báculo, boca del dragón… Gira con el personaje.
 const PERSONAJES = [
   {id: "bufon", nombre: "James", w: 346, h: 360, reac: {g: [86, 40], p: [30, 22]}, ojos: [[32.5, 37.8, 3.4, 2.6], [39.8, 32.7, 3.4, 2.6]], parpado: "#dcae86"},
   {id: "reina", nombre: "Marie", w: 360, h: 322, reac: {g: [50, 14]}, brillo: [50, 14, "#ffe9a8"]},
-  {id: "mercader", nombre: "Jon", w: 274, h: 360, pavo: true, reac: {g: [36, 8], p: [50, 30]}},
+  {id: "mercader", nombre: "Jon", w: 274, h: 360, reac: {g: [36, 8], p: [50, 30]}},
   {id: "mago", nombre: "Raymer", w: 360, h: 303, reac: {g: [92, 12.4], p: [92, 12.4]}, brillo: [92, 12.4, "#a9c1ff"]},
   {id: "dragon", w: 360, h: 342, reac: {g: [50, 9], p: [50, 14]}, brillo: [50, 10, "#ffb347"], frente: 180},
   {id: "caballero", nombre: "Christian", w: 360, h: 348, reac: {g: [50, 18], p: [50, 45]}, brillo: [50, 42, "#ffffff"]},
@@ -104,11 +103,10 @@ function personajeHTML(pj) {
   const ojos = (pj.ojos || []).map(([x, y, w, h]) =>
     `<span class="pj-ojo" style="left:${x - w / 2}%;top:${y - h / 2}%;width:${w}%;height:${h}%;background:${pj.parpado}"></span>`).join("");
   const brillo = pj.brillo ? `<span class="pj-brillo" style="left:${pj.brillo[0]}%;top:${pj.brillo[1]}%;--brillo:${pj.brillo[2]}"></span>` : "";
-  const pavo = pj.pavo ? `<span class="pj-pavo"><span class="pj-muslo"><span class="pj-golpe"></span></span></span>` : "";
   const reac = Object.entries(pj.reac || {}).map(([k, [x, y]]) => `<span class="pj-reac ${k}" style="left:${x}%;top:${y}%"></span>`).join("");
   return `<span class="pj-aura"></span><span class="pj-fx"></span>` +
     `<span class="pj-cuerpo" style="width:${ancho}%;aspect-ratio:${pj.w} / ${pj.h}">` +
-    `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${pavo}${reac}</span>`;
+    `<img src="${pj.src || `/sala/personajes/${pj.id}.webp`}" alt="" draggable="false">${ojos}${brillo}${reac}</span>`;
 }
 
 if (typeof module !== "undefined") module.exports = {PERSONAJES, asignarPersonajes, estadoPersonaje, momentoPersonaje, direccionMesa, orientacion, ladoPersonaje, personajeHTML};

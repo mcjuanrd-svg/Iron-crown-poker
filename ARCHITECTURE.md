@@ -35,13 +35,13 @@ poker_ai/
                 CLI: python -m poker_ai.learning
   tournament.py Sit & Go "Justa Real": Hold'em, 3 jugadores, ciegas dobles cada 2 manos, eliminaciones y puestos.
   interactive.py Mesa jugable (1 persona + bots), Hold'em/Omaha, cash o Sit & Go, barajado con secrets.SystemRandom.
-  lobby.py      Catálogo de Reyes Poker: Cash, Omaha y Sit & Go, niveles de bots (Escudero, Paladín, Campeón), ocupación real.
+  lobby.py      Catálogo de Iron Crown Poker: Cash, Omaha y Sit & Go, niveles de bots (Escudero, Paladín, Campeón), ocupación real.
   bots.py       Catálogo único de bots (perfil, Cerebro con reglas aprobadas, Q-learning aprobado) y
                 comprobación de variante. Configurable con data/bots.json.
   online/       Sala de jugadores (FastAPI + WebSockets, ver ONLINE.md): accounts.py, ledger.py (cartera),
                 tables.py (mesas autoritativas y Sit & Go), app.py (API). python -m poker_ai.online
   web/          server.py: panel interno del entrenador, API JSON solo para localhost.
-                static/: panel interno (backoffice) en /  ·  static/sala/: sala Reyes Poker en /sala/
+                static/: panel interno (backoffice) en /  ·  static/sala/: sala Iron Crown Poker en /sala/
                 python -m poker_ai.web
   interactive.py: partida local por turnos, con un asiento humano y rivales simulados.
 tests/          Unitarias, integración (servidor real) y auditoría.

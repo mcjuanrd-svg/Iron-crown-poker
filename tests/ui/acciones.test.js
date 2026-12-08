@@ -62,3 +62,16 @@ test("cuenta atrás: número visible y barra decorativa proporcional al tiempo q
   assert.match(barraTiempo({seconds_left: 12, turn_seconds: 10}), /--resto:1\.000/);  // nunca pasa del total
   assert.match(barraTiempo({seconds_left: 0, turn_seconds: 10}), /--resto:0\.000/);
 });
+
+test("Sí a todo: iguala solo lo apostado ahora (call), nunca sube; desactivado sin nada que igualar", () => {
+  const con = turnoHTML(turno({legal: ["fold", "call", "all_in", "raise"], to_call: 40}));
+  const boton = con.match(/<button[^>]*class="[^"]*si-todo[^"]*"[^>]*>/)[0];
+  assert.match(boton, /data-accion="call"/);
+  assert.ok(!boton.includes("disabled"));
+  assert.deepStrictEqual(mensajeAccion("call", turno({to_call: 40})), {type: "action", action_id: 7, action: "call", amount: 0});
+  const sin = turnoHTML(turno()).match(/<button[^>]*class="[^"]*si-todo[^"]*"[^>]*>/)[0];
+  assert.match(sin, /disabled/);
+  assert.ok(!sin.includes("data-accion"));  // aunque se forzara el clic, no manda ninguna acción
+  // sin fichas suficientes: la etiqueta dice lo que de verdad se iguala (el servidor lo convierte en all-in)
+  assert.match(turnoHTML(turno({legal: ["fold", "call", "all_in"], to_call: 5000, hero_stack: 300})), /igualar lo apostado \(300 fichas\)/);
+});

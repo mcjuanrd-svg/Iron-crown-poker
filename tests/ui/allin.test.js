@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const {RITMO_MANO} = require(path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala", "ritmo.js"));
 
 const SALA = path.join(__dirname, "..", "..", "poker_ai", "web", "static", "sala");
 globalThis.tr = require(path.join(SALA, "i18n.js")).tr;
@@ -67,7 +68,7 @@ test("fanfarria breve, aviso de texto y capa decorativa que no tapa ni bloquea",
   assert.ok(!html.includes("<b>"));
   const css = fs.readFileSync(path.join(SALA, "sala.css"), "utf8");
   assert.match(css, /\.allin-capa \{[^}]*pointer-events: none/);
-  assert.strictEqual(+css.match(/animation: allin-rotulo ([\d.]+)s/)[1] * 1000, A.DURACION_ALLIN);
+  assert.strictEqual(Math.round(+css.match(/animation: allin-rotulo calc\(([\d.]+)s \* var\(--ritmo, 1\)\)/)[1] * 1000 * RITMO_MANO), A.DURACION_ALLIN);
   const reducido = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {  /* sin movimiento: el rótulo"));
   assert.match(reducido, /\.allin-rotulo \{ animation: none; \}/);
   assert.match(reducido, /\.allin-fuego \{ display: none; \}/);

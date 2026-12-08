@@ -1,4 +1,4 @@
-"""Economía de Reyes Poker: fichas gratis, cosméticos y catálogo de la tienda.
+"""Economía de Iron Crown Poker: fichas gratis, cosméticos y catálogo de la tienda.
 
 Todo movimiento de fichas pasa por el libro contable (ledger.py) con una clave de idempotencia: repetir una
 petición (doble clic, reintento de red) nunca cobra ni regala dos veces.

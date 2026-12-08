@@ -1,7 +1,8 @@
 // Brillo sobre las cartas de quien gana la mano. Sin DOM, para poder probarlo con node (tests/ui).
 // Solo con el resultado ya confirmado por el servidor (t.result llega cuando la mano ha terminado).
 
-const DURACION_CELEBRACION = 2400;  // ms; igual que la animación «celebracion» de sala.css
+const RITMO_CELEBRACION = typeof module !== "undefined" ? require("./ritmo.js").RITMO_MANO : RITMO_MANO;  // ritmo.js: un 60 % más lento que el original
+const DURACION_CELEBRACION = Math.round(2400 * RITMO_CELEBRACION); // ms; igual que la animación «celebracion» de sala.css
 const FIN_DE_MANO = ["between", "finished", "closed"];
 
 // Asientos que ganan fichas en la mano: nunca quien se retiró, quedó eliminado o pierde.

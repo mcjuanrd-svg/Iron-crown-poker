@@ -68,7 +68,7 @@ class ReactionsApiTest(unittest.TestCase):
     def seated(self, table="cash-1"):
         c = httpx.Client(base_url=self.base, headers={"Content-Type": "application/json"}, timeout=20)
         c.me = c.post("/api/auth/guest", json={"age_confirmed": True}).json()
-        self.assertEqual(c.post(f"/api/tables/{table}/join", json={"buy_in": 500}).status_code, 200)
+        self.assertEqual(c.post(f"/api/tables/{table}/join", json={"buy_in": 2000}).status_code, 200)
         return c
 
     def ws(self, c):

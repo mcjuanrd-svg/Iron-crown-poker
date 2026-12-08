@@ -1,4 +1,5 @@
-// Regalos de broma entre jugadores: solo visuales y gratis (no tocan fichas, cartas ni apuestas).
+// Regalos de broma entre jugadores: cuestan REGALO_PRECIO fichas de la cartera y en la mesa son solo visuales
+// (no tocan las fichas en juego, cartas ni apuestas).
 // El servidor valida y reparte cada regalo a toda la mesa; aquí está el catálogo, qué regalos son nuevos,
 // el dibujo de cada animación y su sonido sintetizado. La lógica pura se prueba con node (tests/ui/regalos.test.js).
 // Añadir un regalo: una entrada en REGALOS, su clave en moderation.GIFTS, su nombre en i18n.js y su efecto en sala.css.
@@ -6,15 +7,20 @@
 const REGALO_VUELO = 700;     // ms del viaje desde quien regala (igual que «regalo-vuela» en sala.css)
 const REGALO_TOTAL = 2900;    // ms hasta que el regalo desaparece del todo
 const REGALOS_A_LA_VEZ = 4;   // animaciones simultáneas como mucho: lo demás se descarta, no se acumula
+const REGALO_PRECIO = 10;     // fichas de la cartera por regalo (igual que ledger.GIFT_PRICE; lo comprueba test_gifts)
 
 // Chupete: no hay emoji, se dibuja (escudo, anilla y tetina).
 const SVG_CHUPETE = `<svg viewBox="0 0 40 40" width="1em" height="1em" aria-hidden="true"><circle cx="20" cy="29" r="7" fill="none" stroke="#7fc8f8" stroke-width="3.5"/><ellipse cx="20" cy="18" rx="15" ry="8" fill="#f7a8c8" stroke="#c9578a" stroke-width="2"/><circle cx="20" cy="18" r="4" fill="#fff4c2"/><ellipse cx="20" cy="8" rx="5" ry="6" fill="#ffe08a" opacity=".9"/></svg>`;
+
+// Muslo de pavo: el mismo dibujo que llevaba el mercader.
+const IMG_MUSLO = `<img src="/sala/personajes/pavo.svg" alt="" draggable="false" style="height:1.3em;width:auto;vertical-align:-.25em">`;
 
 // icono: lo que viaja y se ve en el catálogo. fx: lo que aparece al llegar (varios trozos = varias piezas que salen).
 // dice: bocadillo (clave de i18n). sonido: receta de SONIDOS.
 const REGALOS = [
   {key: "tissue", cat: "bebe", icono: "🧻", fx: ["🧻", "🤧", "🧻"], sonido: "soplo"},
   {key: "bottle", cat: "bebe", icono: "🍼", fx: ["🍼"], sonido: "pop"},
+  {key: "drumstick", cat: "bebe", icono: IMG_MUSLO, fx: [IMG_MUSLO], sonido: "pop"},
   {key: "pacifier", cat: "bebe", icono: SVG_CHUPETE, fx: [SVG_CHUPETE], sonido: "pop"},
   {key: "milk", cat: "bebe", icono: "🥛", fx: ["🥛"], sonido: "trago"},
   {key: "kisses", cat: "divertido", icono: "💋", fx: ["💋", "❤️", "💕", "❤️"], sonido: "beso"},
@@ -56,14 +62,28 @@ function regaloHTML(g, o, d, tr) {
     <span class="regalo-vuela">${r.icono}</span><span class="regalo-fx">${fx}</span>${dice}</div>`;
 }
 
+// Regalo que se queda delante del avatar (el servidor cuenta las manos: hands_left incluye la que se juega).
+// Un punto por mano que le queda, de GIFT_HANDS. llega: recién enviado; aparece cuando termina el viaje.
+const REGALO_MANOS = 3;
+function regaloFijoHTML(g, tr, llega) {
+  const r = REGALO[g.key];
+  if (!r) return "";
+  const n = Math.max(0, Math.min(REGALO_MANOS, g.hands_left));
+  const puntos = Array.from({length: REGALO_MANOS}, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+  const titulo = tr("regalos.fijo", {regalo: tr(`regalo.${g.key}`), de: g.from_name, n});
+  return `<div class="regalo-fijo regalo-fijo-${g.key}${llega ? " llega" : ""}" title="${titulo}">
+    <span class="regalo-fijo-icono" aria-hidden="true">${r.icono}</span><span class="regalo-manos" aria-hidden="true">${puntos}</span></div>`;
+}
+
 // Catálogo del panel: pestañas de categoría y una ficha por regalo (icono animado, nombre y «Enviar»).
 function catalogoHTML(cat, puedeEnviar, tr) {
   const tabs = CATEGORIAS.map(c => `<button type="button" role="tab" class="regalos-tab" data-cat="${c}" aria-selected="${c === cat}">${tr(`regalos.cat.${c}`)}</button>`).join("");
   const fichas = REGALOS.filter(r => r.cat === cat).map(r => `<li class="regalo-ficha">
     <span class="regalo-muestra regalo-muestra-${r.key}" aria-hidden="true">${r.icono}</span>
     <span class="regalo-nombre">${tr(`regalo.${r.key}`)}</span>
+    <span class="regalo-precio">${tr("regalos.precio", {fichas: REGALO_PRECIO})}</span>
     <button type="button" class="regalo-enviar" data-regalo="${r.key}" ${puedeEnviar ? "" : "disabled"}
-      aria-label="${tr("regalos.enviar_a", {regalo: tr(`regalo.${r.key}`)})}">${tr("regalos.enviar")}</button></li>`).join("");
+      aria-label="${tr("regalos.enviar_a", {regalo: tr(`regalo.${r.key}`), fichas: REGALO_PRECIO})}">${tr("regalos.enviar")}</button></li>`).join("");
   return `<div class="regalos-tabs" role="tablist">${tabs}</div><ul class="regalos-lista">${fichas}</ul>`;
 }
 
@@ -128,5 +148,5 @@ function tocarRegalo(s, key, retardo = REGALO_VUELO / 1000) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = {REGALO_VUELO, REGALO_TOTAL, REGALOS_A_LA_VEZ, REGALOS, CATEGORIAS, SONIDOS,
-  nuevosRegalos, anuncioRegalo, regaloHTML, catalogoHTML};
+if (typeof module !== "undefined") module.exports = {REGALO_VUELO, REGALO_TOTAL, REGALOS_A_LA_VEZ, REGALO_PRECIO, REGALOS, CATEGORIAS, SONIDOS,
+  REGALO_MANOS, nuevosRegalos, anuncioRegalo, regaloHTML, regaloFijoHTML, catalogoHTML};

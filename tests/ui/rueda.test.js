@@ -8,33 +8,46 @@ globalThis.tr = require(path.join(SALA, "i18n.js")).tr;
 const R = require(path.join(SALA, "rueda.js"));
 const SEGMENTOS = [100, 5000, 250, 25000, 500, 1000000, 1000, 100000, 2500, 10000];  // wheel.SEGMENTS
 
-test("la rueda se detiene en la casilla del servidor, desde cualquier posición", () => {
-  const n = SEGMENTOS.length;
-  for (const actual of [0, 17, 359.9, 1800, 7253.4, -90]) {
-    for (let i = 0; i < n; i++) {
-      const fin = R.anguloFinal(i, n, actual);
-      assert.strictEqual(R.casillaEnPuntero(fin, n), i, `casilla ${i} desde ${actual}`);
-      assert.ok(fin - actual >= R.VUELTAS_RUEDA * 360 && fin - actual < (R.VUELTAS_RUEDA + 1) * 360);
+test("cada premio del servidor tiene su sitio en la rueda medieval de 8 casillas; el JACKPOT, arriba bajo la espada", () => {
+  assert.deepStrictEqual(Object.keys(R.CASILLAS_RUEDA).map(Number).sort((a, b) => a - b), [...SEGMENTOS].sort((a, b) => a - b));
+  const casillas = new Set(Object.values(R.CASILLAS_RUEDA).map(([c]) => c));
+  assert.deepStrictEqual([...casillas].sort((a, b) => a - b), [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.deepStrictEqual(R.CASILLAS_RUEDA[1000000], [0, 0]);
+});
+
+test("la rueda se para en el premio del servidor, desde cualquier posición y con cualquier variación", () => {
+  for (const chips of SEGMENTOS) {
+    for (const actual of [0, 17, 359.9, 1800, 7253.4, -90]) {
+      for (const azar of [0, 0.25, 0.5, 0.75, 0.9999]) {
+        const fin = R.anguloFinal(chips, actual, azar);
+        assert.strictEqual(R.premioEnPuntero(fin), chips, `${chips} desde ${actual} (azar ${azar})`);
+        assert.ok(fin - actual >= R.VUELTAS_RUEDA * 360 && fin - actual < (R.VUELTAS_RUEDA + 1) * 360);
+      }
     }
   }
 });
 
-test("el puntero cae en el centro de la casilla, no en un borde", () => {
-  const n = SEGMENTOS.length, paso = 360 / n;
-  for (let i = 0; i < n; i++) {
-    const fin = R.anguloFinal(i, n, 0);
-    assert.strictEqual(R.casillaEnPuntero(fin + paso * 0.49, n), i);
-    assert.strictEqual(R.casillaEnPuntero(fin - paso * 0.49, n), i);
+test("el puntero nunca para sobre una barra: siempre a 7° o más de cualquier borde (y de la mitad, si la casilla lleva dos)", () => {
+  for (const chips of SEGMENTOS) {
+    for (const azar of [0, 0.5, 0.9999]) {
+      const a = R.anguloPremio(chips, azar);
+      const aBarra = Math.min(...[22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].map(b => Math.abs(((a - b + 540) % 360) - 180)));
+      assert.ok(aBarra >= 7 - 1e-9, `${chips}: ${a}°`);
+      const [centro, mitad] = R.CASILLAS_RUEDA[chips];
+      if (mitad) assert.ok(Math.abs(a - centro) >= 7 - 1e-9, `${chips}: ${a}° junto a la mitad`);
+    }
   }
 });
 
-test("el dibujo pone cada premio en su casilla, en el orden del servidor", () => {
-  const svg = R.ruedaSVG(SEGMENTOS, "es");
-  assert.strictEqual((svg.match(/<path class="porcion/g) || []).length, SEGMENTOS.length);
-  const etiquetas = [...svg.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map(m => m[1]);
-  assert.deepStrictEqual(etiquetas, SEGMENTOS.map(c => R.etiquetaPremio(c, "es")));
-  assert.match(svg, /class="porcion joya"/);  // el millón se distingue
-  assert.match(svg, /aria-hidden="true"/);   // el resultado se anuncia como texto, no por el dibujo
+test("la rueda es la imagen nueva (transparente) con la cifra de cada premio encima, girando con ella", () => {
+  const html = R.ruedaHTML("es");
+  assert.match(html, /<img class="rueda-img" src="\/sala\/rueda\/rueda-iron-crown\.webp" alt=""/);
+  const cifras = [...html.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map(m => m[1]);
+  for (const c of SEGMENTOS) assert.ok(cifras.includes(R.etiquetaPremio(c, "es")), c);
+  assert.ok(cifras.includes("JACKPOT"));
+  assert.match(html, /aria-hidden="true"/);   // el resultado se anuncia como texto, no por el dibujo
+  const fs = require("node:fs");
+  assert.ok(fs.statSync(path.join(SALA, "rueda", "rueda-iron-crown.webp")).size > 50_000);
 });
 
 test("tabla de probabilidades, estado y resultado", () => {
@@ -70,6 +83,8 @@ test("celebración: título según el premio, cifra exacta y fuegos fuera del me
   assert.doesNotMatch(html, /[€$£]/);
   assert.strictEqual((html.match(/class="premio-fuego/g) || []).length, R.nivelPremio(25000).fuegos);
   assert.match(R.celebracionPremioHTML({chips: 1000000}, "es"), /¡EL MILLÓN!/);
+  assert.match(R.celebracionPremioHTML({chips: 1000000}, "es"), /class="premio-jackpot">JACKPOT</);
+  assert.doesNotMatch(R.celebracionPremioHTML({chips: 100000}, "es"), /premio-jackpot/);
   for (const f of R.posicionesFuegos(16)) {  // la tarjeta ocupa el centro: ningún fuego cae encima del texto
     assert.ok(Math.hypot(f.x - 50, (f.y - 50) / .9) >= 37, JSON.stringify(f));
     assert.ok(f.x >= 0 && f.x <= 100 && f.y >= 0 && f.y <= 100);
@@ -89,4 +104,15 @@ test("la fanfarria del premio nunca suena más fuerte que el volumen elegido", (
     const suma = A.FANFARRIA_PREMIO.filter(([, ini, dur]) => t >= ini && t < ini + dur).reduce((s, n) => s + (n[3] ?? 1), 0);
     assert.ok(suma <= 1 + 1e-9, `a los ${t.toFixed(2)} s suman ${suma}`);
   }
+});
+
+test("tics de la rueda: uno por casilla, rápidos al principio y cada vez más espaciados, y el último al parar", () => {
+  const curva = [.12, .72, .16, 1], n = 12, duracion = 4600;
+  const tics = R.ticsRueda(5 * 360 + 90, n, duracion, curva);
+  assert.ok(tics.length > 30 && tics.length <= 5 * n + 3, `${tics.length} tics`);
+  const huecos = tics.slice(1).map((t, i) => t - tics[i]);
+  assert.ok(huecos.every(h => h >= 28), "nunca más seguidos que 28 ms (no zumba)");
+  assert.ok(huecos.at(-1) > 4 * huecos[0], "el final se frena");
+  assert.ok(tics.at(-1) <= duracion && tics.at(-1) > duracion * .6, "el último cerca del final del giro");
+  assert.deepStrictEqual(R.ticsRueda(0, n, duracion, curva), []);
 });

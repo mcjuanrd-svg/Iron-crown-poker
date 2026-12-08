@@ -21,7 +21,7 @@ from ..engine import Game, deal, format_history, seat_positions, shuffled_deck
 from .. import bots as BOTS
 from ..interactive import legal_actions, validate_action
 from ..simulator import replay_json
-from ..tournament import RULES as SITGO_RULES, blinds_for_hand, next_button, record_eliminations
+from ..tournament import RULES as SITGO_RULES, blinds_for_hand, draw_prize_multiplier, next_button, record_eliminations
 from . import audit, db, ledger, moderation, profile, strategies
 from .ledger import InsufficientChips
 
@@ -34,7 +34,7 @@ class TurnError(GameError):
     """Acción fuera de turno, duplicada o caducada (409)."""
 
 
-MAX_TURN_SECONDS = 10.0  # tope del tiempo de decisión de cada turno
+MAX_TURN_SECONDS = 14.0  # tope del tiempo de decisión de cada turno
 # Nombre del bot de cada asiento: la lista empieza en un punto fijo por mesa (así salen todos los nombres en alguna
 # mesa) y sigue por asiento; las mesas tienen como mucho 6 asientos, así que en una mesa no se repiten. Deben coincidir con el campo nombre de PERSONAJES en web/static/sala/personajes.js (lo comprueba un test).
 BOT_NAMES = ["Marie", "Riccardo", "Christian", "James", "Jon", "Raymer", "Joseph"]
@@ -46,11 +46,11 @@ def bot_name(table_id, seat):
 
 @dataclass
 class Settings:
-    turn_seconds: float = 10.0      # tiempo para actuar (como mucho MAX_TURN_SECONDS)
-    bot_delay: tuple = (0.8, 3.2)   # pausa de los bots (mín, máx) en segundos; 0 = sin pausa (pruebas)
-    hand_pause: float = 4.5         # pausa entre manos para ver el resultado (≥ 4 s); «Siguiente mano» la acorta
+    turn_seconds: float = 14.0      # tiempo para actuar (como mucho MAX_TURN_SECONDS)
+    bot_delay: tuple = (1.0, 4.0)   # pausa de los bots (mín, máx) en segundos; 0 = sin pausa (pruebas)
+    hand_pause: float = 5.6         # pausa entre manos para ver el resultado (≥ 5 s; un 25 % más que los 4,5 s de antes); «Siguiente mano» la acorta
     sitgo_fill_seconds: float = 20  # espera de otros jugadores antes de completar el Sit & Go con bots
-    max_timeouts: int = 2           # turnos seguidos sin responder antes de levantar a la persona (cash)
+    max_timeouts: int = 5           # manos seguidas sin responder antes de levantar a la persona (cash)
     one_connection_per_table: bool = True  # anticolusión: dos cuentas de la misma conexión, nunca en la misma mesa
     # reacciones grandes de los personajes (solo decorado; no cambian el juego)
     big_pot_bb: float = 25.0        # bote grande: al menos tantas ciegas grandes
@@ -87,7 +87,8 @@ def hand_moments(res, hand_start, big_blind, omaha, settings):
     return out
 
 
-GIFT_TTL, GIFT_KEEP = 12.0, 12  # s que un regalo sigue en la vista; regalos guardados por mesa
+GIFT_TTL, GIFT_KEEP = 12.0, 12  # s que un regalo sigue en la vista (para animar su llegada); regalos guardados por mesa
+GIFT_HANDS = 3                  # manos seguidas que el regalo se queda delante del avatar de quien lo recibe
 HAND_KEYS = ["high_card", "pair", "two_pair", "trips", "straight", "flush", "full_house", "quads", "straight_flush"]
 
 
@@ -152,7 +153,9 @@ class Seat:
         self.user, self.bot_id, self.agent, self.stack = user, bot_id, agent, stack
         self.session_id, self.entry_id = session_id, entry_id
         self.leaving = False
-        self.timeouts = 0
+        self.timeouts = 0         # manos seguidas en las que se le acabó el tiempo (inactividad)
+        self.timeout_hand = None  # última mano contada: dos tiempos agotados en la misma mano cuentan una vez
+        self.inactive = False     # se levanta por inactividad (no porque lo pidiera)
         self.tempo = 1.0  # ritmo propio de un bot (ver bot_think_time)
 
     @property
@@ -202,6 +205,9 @@ class OnlineTable:
         self.base_blinds = (catalog["small_blind"], catalog["big_blind"])
         self.blinds = self.base_blinds
         self.button = self.rng.randrange(self.n)
+        # Sit & Go: el premio se sortea una sola vez aquí, al crear el torneo; igual para todos y fijo hasta el final
+        self.prize_multiplier = draw_prize_multiplier(self.rng) if self.mode == "sitgo" else None
+        self.prize = self.prize_multiplier * catalog["min_buy_in"] if self.mode == "sitgo" else None
         self.hand_no = 0
         self.status = "waiting"          # waiting | playing | between | finished | closed
         self.pending, self.reply, self.action_seq = None, None, 0
@@ -219,6 +225,14 @@ class OnlineTable:
         self.payouts = []
         self.chat = []                    # últimos mensajes del chat de la mesa (el historial completo está en la base)
         self.gifts = []                   # últimos regalos (solo visuales; se animan al llegar y caducan enseguida)
+        # regalo que se queda delante de cada asiento (uno por asiento: el nuevo sustituye al anterior) y manos
+        # terminadas en la mesa, con las que se cuenta su duración: caduca al acabar la tercera mano
+        self.gift_shown, self.hands_done = {}, 0
+
+    def _hand_done(self):
+        """Una mano más terminada (con cond tomado): cuenta para la duración de los regalos fijos y quita los caducados."""
+        self.hands_done += 1
+        self.gift_shown = {k: g for k, g in self.gift_shown.items() if g["ends"] > self.hands_done}
 
     # ------------------------------------------------------------ consultas
     def shares_connection(self, user):
@@ -296,7 +310,8 @@ class OnlineTable:
             return entry
 
     def request_leave(self, user_id):
-        """Cash: te levantas al acabar la mano (o ya, si no estás jugándola). Sit & Go: te retiras del torneo."""
+        """Cash: entre manos te levantas ya (fichas a la cartera al momento); durante una mano, al acabarla (el servidor
+        se retira por ti y la mano sigue para los demás). Sit & Go: te retiras del torneo."""
         queued, status = self._request_leave(user_id)
         if queued:
             self.registry._cash_out(queued, self.id)
@@ -315,6 +330,10 @@ class OnlineTable:
             self.seats[seat].leaving = True
             self.cond.notify_all()  # deja de esperar su acción (el servidor se retira por él) y corta pausas de bots
             self._notify()
+            if self.mode == "cash" and self.status != "playing":
+                # entre manos su pila ya está liquidada: cobra ya. El asiento se vacía antes de repartir la siguiente
+                # (_between_hands) y ese segundo cobro no hace nada (_cash_out es idempotente)
+                return self.seats[seat], "left"
             return None, "leaving"
 
     def submit(self, user_id, action_id, action, amount=0):
@@ -325,6 +344,8 @@ class OnlineTable:
                 raise TurnError("No es tu turno")
             if action_id != p["action_id"] or self.reply is not None:
                 raise TurnError("Acción duplicada o caducada")
+            if self.clock.now() >= p["deadline"]:  # el reloj del servidor manda: pasado el tiempo ya actuó la mesa por él
+                raise TurnError("Se acabó el tiempo")
             try:
                 self.reply = validate_action(p["obs"], action, amount)
             except ValueError as exc:
@@ -421,6 +442,7 @@ class OnlineTable:
                         if seat:
                             seat.stack = stacks[i] + res.net[i]
                     self.result, self.status, self.button = res, "between", res.button
+                    self._hand_done()
                     if self.mode == "sitgo":
                         record_eliminations(self.places, stacks, [s.stack if s else 0 for s in self.seats])
                     self._persist_hand(res)
@@ -495,8 +517,8 @@ class OnlineTable:
         with self.cond:
             seat = self.seats[seat_no]
             auto = validate_action(obs, "check" if obs.to_call == 0 else "fold")
-            if seat.leaving:
-                return auto
+            if seat.leaving:  # se levanta: tira su mano (aunque pasar fuera gratis); la mano sigue para los demás
+                return validate_action(obs, "fold")
             self.action_seq += 1
             self.bot_timer = None  # ninguna pausa de bot sobrevive a un cambio de turno
             deadline = self.clock.now() + self.settings.turn_seconds
@@ -510,16 +532,17 @@ class OnlineTable:
                 self.clock.wait(self.cond, left)
             answer = self.reply
             if answer is None:
-                answer = auto
+                answer = validate_action(obs, "fold") if seat.leaving else auto
                 if not seat.leaving:
-                    seat.timeouts += 1
                     with db.transaction(self.db_path) as conn:
                         audit.log(conn, "game.timeout", actor="system", target_user_id=seat.user["id"], table_id=self.id,
                                   details={"hand": self.hand_no, "auto": answer[0].value})
+                    if seat.timeout_hand != self.hand_no:
+                        seat.timeouts, seat.timeout_hand = seat.timeouts + 1, self.hand_no
                     if self.mode == "cash" and seat.timeouts >= self.settings.max_timeouts:
-                        seat.leaving = True  # dos turnos sin responder: se levanta al acabar la mano
+                        seat.leaving = seat.inactive = True  # max_timeouts manos seguidas sin responder: se levanta al acabar la mano
             else:
-                seat.timeouts = 0
+                seat.timeouts, seat.timeout_hand = 0, None  # respondió (también con fold): vuelve a contar desde cero
             self.pending, self.reply = None, None
             return answer
 
@@ -549,7 +572,7 @@ class OnlineTable:
                     conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net, won_rank) VALUES (?, ?, ?, ?, ?)",
                                  (hand_id, seat.user["id"], i, res.net[i], rank))
                     if self.mode == "cash" and res.net[i] > 0:  # el nivel solo puede subir al ganar una mano cash
-                        seat.user["level"] = profile.level_of(conn, seat.user["id"])
+                        seat.user["level"] = profile.add_winnings(conn, seat.user["id"], res.net[i])
                 elif seat and seat.is_bot and self.hand_start[i] > 0:
                     conn.execute("INSERT INTO bot_results (hand_id, seat, bot_id, net, big_blind) VALUES (?, ?, ?, ?, ?)",
                                  (hand_id, i, seat.bot_id, res.net[i], self.blinds[1]))
@@ -603,9 +626,10 @@ class OnlineTable:
                     "position": positions.get(i, "") if isinstance(positions, dict) else positions[i],
                     "acting": bool(p and p["seat"] == i) or self.bot_seat == i, "hole": hole,
                     "player_id": seat.user["id"] if seat and seat.user else None,  # para bloquear o denunciar
-                    "leaving": bool(seat and seat.leaving),
+                    "leaving": bool(seat and seat.leaving), "inactive": bool(seat and seat.inactive),
                     "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None,
-                    "level": seat.user.get("level") if seat and seat.user else None})
+                    "level": seat.user.get("level") if seat and seat.user else None,
+                    "rank": profile.rank_of(seat.user["level"]) if seat and seat.user and seat.user.get("level") else None})
             return {
                 "started": True, "table_id": self.id, "catalog_id": self.catalog["id"], "mode": self.mode,
                 "variant": self.variant, "hole_cards": 4 if self.variant == "omaha" else 2,
@@ -628,15 +652,21 @@ class OnlineTable:
                            "next_votes": len(self.next_votes),
                            "moments": hand_moments(res, self.hand_start, self.blinds[1], self.variant == "omaha",
                                                    self.settings)} if res else None,
-                # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti y solo si sigues en la mano
+                # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti. Si te retiraste sigue
+                # con cada carta común: lo que habrías tenido (solo informa; no te devuelve a la mano ni cambia nada)
                 "hand_meter": A.hand_meter(tuple(self.holes[me]), tuple(board), self.variant == "omaha")
-                if me is not None and me in self.holes and self.hand_start[me] > 0
-                and not (res.folded[me] if res else folded[me]) else None,
+                if me is not None and me in self.holes and self.hand_start[me] > 0 else None,
                 "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
                 "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],
                 # sin el remitente: solo asientos y nombres; los viejos no se repiten al volver a la mesa
                 "gifts": [{k: g[k] for k in ("id", "key", "from_seat", "to_seat", "from_name", "to_name")}
                           for g in self.gifts if g["user_id"] not in blocked and time.time() - g["at"] < GIFT_TTL],
+                # el regalo que sigue delante de cada avatar y cuántas manos le quedan (incluida la que se juega ahora)
+                "gifts_shown": [{"seat": k, "id": g["id"], "key": g["key"], "from_name": g["from_name"],
+                                 "hands_left": g["ends"] - self.hands_done}
+                                for k, g in sorted(self.gift_shown.items())
+                                if g["user_id"] not in blocked and self.seats[k] is g["occupant"]
+                                and g["ends"] > self.hands_done],
             }
 
     def _tournament_view(self, user_id):
@@ -649,8 +679,8 @@ class OnlineTable:
                 "next_blinds": list(blinds_for_hand(hand + to_next, *self.base_blinds, rules["double_every"])),
                 "hands_to_next_level": to_next, "finished": self.status == "finished",
                 "places": self.places, "hero_place": self.places.get(me) if me is not None else None,
-                "registered": registered, "seats": self.n, "prize": self.catalog["prize"],
-                "fee": self.catalog["min_buy_in"]}
+                "registered": registered, "seats": self.n, "prize": self.prize,
+                "prize_multiplier": self.prize_multiplier, "fee": self.catalog["min_buy_in"]}
 
 
 class Registry:
@@ -711,6 +741,10 @@ class Registry:
         catalog = self._catalog(catalog_id, buy_in)
         if catalog["mode"] != "cash":
             raise GameError("Para un Sit & Go usa la inscripción")
+        with db.connect(self.db_path) as conn:  # el nivel se lee de la base de datos, nunca de lo que mande el cliente
+            level = profile.level_of(conn, user["id"])
+        if level < catalog["min_player_level"]:
+            raise GameError(f"Se necesita nivel {catalog['min_player_level']} para poder acceder a esta mesa")
         with self.lock:
             self._ensure_free(user["id"])
             with db.transaction(self.db_path) as conn:
@@ -780,8 +814,9 @@ class Registry:
                 conn.execute("UPDATE sitgo_entries SET status = 'refunded' WHERE id = ?", (entry_id,))
 
     def _sitgo_finished(self, table):
-        """Puestos finales y premio en fichas virtuales para quien gana (si es una persona)."""
-        prize = table.catalog["prize"]
+        """Puestos finales y el único premio, en fichas virtuales, para el campeón (si es una persona; si gana un bot,
+        no se paga a nadie). La sala pone el premio: las inscripciones no lo cubren cuando hay bots o sale más de 3×."""
+        prize = table.prize
         with db.transaction(self.db_path) as conn:
             for i, seat in enumerate(table.seats):
                 if not seat or seat.is_bot:
@@ -868,8 +903,10 @@ class Registry:
         self._notify(table.id)
         return mid
 
-    def gift(self, user, to_seat, key):
-        """Regalo de broma a otro asiento (también a un bot). Gratis y solo visual: no toca fichas ni la mano."""
+    def gift(self, user, to_seat, key, request_id=None):
+        """Regalo de broma a otro asiento (también a un bot). Cuesta ledger.GIFT_PRICE fichas de la cartera de quien
+        lo envía (no de sus fichas en juego, y nadie las recibe); en la mesa es solo visual: no toca la mano.
+        Con request_id, repetir el mismo envío no cobra ni entrega otra vez: devuelve None (si no, el id del regalo)."""
         table = self.table_of(user["id"])
         if table is None:
             raise GameError("Siéntate en una mesa para enviar regalos")
@@ -880,18 +917,34 @@ class Registry:
                        if me is None else "Ese asiento está vacío" if target is None
                        else "No puedes regalarte a ti mismo" if to_seat == me else None)
             to_name = table._name(to_seat) if target else ""
+        repeated = False
         with db.transaction(self.db_path) as conn:
             if not problem and moderation.sanctions(conn, user["id"])["muted"]:
                 problem = "Tus reacciones están silenciadas por moderación"
+            if not problem:  # se cobra en la misma transacción que la auditoría; cada regalo, un cobro
+                try:
+                    repeated = not ledger.post(conn, user["id"], -ledger.GIFT_PRICE, "gift",
+                                               ref=f"regalo {key} al asiento {to_seat}",
+                                               idem_key=f"gift:{request_id or secrets.token_hex(12)}")
+                except ledger.InsufficientChips:
+                    have = ledger.balance(conn, user["id"])
+                    problem = (f"Necesitas {ledger.GIFT_PRICE} fichas en tu cartera para enviar un regalo y tienes {have}"
+                               " (las fichas que tienes en la mesa no cuentan)")
+            if repeated:  # el mismo envío otra vez: ni cobro, ni entrega, ni otra línea en la auditoría
+                return None
             audit.log(conn, "gift.rejected" if problem else "gift.sent", actor_user_id=user["id"], table_id=table.id,
                       details={"reason": problem} if problem else {"key": key, "to_seat": to_seat})
         if problem:
             raise GameError(problem)
         with table.cond:
             gid = next(self._gift_ids)
-            table.gifts = (table.gifts + [{"id": gid, "user_id": user["id"], "key": key, "from_seat": me,
-                                           "from_name": user["display_name"], "to_seat": to_seat, "to_name": to_name,
-                                           "at": time.time()}])[-GIFT_KEEP:]
+            g = {"id": gid, "user_id": user["id"], "key": key, "from_seat": me,
+                 "from_name": user["display_name"], "to_seat": to_seat, "to_name": to_name, "at": time.time()}
+            table.gifts = (table.gifts + [g])[-GIFT_KEEP:]
+            # delante del avatar durante GIFT_HANDS manos: la que se juega ahora cuenta como la primera; entre manos,
+            # la siguiente. Si quien lo recibe se levanta, el regalo deja de verse (occupant ya no es ese asiento).
+            if table.seats[to_seat] is not None:
+                table.gift_shown[to_seat] = {**g, "ends": table.hands_done + GIFT_HANDS, "occupant": table.seats[to_seat]}
         self._notify(table.id)
         return gid
 

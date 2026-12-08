@@ -1,4 +1,4 @@
-# Sala online Reyes Poker: servicios y desarrollo local
+# Sala online Iron Crown Poker: servicios y desarrollo local
 
 ## Qué hay
 
@@ -47,7 +47,7 @@ Con el Python normal (sin `.venv`) las pruebas de la sala online se omiten y el 
 | `POKER_ONLINE_DB` | `data/online.db` | Ruta de la base de la sala |
 | `POKER_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Hosts aceptados (protección contra DNS rebinding). En producción, tu dominio |
 | `POKER_SECURE_COOKIES` | (vacío) | `1` detrás de HTTPS: la cookie de sesión solo viaja cifrada |
-| `POKER_TURN_SECONDS` | `25` | Tiempo para actuar |
+| `POKER_TURN_SECONDS` | `14` | Tiempo para actuar (máximo 14 s) |
 | `POKER_SITGO_FILL_SECONDS` | `20` | Espera de otros jugadores antes de completar un Sit & Go con bots |
 | `POKER_TRUSTED_PROXY` | (vacío) | IP del proxy inverso (p. ej. `127.0.0.1`). Solo así se lee la IP real de `X-Forwarded-For` |
 | `POKER_PAYMENTS_ENABLED` | (vacío) | Pagos de paquetes de fichas. **Debe seguir apagado** hasta la revisión de `LAUNCH.md` §8 |
@@ -60,8 +60,8 @@ Seguridad, moderación, copias y decisiones pendientes para el lanzamiento: ver 
   el turno, las acciones legales y el resultado. El navegador solo pide acciones.
 - **Turnos**:
   - cada turno tiene un `action_id`; se rechazan las acciones fuera de turno, duplicadas o caducadas;
-  - si no respondes a tiempo, el servidor pasa o se retira por ti;
-  - en Cash, dos turnos seguidos sin responder te levantan de la mesa al acabar la mano.
+  - si se acaba el tiempo, el servidor actúa por ti: pasa si es gratis y, si hay apuesta, te retiras de la mano
+    (sigues sentado y juegas la siguiente); en Cash, cinco manos seguidas sin responder te levantan al acabar la mano (fold, check o cualquier respuesta tuya pone la cuenta a cero).
 - **Privacidad**: cada persona recibe solo sus cartas; las de los demás, solo en el showdown.
 - **Reconexión**: el asiento se conserva; al reconectar, el WebSocket envía el estado completo.
 - **Cartera (libro contable)**:

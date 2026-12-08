@@ -48,10 +48,11 @@ class Base(unittest.TestCase):
 
 
 class SettingsTest(unittest.TestCase):
-    def test_deadline_is_ten_seconds_or_less(self):
+    def test_deadline_is_fourteen_seconds_or_less(self):
         self.assertLessEqual(Settings().turn_seconds, MAX_TURN_SECONDS)
         Settings(turn_seconds=MAX_TURN_SECONDS)
-        for bad in (10.5, 25, 0, -1):
+        self.assertEqual(Settings().turn_seconds, 14.0)
+        for bad in (14.5, 25, 0, -1):
             with self.assertRaises(ValueError):
                 Settings(turn_seconds=bad)
 
@@ -96,9 +97,10 @@ class HumanDeadlineTest(Base):
         table.clock = FakeClock()
         self.assertEqual(table._wait_for_human(0, obs()), (Action.CHECK, 0))           # nada que igualar: pasa
         self.assertAlmostEqual(sum(table.clock.waits), 8)
+        table.hand_no += 1
         self.assertEqual(table._wait_for_human(0, obs(to_call=20)), (Action.FOLD, 0))  # con apuesta: se retira
         self.assertEqual(table.seats[0].timeouts, 2)
-        self.assertTrue(table.seats[0].leaving)  # cash: dos turnos sin responder, se levanta al acabar la mano
+        self.assertTrue(table.seats[0].leaving)  # cash: max_timeouts (2 en esta prueba) manos sin responder: se levanta
         self.assertIsNone(table.pending)
         with db.connect(table.db_path) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM audit_log WHERE event = 'game.timeout'").fetchone()[0], 2)
@@ -128,6 +130,78 @@ class HumanDeadlineTest(Base):
         table._wait_for_human(0, obs())  # este turno se agota
         with self.assertRaises(TurnError):
             table.submit(1, seen["id"] + 1, "check")  # llegar tarde tampoco sirve
+
+    def mano(self, table, accion=None, to_call=20):
+        """Una mano nueva en la que le toca: responde con `accion` o deja que se agote el tiempo (None)."""
+        table.hand_no += 1
+        table.clock = FakeClock((lambda n: table.submit(1, table.pending["action_id"], accion) or True) if accion else None)
+        return table._wait_for_human(0, obs(to_call=to_call))
+
+    def test_scenario_a_manual_folds_never_count_as_inactivity(self):
+        table = self.make_table(max_timeouts=Settings().max_timeouts)
+        for accion, to_call in [("fold", 20), ("call", 20), ("check", 0)] * 3:
+            self.mano(table, accion, to_call)
+        self.assertEqual((table.seats[0].timeouts, table.seats[0].leaving), (0, False))
+
+    def test_scenario_b_five_unanswered_hands_remove_the_player(self):
+        table = self.make_table(max_timeouts=Settings().max_timeouts)
+        for _ in range(4):  # cuatro manos sin responder: se retira de cada una, pero sigue sentado
+            self.assertEqual(self.mano(table), (Action.FOLD, 0))
+            self.assertFalse(table.seats[0].leaving)
+        self.mano(table)
+        self.assertTrue(table.seats[0].leaving and table.seats[0].inactive)  # la quinta: se levanta al acabar la mano
+        view = table.view(1)
+        self.assertTrue(view["players"][0]["inactive"] and view["players"][0]["leaving"])  # todos lo ven igual
+        self.assertEqual(self.mano(table), (Action.FOLD, 0))  # si aún le tocara: fold al momento, sin esperar
+        self.assertEqual(table.seats[0].timeouts, 5)  # no se cuenta (ni se levanta) dos veces
+
+    def test_scenario_c_answering_resets_the_count(self):
+        table = self.make_table(max_timeouts=Settings().max_timeouts)
+        self.mano(table); self.mano(table)
+        self.assertEqual(table.seats[0].timeouts, 2)
+        self.mano(table, "call")
+        self.assertEqual(table.seats[0].timeouts, 0)
+        for _ in range(4):
+            self.mano(table)
+        self.assertFalse(table.seats[0].leaving)  # 4 seguidas desde que respondió: aún sentado
+
+    def test_two_timeouts_in_one_hand_count_once(self):
+        table = self.make_table(max_timeouts=Settings().max_timeouts)
+        self.mano(table, to_call=0)                   # pasa gratis por tiempo...
+        table.clock = FakeClock()
+        table._wait_for_human(0, obs(to_call=20))     # ...y en la misma mano vuelve a agotarlo: una sola mano inactiva
+        self.assertEqual(table.seats[0].timeouts, 1)
+
+    def test_seat_is_freed_between_hands_and_the_player_returns_to_the_lobby(self):
+        table = self.make_table(max_timeouts=Settings().max_timeouts)
+        for _ in range(5):
+            self.mano(table)
+        table.mode = "cash"
+        table._between_hands()
+        self.assertIsNone(table.seat_of(1))           # fuera de la mesa, nunca a mitad de mano
+        self.assertIn(1, [s.user["id"] for s in table.payouts])  # sus fichas vuelven a su cartera
+
+    def test_last_moment_action_wins_and_late_action_loses(self):
+        table = self.make_table(turn_seconds=8)
+        late = {}
+
+        def just_in_time(n):  # a 10 ms del final: vale lo que eligió
+            table.clock.t += 7.99
+            table.submit(1, table.pending["action_id"], "call")
+            return True
+        table.clock = FakeClock(just_in_time)
+        self.assertEqual(table._wait_for_human(0, obs(to_call=20)), (Action.CALL, 20))
+
+        def too_late(n):  # el tiempo ya acabó aunque el hilo de la mesa aún no se haya despertado: se rechaza
+            table.clock.t += 8
+            with self.assertRaises(TurnError):
+                table.submit(1, table.pending["action_id"], "call")
+            late["id"] = table.pending["action_id"]
+            return True
+        table.clock = FakeClock(too_late)
+        self.assertEqual(table._wait_for_human(0, obs(to_call=20)), (Action.FOLD, 0))  # un único fold, el del servidor
+        with self.assertRaises(TurnError):
+            table.submit(1, late["id"], "fold")  # reconectar y reenviar tampoco duplica
 
     def test_view_reports_deadline_and_total(self):
         table = self.make_table(turn_seconds=6)

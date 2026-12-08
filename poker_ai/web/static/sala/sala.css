@@ -1,4 +1,4 @@
-/* Reyes Poker: azul marino, oro viejo, marfil y madera. Salón medieval. */
+/* Iron Crown Poker: azul marino, oro viejo, marfil y madera. Salón medieval. */
 :root {
   color-scheme: dark;
   --navy-950: #0a0f1e;
@@ -81,7 +81,6 @@ label.check input { margin-top: 3px; accent-color: var(--gold-500); width: 18px;
   padding: 10px 24px; background: rgba(10, 15, 30, .92); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(201,164,92,.25); }
 .marca { display: flex; align-items: center; gap: 10px; color: var(--gold-300); text-decoration: none; font-family: var(--serif);
   letter-spacing: .14em; font-size: 15px; }
-.marca strong { color: var(--gold-500); font-size: 19px; }
 .emblema { width: 40px; height: 40px; }
 .topbar-der { display: flex; align-items: center; gap: 12px; }
 .usuario { color: var(--text-2); font-size: 14px; }
@@ -157,7 +156,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .fieltro { position: absolute; inset: 7% 9%; filter: drop-shadow(0 18px 26px rgba(0,0,0,.7)) drop-shadow(0 0 2px rgba(0,0,0,.8)); }
 .tablero { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bote-zona { display: flex; align-items: flex-end; gap: 8px; }
-.bote-fichas { width: 48px; height: 30px; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.bote-fichas { width: 64px; height: 21px; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
 
 /* sillas vacías detrás de cada asiento */
 .silla { position: absolute; left: var(--sx); top: var(--sy); width: 112px; height: 103px; margin: -51px 0 0 -56px; z-index: 0;
@@ -218,13 +217,13 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* ---------- reparto: cada carta vuela desde el mazo del crupier (--dx/--dy) con un breve escalonado (--retardo, de
    reparto.js); las que se ven boca arriba llegan de dorso y se giran. Al terminar, la carta queda tal cual. */
 .carta.reparto, .carta.reparto-boca, .carta.revela { position: relative; }
-.carta.reparto { animation: carta-vuela .42s cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
-.carta.reparto-boca { animation: carta-voltea .62s cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
-.carta.revela { animation: carta-gira .5s ease-in-out var(--retardo, 0ms) backwards; }
+.carta.reparto { animation: carta-vuela calc(.42s * var(--ritmo, 1)) cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
+.carta.reparto-boca { animation: carta-voltea calc(.62s * var(--ritmo, 1)) cubic-bezier(.2,.8,.2,1) var(--retardo, 0ms) backwards; }
+.carta.revela { animation: carta-gira calc(.5s * var(--ritmo, 1)) ease-in-out var(--retardo, 0ms) backwards; }
 .carta.reparto-boca::after, .carta.revela::after { content: ""; position: absolute; inset: -2px; border-radius: inherit;
   background: repeating-linear-gradient(45deg, #18244a 0 5px, #223260 5px 10px); border: 2px solid var(--gold-600); opacity: 0; }
-.carta.reparto-boca::after { animation: dorso-hasta-girar .62s linear var(--retardo, 0ms) backwards; }
-.carta.revela::after { animation: dorso-hasta-girar-media .5s linear var(--retardo, 0ms) backwards; }
+.carta.reparto-boca::after { animation: dorso-hasta-girar calc(.62s * var(--ritmo, 1)) linear var(--retardo, 0ms) backwards; }
+.carta.revela::after { animation: dorso-hasta-girar-media calc(.5s * var(--ritmo, 1)) linear var(--retardo, 0ms) backwards; }
 @keyframes carta-vuela { from { transform: translate(var(--dx, 0), var(--dy, 0)) scale(.55) rotate(-18deg); opacity: 0; } 18% { opacity: 1; } to { transform: none; } }
 @keyframes carta-voltea { 0% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(.55) rotate(-18deg); opacity: 0; } 12% { opacity: 1; }
   62% { transform: none; } 78% { transform: scaleX(0); } 100% { transform: none; } }
@@ -234,7 +233,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* las cartas de la jugada ganadora quedan con un aro dorado mientras se ve el resultado */
 .carta.mejor { box-shadow: 0 0 0 2px var(--gold-300), 0 0 10px 2px rgba(243,210,122,.55), 0 3px 8px rgba(0,0,0,.4); }
 /* quien cobra: su avatar y su placa se iluminan con un brillo cálido, en cada mano que gana */
-.asiento.gana-mano .placa { animation: placa-gana 2.2s ease-out 1 both; }
+.asiento.gana-mano .placa { animation: placa-gana calc(2.2s * var(--ritmo, 1)) ease-out 1 both; }
 @keyframes placa-gana { 0% { box-shadow: 0 0 0 0 rgba(243,210,122,0); }
   25% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 22px 6px rgba(243,210,122,.6); }
   100% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 10px 2px rgba(243,210,122,.3); } }
@@ -256,15 +255,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .placa .pos { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); }
 .placa .estilo { font-size: 11px; color: var(--text-3); }
 .asiento.heroe .placa { border-color: var(--gold-500); }
-/* tu asiento, un poco más abajo: más aire entre tus cartas y la apuesta (la coloca colocarApuestas, en sala.js) */
+/* tu asiento, un poco más abajo: más aire entre tus cartas y el centro de la mesa */
 .asiento.heroe { transform: translate(-50%, -38%); }
 .asiento.turno .placa { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px rgba(232,211,163,.35); animation: turno-pulso 1.4s ease-in-out infinite alternate; }
 @keyframes turno-pulso { to { box-shadow: 0 0 0 2px var(--gold-bright), 0 0 26px var(--gold-glow); } }
 .asiento.retirado { opacity: .45; }
-.apuesta { position: absolute; z-index: 2; left: var(--bx); top: var(--by); transform: translate(-50%, -50%); white-space: nowrap; font-size: 11px; font-weight: 700;
-  color: var(--ivory); background: rgba(0,0,0,.45); border-radius: 99px; padding: 2px 8px 2px 19px; font-variant-numeric: tabular-nums; }
-.apuesta::before { content: ""; position: absolute; left: 4px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
-  background: radial-gradient(circle, var(--gold-300) 30%, var(--gold-600) 32% 60%, var(--gold-300) 62%); }
 .dealer { position: absolute; left: var(--dx); top: var(--dy); transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%;
   background: var(--ivory); color: #111; font-weight: 800; font-size: 10px; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .ultima { font-size: 11px; font-weight: 700; color: var(--gold-300); min-height: 15px; text-transform: uppercase; letter-spacing: .05em; }
@@ -272,18 +267,32 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .resultado-neto.gana { color: var(--ok); }
 .resultado-neto.pierde { color: var(--danger); }
 
-.panel-accion { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-height: 48px;
-  padding: 8px 10px; border-radius: 12px; font-size: 14px; background: var(--panel); border: 1px solid var(--panel-line); transition: border-color .2s, box-shadow .2s; }
-.panel-accion.tu-turno { border-color: var(--gold-500); box-shadow: 0 0 0 1px rgba(201,164,92,.35), 0 0 24px rgba(201,164,92,.18); }
+/* acciones sin recuadro, centradas justo debajo de tu avatar; altura fija para que los paneles no salten */
+.panel-accion { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 36px;
+  margin: 2px 0 8px; padding: 0; font-size: 14px; }
 .panel-accion .estado strong, .panel-accion .reloj { font-variant-numeric: tabular-nums; }
-.panel-accion .estado { margin-right: auto; color: var(--text-2); }
-.panel-accion .btn { min-width: 88px; padding: 8px 14px; }
-.basicas { display: flex; gap: 8px; }  /* Retirarse y Pasar/Igualar siempre juntos */
-.subida { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.subida input[type=range] { width: 140px; accent-color: var(--gold-500); }
-.subida input[type=number] { width: 84px; }
-.presets { display: flex; gap: 4px; }
-.presets .btn { min-width: 0; padding: 4px 8px; font-size: 12px; }
+.panel-accion .estado { color: var(--text-2); }
+/* la mecha del tiempo, en su cajita pequeña aparte */
+.turno-cabeza { display: flex; align-items: center; flex: 0 0 140px; padding: 7px 9px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--gold-500); box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.turno-cabeza .barra-tiempo { flex: 1 1 auto; }
+.botones-accion { display: flex; flex: 0 1 auto; gap: 5px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.panel-accion .btn.accion { min-width: 0; min-height: 26px; padding: 3px 10px; font-size: 12px; font-weight: 700; line-height: 1.2;
+  color: #f4ecdc; background: linear-gradient(#7a1f2b, #4a0f18); border: 1px solid #a33a48; border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.5); }
+.panel-accion .btn.accion:hover:not(:disabled) { background: linear-gradient(#8f2634, #5a1320); border-color: #c9505f; }
+.panel-accion .btn.accion:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 1px; }
+.panel-accion .btn.accion.principal { border-color: var(--gold-500); }
+/* «Sí a todo»: mismo granate pero con filete dorado y ✔✔, para distinguirlo de Igualar */
+.panel-accion .btn.accion.si-todo { color: var(--gold-bright, #f3d27a); background: linear-gradient(#5e1622, #33070f);
+  border: 1px dashed var(--gold-500); letter-spacing: .02em; }
+.panel-accion .btn.accion:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.basicas { display: flex; gap: 5px; }  /* Retirarse y Pasar/Igualar siempre juntos */
+.subida { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.subida input[type=range] { width: 110px; accent-color: #a33a48; }
+.subida input[type=number] { width: 72px; font-size: 12px; padding: 2px 4px; }
+.presets { display: flex; gap: 3px; }
+.panel-accion .presets .btn.accion { padding: 2px 7px; font-size: 11px; min-height: 22px; }
 /* reacciones y eventos lado a lado, con la misma altura; en el móvil, una debajo de otra */
 .mesa-paneles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: stretch; }
 .registro { padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); color: var(--text-2); min-width: 0; }
@@ -317,7 +326,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .silla { width: 84px; height: 77px; margin: -38px 0 0 -42px; }
   .antorcha { top: 8px; transform: scale(.72); transform-origin: 50% 0; }
   .antorcha.t1 { left: 7%; } .antorcha.t4 { left: 93%; }
-  .bote-fichas { width: 36px; height: 22px; }
+  .bote-fichas { width: 48px; height: 16px; }
   .asiento { width: 104px; }
   .placa { padding-left: 38px; }
   .placa svg { width: 28px; height: 28px; }
@@ -328,10 +337,12 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .mesa-vista .mesa-main { display: flex; flex-direction: column; }
   .mesa-vista .panel-accion { order: 1; margin-bottom: 10px; }
   .mesa-paneles { order: 2; grid-template-columns: 1fr; }
-  .panel-accion { justify-content: stretch; }
-  .panel-accion .btn { flex: 1; min-width: 0; }
+  .botones-accion { justify-content: stretch; width: 100%; }
+  .turno-cabeza { flex: 1 1 100%; }
+  .panel-accion .btn.accion { flex: 1; }
   .basicas { width: 100%; }
-  .basicas .btn { flex: 1; min-height: 44px; }
+  /* en pantallas táctiles los botones mantienen 44 px de alto para no fallar el dedo */
+  .basicas .btn.accion, .panel-accion .btn.accion.si-todo { flex: 1; min-height: 44px; }
   .subida { width: 100%; }
   .subida input[type=range] { flex: 1; }
 }
@@ -339,7 +350,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* ---------- celebración: brillo cálido en las cartas de quien gana y destellos alrededor, nunca encima del valor.
    2,4 s (DURACION_CELEBRACION en celebracion.js); el desfase continúa la animación si la mesa se vuelve a pintar. */
 .asiento .cartas.ganador { position: relative; }
-.cartas.ganador .carta { animation: brillo-ganador 2.4s ease-out var(--celebracion-desfase, 0ms) 1 both; }
+.cartas.ganador .carta { animation: brillo-ganador calc(2.4s * var(--ritmo, 1)) ease-out var(--celebracion-desfase, 0ms) 1 both; }
 .cartas.ganador::before, .cartas.ganador::after { content: ""; position: absolute; inset: -12px; pointer-events: none; opacity: 0;
   background:
     radial-gradient(circle at 0% 20%, #fff8dc 0 1.4px, transparent 3px),
@@ -347,8 +358,8 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
     radial-gradient(circle at 8% 98%, #fff8dc 0 1.4px, transparent 3px),
     radial-gradient(circle at 96% 92%, #fff8dc 0 1.6px, transparent 3.2px),
     radial-gradient(circle at 50% 0%, #fff8dc 0 1.2px, transparent 2.8px);
-  animation: destellos 2.1s ease-in-out var(--celebracion-desfase, 0ms) 1 both; }
-.cartas.ganador::after { rotate: 180deg; animation-delay: calc(var(--celebracion-desfase, 0ms) + 300ms); }
+  animation: destellos calc(2.1s * var(--ritmo, 1)) ease-in-out var(--celebracion-desfase, 0ms) 1 both; }
+.cartas.ganador::after { rotate: 180deg; animation-delay: calc(var(--celebracion-desfase, 0ms) + calc(300ms * var(--ritmo, 1))); }
 @keyframes brillo-ganador {
   0% { box-shadow: 0 3px 8px rgba(0,0,0,.4); transform: none; }
   20% { box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px 5px rgba(243,210,122,.7); transform: translateY(-4px); }
@@ -381,12 +392,12 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .reloj { font-variant-numeric: tabular-nums; color: var(--gold-300); font-weight: 700; }
 .reloj.urgente { color: var(--danger); }
 /* tiempo del turno: una mecha que se consume, con su llama en la punta, sobre una tira de cuero con remaches de oro */
-.barra-tiempo { display: block; flex-basis: 100%; height: 8px; border-radius: 2px; position: relative;
-  background: radial-gradient(circle, var(--gold-500) 0 1.2px, transparent 1.6px) 0 50% / 12px 100% repeat-x, linear-gradient(#2a170c, #3d2414);
+.barra-tiempo { display: block; flex-basis: 100%; height: 5px; border-radius: 2px; position: relative;
+  background: radial-gradient(circle, var(--gold-500) 0 .9px, transparent 1.2px) 0 50% / 9px 100% repeat-x, linear-gradient(#2a170c, #3d2414);
   border: 1px solid #6b4a1e; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
 .barra-tiempo > span { display: block; height: 100%; width: calc(var(--resto, 1) * 100%); position: relative;
   background: linear-gradient(#f3d27a, #c98a2a 60%, #8a4f14); transition: width .1s linear, background-color .3s; }
-.barra-tiempo > span::after { content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 12px; translate: 0 -62%;
+.barra-tiempo > span::after { content: ""; position: absolute; right: -3px; top: 50%; width: 6px; height: 9px; translate: 0 -62%;
   border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; background: radial-gradient(ellipse at 50% 70%, #fff6c8, #ffb23a 45%, rgba(214,72,24,.85) 75%, transparent 80%);
   filter: drop-shadow(0 0 3px rgba(255,170,60,.8)); animation: mecha 0.5s ease-in-out infinite alternate; }
 @keyframes mecha { to { scale: .85 1.12; } }
@@ -426,8 +437,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .movimientos { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .movimientos td, .movimientos th { padding: 7px 8px; border-bottom: 1px solid rgba(201,164,92,.12); text-align: left; }
 .movimientos .num { text-align: right; }
-.movimientos .pos { color: var(--ok); }
-.movimientos .neg { color: var(--danger); }
 .aviso-tienda { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--gold-500); background: rgba(201,164,92,.08); }
 
 /* avatares (los ven todos) */
@@ -521,7 +530,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .allin-rotulo { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); display: flex; align-items: baseline; gap: 10px;
   padding: 6px 18px; border-radius: 999px; background: linear-gradient(180deg, rgba(20,14,4,.92), rgba(40,28,8,.92));
   border: 2px solid var(--gold-300); box-shadow: 0 0 22px rgba(243,210,122,.55); white-space: nowrap;
-  animation: allin-rotulo 2.2s ease-out both; }
+  animation: allin-rotulo calc(2.2s * var(--ritmo, 1)) ease-out both; }
 .allin-rotulo strong { font-family: var(--serif); font-size: 26px; letter-spacing: .12em; color: var(--gold-bright);
   text-shadow: 0 0 10px rgba(245,215,122,.7); }
 .allin-rotulo span { font-size: 14px; color: var(--text); }
@@ -532,11 +541,30 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
     radial-gradient(circle at 20% 20%, #3fc58a 0 2px, transparent 3.5px), radial-gradient(circle at 80% 80%, #3fc58a 0 2px, transparent 3.5px),
     radial-gradient(circle at 80% 20%, #ef6b5e 0 2px, transparent 3.5px), radial-gradient(circle at 20% 80%, #ef6b5e 0 2px, transparent 3.5px),
     radial-gradient(circle, rgba(255,240,200,.55) 0 3px, transparent 12px);
-  animation: allin-fuego 1.3s ease-out both; }
-.allin-a { left: 4%; top: 6%; } .allin-b { left: 96%; top: 6%; animation-delay: .25s; }
-.allin-c { left: 4%; top: 94%; animation-delay: .5s; } .allin-d { left: 96%; top: 94%; animation-delay: .7s; }
-.allin-e { left: 27%; top: 3%; animation-delay: .4s; width: 80px; height: 80px; margin: -40px 0 0 -40px; }
-.allin-f { left: 73%; top: 3%; animation-delay: .85s; width: 80px; height: 80px; margin: -40px 0 0 -40px; }
+  animation: allin-fuego calc(1.3s * var(--ritmo, 1)) ease-out both; }
+.allin-a { left: 4%; top: 6%; } .allin-b { left: 96%; top: 6%; animation-delay: calc(.25s * var(--ritmo, 1)); }
+.allin-c { left: 4%; top: 94%; animation-delay: calc(.5s * var(--ritmo, 1)); } .allin-d { left: 96%; top: 94%; animation-delay: calc(.7s * var(--ritmo, 1)); }
+.allin-e { left: 27%; top: 3%; animation-delay: calc(.4s * var(--ritmo, 1)); width: 80px; height: 80px; margin: -40px 0 0 -40px; }
+.allin-f { left: 73%; top: 3%; animation-delay: calc(.85s * var(--ritmo, 1)); width: 80px; height: 80px; margin: -40px 0 0 -40px; }
+/* ventana del premio al empezar un Sit & Go: compacta, arriba en el centro del paño, no tapa tus cartas ni los botones */
+.premio-sitgo { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; width: min(300px, 86%);
+  padding: 12px 18px 10px; text-align: center; border-radius: 14px; border: 2px solid var(--gold-300);
+  background: radial-gradient(ellipse at 50% 0, rgba(243,210,122,.18), transparent 70%), linear-gradient(rgba(28,20,6,.96), rgba(12,9,4,.96));
+  box-shadow: 0 0 0 1px #4a3812, 0 0 26px rgba(243,210,122,.45), 0 12px 30px rgba(0,0,0,.6); animation: premio-sitgo 6s ease-out both; }
+.premio-sitgo strong { display: block; font-family: var(--serif); font-size: 19px; letter-spacing: .04em; color: var(--gold-bright); }
+.premio-sitgo dl { display: flex; justify-content: center; gap: 18px; margin: 8px 0 4px; }
+.premio-sitgo dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.premio-sitgo dd { margin: 2px 0 0; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.premio-sitgo-premio dd { color: var(--gold-bright); font-size: 17px; }
+.premio-sitgo p { margin: 2px 0; font-size: 13px; color: var(--text); }
+.premio-sitgo p.premio-sitgo-multiplo { font-family: var(--serif); font-weight: 700; color: var(--gold-300); }
+.premio-sitgo-cerrar { position: absolute; top: 2px; right: 4px; min-width: 32px; min-height: 32px; border: 0; background: none;
+  color: var(--text-2); font-size: 20px; line-height: 1; cursor: pointer; }
+.premio-sitgo-cerrar:hover, .premio-sitgo-cerrar:focus-visible { color: var(--gold-bright); }
+@keyframes premio-sitgo { 0% { opacity: 0; transform: translateX(-50%) scale(.85); } 8% { opacity: 1; transform: translateX(-50%) scale(1.03); }
+  13% { transform: translateX(-50%) scale(1); } 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .premio-sitgo { animation: none; } }
+@media (max-width: 640px) { .premio-sitgo-cerrar { min-width: 44px; min-height: 44px; } }
 @keyframes allin-rotulo {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
   12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
@@ -563,20 +591,27 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 
 /* ---------- rueda de premios: el giro dura 4,6 s y acaba en la casilla que decidió el servidor */
 .rueda-caja { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
-.rueda-marco { position: relative; width: min(300px, 80vw); aspect-ratio: 1; flex: none; }
-.rueda { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 6px var(--gold-600), 0 10px 30px rgba(0,0,0,.5);
+/* rueda medieval: la imagen es transparente y cuadrada, centrada en el eje; el aro ocupa el 83,5 % (la espada sobresale
+   y gira con ella, así que el cuadro deja sitio para su punta). Sin fondo ni recorte: nada de border-radius ni overflow. */
+.rueda-marco { position: relative; width: min(380px, 86vw); aspect-ratio: 1; flex: none;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.55)); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .18s var(--ease, ease), filter .25s; }
+/* lista para girar: la mano invita a tocar; al pasar se eleva un poco con brillo dorado y al pulsar se hunde */
+.rueda-marco.rueda-lista { cursor: pointer; }
+.rueda-marco.rueda-lista:hover { transform: scale(1.015); filter: drop-shadow(0 10px 18px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(243,210,122,.45)); }
+.rueda-marco.rueda-lista:active { transform: scale(.985); }
+.rueda { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform;
   transition: transform 4.6s cubic-bezier(.12,.72,.16,1); }
-.rueda svg { width: 100%; height: 100%; display: block; }
-.rueda .aro { fill: #0b1222; }
-.rueda .porcion { stroke: rgba(201,164,92,.7); stroke-width: .8; }
-.rueda .porcion.impar { fill: #0f5a3d; } .rueda .porcion.par { fill: #13213f; }
-.rueda .porcion.joya { fill: #c99a3a; }
-.rueda text.joya { fill: #1a1206; }
-.rueda text { fill: #f4ecdc; font: 700 11px var(--serif); }
-.rueda .eje { fill: var(--gold-500); stroke: var(--gold-bright); stroke-width: 2; }
-.rueda-puntero { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 1; width: 0; height: 0;
-  border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid var(--gold-bright);
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.rueda-img { width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
+.rueda-cifras { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.placa-premio rect { fill: rgba(20,12,6,.82); stroke: #c9a45c; stroke-width: .6; }
+.placa-premio text { fill: #f3d27a; font-family: var(--serif); font-weight: 700; letter-spacing: .2px; }
+.placa-premio.joya rect { fill: #8a6414; stroke: #fff0b8; }
+.placa-premio.joya text { fill: #fff8dc; }
+/* puntero fijo (no gira): punta dorada sobre el aro, en lo alto de la rueda (8,25 % = borde superior del aro) */
+.rueda-puntero { position: absolute; left: 50%; top: 8.25%; transform: translate(-50%, -78%); z-index: 2; width: 0; height: 0;
+  border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 24px solid var(--gold-bright);
+  filter: drop-shadow(0 0 1px #3a2408) drop-shadow(0 3px 3px rgba(0,0,0,.7)); }
 .rueda-lado { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .rueda-resultado { font-family: var(--serif); font-size: 20px; color: var(--gold-bright); min-height: 1.4em; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .rueda { transition: none; } }
@@ -615,6 +650,13 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .premio-grande, .premio-enorme { border-width: 3px; }
 .premio-millon { border-width: 3px; background: linear-gradient(180deg, rgba(58,40,8,.97), rgba(24,17,5,.97)); }
 .premio-millon .premio-titulo { font-size: clamp(32px, 6.5vw, 54px); letter-spacing: .08em; }
+.premio-jackpot { display: inline-block; margin: 0 auto 4px; padding: 3px 16px; border-radius: 999px; font: 800 clamp(16px, 3vw, 22px) var(--serif);
+  letter-spacing: .3em; color: #2a1a02; background: linear-gradient(#fff3b8, #e7b53c 55%, #a8771c); box-shadow: 0 0 18px rgba(255,214,102,.9);
+  animation: premio-brillo-jackpot .9s ease-in-out infinite alternate; }
+@keyframes premio-brillo-jackpot { to { box-shadow: 0 0 34px rgba(255,236,170,1), 0 0 6px #fff; } }
+/* la rueda brilla en oro con el JACKPOT */
+.rueda-marco.rueda-jackpot { filter: drop-shadow(0 0 14px rgba(255,214,102,.95)) drop-shadow(0 0 32px rgba(243,170,40,.7)); animation: rueda-oro 1s ease-in-out infinite alternate; }
+@keyframes rueda-oro { to { filter: drop-shadow(0 0 22px rgba(255,240,180,1)) drop-shadow(0 0 48px rgba(243,170,40,.85)); } }
 @keyframes premio-entra { from { opacity: 0; } to { opacity: 1; } }
 @keyframes premio-sale { to { opacity: 0; } }
 @keyframes premio-giro { to { transform: rotate(360deg); } }
@@ -626,7 +668,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .premio-fuego { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
 }
 @media (prefers-reduced-motion: reduce) {  /* sin movimiento: el mensaje aparece quieto, sin rayos ni fuegos */
-  .premio-capa, .premio-tarjeta, .premio-titulo { animation: none; }
+  .premio-capa, .premio-tarjeta, .premio-titulo, .premio-jackpot, .rueda-marco.rueda-jackpot { animation: none; }
   .premio-rayos, .premio-fuego { display: none; }
 }
 
@@ -642,8 +684,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .rueda-resultado { font-variant-numeric: tabular-nums; }
 .rueda-resultado.nuevo, .estado-premio.nuevo { animation: premio-aparece .6s var(--ease) both; }
 @keyframes premio-aparece { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
-.rueda .bombilla { fill: var(--gold-bright); opacity: .85; }
-.rueda .bombilla:nth-of-type(even) { fill: var(--gold-300); opacity: .55; }
 .movimientos .num, .paquete, .saldo { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 640px) {
@@ -668,6 +708,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .btn:active:not(:disabled) { transform: none; }
   .asiento.turno .placa { animation: none; }
   .rueda-girar-listo { animation: none; }
+  .rueda-marco { transition: none; } .rueda-marco.rueda-lista:hover, .rueda-marco.rueda-lista:active { transform: none; }
   .rueda-resultado.nuevo, .estado-premio.nuevo { animation: none; }
   .panel-accion { transition: none; }
 }
@@ -678,46 +719,38 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* al lado de su placa (--lado: -1 izquierda, 1 derecha), un poco por detrás */
 .pj { --fx: #ffd76a; position: absolute; width: var(--tam); height: var(--tam);
   left: calc(var(--px) + var(--lado) * (52px + var(--tam) * .4)); top: calc(var(--py) - 6px); margin: calc(var(--tam) / -2) 0 0 calc(var(--tam) / -2);
-  --idle: pj-respira 3.6s ease-in-out infinite; --gana: pj-gana 1.6s ease-out; --pierde: pj-pierde 1.4s ease-in-out;
+  --idle: pj-respira 3.6s ease-in-out infinite; --gana: pj-gana calc(1.6s * var(--ritmo, 1)) ease-out; --pierde: pj-pierde calc(1.4s * var(--ritmo, 1)) ease-in-out;
   rotate: var(--giro, 0deg); scale: var(--espejo, 1) 1; }  /* mirando a la mesa, nunca de espaldas */
 .pj-cuerpo { position: absolute; inset: 0; margin: auto; max-height: 100%; transform-origin: 50% 85%;
   filter: drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--idle); animation-delay: calc(var(--i) * -.73s); scale: 1; transition: scale .25s, opacity .25s; }
 .pj-cuerpo img { display: block; width: 100%; height: 100%; user-select: none; }
 .pj.turno .pj-cuerpo { scale: 1.07; animation: var(--idle), pj-turno 1.3s ease-in-out infinite alternate; }
 .pj.retirado .pj-cuerpo { opacity: .7; filter: grayscale(.6) brightness(.75) drop-shadow(0 6px 5px rgba(0,0,0,.65)); }
-.pj.gana .pj-cuerpo { filter: drop-shadow(0 0 8px var(--fx)) drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--gana), var(--idle) 1.7s; }
-.pj.pierde .pj-cuerpo { filter: grayscale(.35) drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--pierde), var(--idle) 1.5s; }
+.pj.gana .pj-cuerpo { filter: drop-shadow(0 0 8px var(--fx)) drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--gana), var(--idle) calc(1.7s * var(--ritmo, 1)); }
+.pj.pierde .pj-cuerpo { filter: grayscale(.35) drop-shadow(0 6px 5px rgba(0,0,0,.65)); animation: var(--pierde), var(--idle) calc(1.5s * var(--ritmo, 1)); }
 /* tu turno / el de otro: halo dorado bajo el personaje, que late despacio */
 .pj-aura { position: absolute; left: 50%; bottom: 0; width: 96%; height: 34%; translate: -50% 0; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255,214,110,.7), rgba(255,214,110,0)); opacity: 0; }
 .pj.turno .pj-aura { opacity: 1; animation: pj-aura 1.3s ease-in-out infinite alternate; }
 /* destello al ganar, del color de cada personaje */
 .pj-fx { position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(closest-side, var(--fx), transparent); opacity: 0; mix-blend-mode: screen; }
-.pj.gana .pj-fx { animation: pj-destello 1.8s ease-out; }
+.pj.gana .pj-fx { animation: pj-destello calc(1.8s * var(--ritmo, 1)) ease-out; }
 .pj-ojo { position: absolute; border-radius: 50%; transform: scaleY(0); transform-origin: 50% 0;
   animation: pj-parpadeo 5.2s infinite; animation-delay: calc(var(--i) * -1.3s); }
 .pj-brillo { position: absolute; width: 24%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; mix-blend-mode: screen;
   background: radial-gradient(closest-side, var(--brillo), transparent); animation: pj-pulso 2.4s ease-in-out infinite alternate; }
-/* el muslo de pavo del mercader: gira sobre su mano libre */
-.pj-pavo { position: absolute; left: 8%; top: 61%; width: 0; height: 0; rotate: -25deg; animation: pavo-come 8s ease-in-out infinite; }
-.pj-muslo { position: absolute; left: calc(var(--tam) * -.13); bottom: calc(var(--tam) * -.06); width: calc(var(--tam) * .26); height: calc(var(--tam) * .45);
-  background: url(personajes/pavo.svg) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
-.pj.pierde .pj-pavo { animation: pavo-golpe 1.5s cubic-bezier(.5,0,.3,1); }
-.pj-golpe { position: absolute; left: 50%; top: 0; width: 160%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, rgba(255,236,190,.95), rgba(255,200,120,.4) 55%, transparent); }
-.pj.pierde .pj-golpe { animation: pj-golpe .7s ease-out .55s backwards; }
 
 /* personalidad de cada uno */
-.pj[data-pj="bufon"] { --idle: bufon-idle 4.2s ease-in-out infinite; --gana: bufon-gana 1.5s cubic-bezier(.3,.7,.4,1); --pierde: bufon-pierde 1.6s ease-in-out; --fx: #ffd54a; }
-.pj[data-pj="reina"] { --idle: reina-idle 5s ease-in-out infinite; --gana: reina-gana 1.7s ease-out; --pierde: reina-pierde 1.6s ease-in-out; --fx: #ffe9a8; }
-.pj[data-pj="mercader"] { --idle: mercader-idle 3.2s ease-in-out infinite; --gana: mercader-gana 1.4s ease-out; --pierde: mercader-pierde 1.5s ease-in-out; --fx: #ffcf5c; }
-.pj[data-pj="mago"] { --idle: mago-idle 3.6s ease-in-out infinite; --gana: mago-gana 1.7s ease-in-out; --pierde: mago-pierde 1.5s ease-in-out; --fx: #8fb0ff; }
-.pj[data-pj="dragon"] { --idle: dragon-idle 2.6s ease-in-out infinite; --gana: dragon-gana 1.6s ease-in-out; --pierde: dragon-pierde 1.5s ease-in-out; --fx: #ff9a3c; }
-.pj[data-pj="caballero"] { --idle: pj-respira 4.2s ease-in-out infinite; --gana: caballero-gana 1.5s ease-out; --pierde: caballero-pierde 1.2s ease-in-out; --fx: #e8f0ff; }
-.pj[data-pj="verdugo"] { --idle: verdugo-idle 5s ease-in-out infinite; --gana: verdugo-gana 1.6s ease-in-out; --pierde: verdugo-pierde 1.5s ease-in-out; --fx: #ff5a3c; }
-.pj[data-pj="rey"] { --idle: rey-idle 5.4s ease-in-out infinite; --gana: rey-gana 1.7s ease-out; --pierde: rey-pierde 1.5s ease-in-out; --fx: #ffd76a; }
+.pj[data-pj="bufon"] { --idle: bufon-idle 4.2s ease-in-out infinite; --gana: bufon-gana calc(1.5s * var(--ritmo, 1)) cubic-bezier(.3,.7,.4,1); --pierde: bufon-pierde calc(1.6s * var(--ritmo, 1)) ease-in-out; --fx: #ffd54a; }
+.pj[data-pj="reina"] { --idle: reina-idle 5s ease-in-out infinite; --gana: reina-gana calc(1.7s * var(--ritmo, 1)) ease-out; --pierde: reina-pierde calc(1.6s * var(--ritmo, 1)) ease-in-out; --fx: #ffe9a8; }
+.pj[data-pj="mercader"] { --idle: mercader-idle 3.2s ease-in-out infinite; --gana: mercader-gana calc(1.4s * var(--ritmo, 1)) ease-out; --pierde: mercader-pierde calc(1.5s * var(--ritmo, 1)) ease-in-out; --fx: #ffcf5c; }
+.pj[data-pj="mago"] { --idle: mago-idle 3.6s ease-in-out infinite; --gana: mago-gana calc(1.7s * var(--ritmo, 1)) ease-in-out; --pierde: mago-pierde calc(1.5s * var(--ritmo, 1)) ease-in-out; --fx: #8fb0ff; }
+.pj[data-pj="dragon"] { --idle: dragon-idle 2.6s ease-in-out infinite; --gana: dragon-gana calc(1.6s * var(--ritmo, 1)) ease-in-out; --pierde: dragon-pierde calc(1.5s * var(--ritmo, 1)) ease-in-out; --fx: #ff9a3c; }
+.pj[data-pj="caballero"] { --idle: pj-respira 4.2s ease-in-out infinite; --gana: caballero-gana calc(1.5s * var(--ritmo, 1)) ease-out; --pierde: caballero-pierde calc(1.2s * var(--ritmo, 1)) ease-in-out; --fx: #e8f0ff; }
+.pj[data-pj="verdugo"] { --idle: verdugo-idle 5s ease-in-out infinite; --gana: verdugo-gana calc(1.6s * var(--ritmo, 1)) ease-in-out; --pierde: verdugo-pierde calc(1.5s * var(--ritmo, 1)) ease-in-out; --fx: #ff5a3c; }
+.pj[data-pj="rey"] { --idle: rey-idle 5.4s ease-in-out infinite; --gana: rey-gana calc(1.7s * var(--ritmo, 1)) ease-out; --pierde: rey-pierde calc(1.5s * var(--ritmo, 1)) ease-in-out; --fx: #ffd76a; }
 .pj[data-pj="wyrm"] img { mask-image: radial-gradient(ellipse 62% 60% at 45% 45%, #000 70%, transparent); }  /* la imagen viene cortada en recto abajo y a la derecha */
-.pj[data-pj="wyrm"] { --idle: wyrm-idle 3.2s ease-in-out infinite; --gana: wyrm-gana 1.5s ease-in-out; --pierde: wyrm-pierde 1.4s ease-in-out; --fx: #ff8a2c; }
+.pj[data-pj="wyrm"] { --idle: wyrm-idle 3.2s ease-in-out infinite; --gana: wyrm-gana calc(1.5s * var(--ritmo, 1)) ease-in-out; --pierde: wyrm-pierde calc(1.4s * var(--ritmo, 1)) ease-in-out; --fx: #ff8a2c; }
 
 @keyframes pj-respira { 0%, 100% { transform: none; } 50% { transform: scale(1.012, 1.025); } }
 @keyframes pj-turno { from { filter: drop-shadow(0 0 2px rgba(255,214,110,.4)) drop-shadow(0 6px 5px rgba(0,0,0,.65)); }
@@ -741,15 +774,12 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @keyframes reina-idle { 0%, 100% { transform: none; } 45% { transform: scale(1.012, 1.02); } 70% { transform: rotate(1deg); } }
 @keyframes reina-gana { 0%, 100% { transform: none; } 40% { transform: translateY(-7px) scale(1.1); } 70% { transform: translateY(-4px) scale(1.08) rotate(-2deg); } }
 @keyframes reina-pierde { 0%, 100% { transform: none; } 30% { transform: rotate(-6deg) scale(.96); } 60% { transform: rotate(4deg) scale(.97); } }
-/* mercader: respira hondo y mastica; gana dando botes, pierde golpeando la mesa con el muslo de pavo */
+/* mercader: respira hondo y mastica; gana dando botes, pierde dando un resoplido */
 @keyframes mercader-idle { 0%, 100% { transform: none; } 50% { transform: scale(1.03, 1.02); } }
 @keyframes mercader-gana { 0%, 100% { transform: none; } 20% { transform: translateY(-9px) scale(1.04); } 40% { transform: scale(1.07, .93); }
   60% { transform: translateY(-6px); } 80% { transform: scale(1.04, .96); } }
 @keyframes mercader-pierde { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-4deg); } 42% { transform: translateY(2px) rotate(3deg) scale(1.03, .96); }
   48% { transform: translate(1.5px, 2px) rotate(3deg); } 54% { transform: translate(-1.5px, 2px) rotate(2deg); } 72% { transform: rotate(-2deg) scale(.97); } }
-@keyframes pavo-come { 0%, 78%, 100% { rotate: -25deg; } 84%, 92% { rotate: 62deg; } 88% { rotate: 54deg; } }
-@keyframes pavo-golpe { 0%, 100% { rotate: -25deg; } 25% { rotate: var(--alza); } 40% { rotate: var(--hacia); scale: 1.08; }
-  47% { rotate: calc(var(--hacia) - 12deg); scale: 1; } 54% { rotate: var(--hacia); } 75% { rotate: var(--hacia); } }
 /* mago: flota; el báculo late. Gana elevándose, pierde encogido bajo el sombrero */
 @keyframes mago-idle { 0%, 100% { transform: none; } 50% { transform: translateY(-4px) rotate(1deg); } }
 @keyframes mago-gana { 0%, 100% { transform: none; } 35% { transform: translateY(-12px) rotate(-6deg) scale(1.08); } 65% { transform: translateY(-10px) rotate(6deg) scale(1.08); } }
@@ -778,30 +808,30 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* ---------- reacción grande (bote grande, mano fuerte o mucho perdido; lo decide el servidor): un gesto propio de cada
    personaje y un efecto que nace de su corona, hacha, báculo o boca (.pj-reac.g al ganar, .pj-reac.p al perder).
    Breve (≤ 2 s, cabe en la pausa entre manos) y por detrás de placas, cartas y fichas, como el personaje. */
-.pj.gana.grande .pj-cuerpo { animation: var(--gana-g, var(--gana)), var(--idle) 2.2s; }
-.pj.pierde.grande .pj-cuerpo { animation: var(--pierde-g, var(--pierde)), var(--idle) 2.2s; }
+.pj.gana.grande .pj-cuerpo { animation: var(--gana-g, var(--gana)), var(--idle) calc(2.2s * var(--ritmo, 1)); }
+.pj.pierde.grande .pj-cuerpo { animation: var(--pierde-g, var(--pierde)), var(--idle) calc(2.2s * var(--ritmo, 1)); }
 .pj-reac { position: absolute; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0; pointer-events: none; }
 /* destello: corona, hacha, yelmo, pluma o muslo que brillan un instante */
 .pj-reac.g { mix-blend-mode: screen;
   background: linear-gradient(transparent 47%, #fff 50%, transparent 53%), linear-gradient(90deg, transparent 47%, #fff 50%, transparent 53%),
     radial-gradient(closest-side, #fff, var(--fx) 35%, transparent 75%); }
-.pj.gana.grande .pj-reac.g { animation: fx-destello 1.5s ease-out .35s backwards; }
+.pj.gana.grande .pj-reac.g { animation: fx-destello calc(1.5s * var(--ritmo, 1)) ease-out calc(.35s * var(--ritmo, 1)) backwards; }
 /* humo o resoplido: el aliento que se escapa al perder */
 .pj-reac.p { width: 26%; background: radial-gradient(closest-side, rgba(205,205,215,.8), rgba(150,150,160,.35) 60%, transparent); }
-.pj.pierde.grande .pj-reac.p { animation: fx-humo 1.8s ease-out .3s backwards; }
+.pj.pierde.grande .pj-reac.p { animation: fx-humo calc(1.8s * var(--ritmo, 1)) ease-out calc(.3s * var(--ritmo, 1)) backwards; }
 /* el brillo propio (corona, báculo, brasas) se aviva al ganar y se apaga al perder */
-.pj.gana.grande .pj-brillo { animation: fx-aviva 1.8s ease-out; }
-.pj.pierde.grande .pj-brillo { animation: fx-apaga 2s ease-in-out; }
+.pj.gana.grande .pj-brillo { animation: fx-aviva calc(1.8s * var(--ritmo, 1)) ease-out; }
+.pj.pierde.grande .pj-brillo { animation: fx-apaga calc(2s * var(--ritmo, 1)) ease-in-out; }
 
 /* reina: alza el mentón con aplomo y un leve gesto; al perder, baja la barbilla y mira las fichas, contenida */
-.pj[data-pj="reina"] { --gana-g: reina-gana-g 1.9s ease-out; --pierde-g: reina-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="reina"] { --gana-g: reina-gana-g calc(1.9s * var(--ritmo, 1)) ease-out; --pierde-g: reina-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
 @keyframes reina-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.07); } 55% { transform: translateY(-5px) scale(1.07) rotate(-2.5deg); }
   70% { transform: translateY(-4px) scale(1.06) rotate(2deg); } }
 @keyframes reina-pierde-g { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(3px) scale(.97); } 45% { transform: translateY(3px) scale(.97) rotate(-2deg); } }
 /* verdugo (Riccardo): asiente y se carga el hacha al hombro, el filo destella; al perder entorna los ojos, baja el hacha
    y una sombra le pasa por encima */
-.pj[data-pj="verdugo"] { --gana-g: verdugo-gana-g 1.8s ease-in-out; --pierde-g: verdugo-pierde-g 1.9s ease-in-out; }
-.pj[data-pj="verdugo"].pierde.grande .pj-ojo { animation: ojo-entorna 1.9s ease-in-out; }
+.pj[data-pj="verdugo"] { --gana-g: verdugo-gana-g calc(1.8s * var(--ritmo, 1)) ease-in-out; --pierde-g: verdugo-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
+.pj[data-pj="verdugo"].pierde.grande .pj-ojo { animation: ojo-entorna calc(1.9s * var(--ritmo, 1)) ease-in-out; }
 @keyframes verdugo-gana-g { 0%, 100% { transform: none; } 20% { transform: scale(1.03, .97); } 35% { transform: scale(1.04); }
   60%, 80% { transform: translateY(-3px) rotate(-6deg) scale(1.05); } }
 @keyframes verdugo-pierde-g { 0%, 100% { transform: none; }
@@ -809,53 +839,52 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   70% { transform: translateY(2px) rotate(3deg) scale(.98); filter: brightness(.85) drop-shadow(0 6px 5px rgba(0,0,0,.65)); } }
 @keyframes ojo-entorna { 0%, 100% { transform: scaleY(0); } 20%, 75% { transform: scaleY(.55); } }
 /* caballero: se yergue y saluda, el yelmo destella; al perder agacha la cabeza y se da dos golpes en el peto */
-.pj[data-pj="caballero"] { --gana-g: caballero-gana-g 1.7s ease-out; --pierde-g: caballero-pierde-g 1.7s ease-in-out; }
+.pj[data-pj="caballero"] { --gana-g: caballero-gana-g calc(1.7s * var(--ritmo, 1)) ease-out; --pierde-g: caballero-pierde-g calc(1.7s * var(--ritmo, 1)) ease-in-out; }
 .pj[data-pj="caballero"] .pj-reac.p { width: 30%; background: radial-gradient(closest-side, transparent 48%, rgba(255,255,255,.9) 58%, transparent 72%); mix-blend-mode: screen; }
-.pj[data-pj="caballero"].pierde.grande .pj-reac.p { animation: fx-anillo .45s ease-out .45s 2 backwards; }
+.pj[data-pj="caballero"].pierde.grande .pj-reac.p { animation: fx-anillo calc(.45s * var(--ritmo, 1)) ease-out calc(.45s * var(--ritmo, 1)) 2 backwards; }
 @keyframes caballero-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) scale(1.06, 1.1); } 50% { transform: translateY(-4px) scale(1.06, 1.1) rotate(-4deg); }
   60%, 80% { transform: translateY(-4px) scale(1.06, 1.1); } }
 @keyframes caballero-pierde-g { 0%, 100% { transform: none; } 20%, 85% { transform: translateY(3px) scale(.96); }
   30%, 55% { transform: translateY(4px) scale(.955, .95); } 42%, 68% { transform: translateY(3px) scale(.96); } }
 /* bufón (James): lanza una ficha que da una vuelta en el aire y hace una reverencia; al perder, mueca y encogimiento
    de hombros, con un suspiro */
-.pj[data-pj="bufon"] { --gana-g: bufon-gana-g 1.9s ease-in-out; --pierde-g: bufon-pierde-g 1.8s ease-in-out; }
+.pj[data-pj="bufon"] { --gana-g: bufon-gana-g calc(1.9s * var(--ritmo, 1)) ease-in-out; --pierde-g: bufon-pierde-g calc(1.8s * var(--ritmo, 1)) ease-in-out; }
 .pj[data-pj="bufon"] .pj-reac.g { width: 15%; mix-blend-mode: normal; box-shadow: 0 1px 2px rgba(0,0,0,.6);
   background: radial-gradient(circle, #ffe08a 0 38%, #8a6a2a 40% 45%, #f3d27a 47% 62%, #fff4c4 64% 70%, #b8892e 72%); }
-.pj[data-pj="bufon"].gana.grande .pj-reac.g { animation: fx-ficha 1.1s ease-in-out .1s backwards; }
+.pj[data-pj="bufon"].gana.grande .pj-reac.g { animation: fx-ficha calc(1.1s * var(--ritmo, 1)) ease-in-out calc(.1s * var(--ritmo, 1)) backwards; }
 @keyframes bufon-gana-g { 0%, 100% { transform: none; } 15%, 55% { transform: rotate(-3deg) translateY(-2px); }
   70% { transform: translateY(3px) scale(1.02, .9); } 82% { transform: translateY(2px) scale(1.01, .93); } }
 @keyframes bufon-pierde-g { 0%, 100% { transform: none; } 20% { transform: scale(1.04, .94) rotate(-6deg); } 40% { transform: scale(.98, 1.05) rotate(5deg); }
   60% { transform: scale(1.04, .94) rotate(-4deg); } 80% { transform: translateY(2px) scale(.97); } }
 /* mosquetero (Jon): se quita el sombrero con estilo y la pluma destella; al perder se toca el ala, resopla y mira el bote */
-.pj[data-pj="mercader"] { --gana-g: mercader-gana-g 1.7s ease-out; --pierde-g: mercader-pierde-g 1.9s ease-in-out; }
-.pj[data-pj="mercader"].pierde.grande .pj-pavo, .pj[data-pj="mercader"].pierde.grande .pj-golpe { animation: none; }  /* aquí no golpea con el pavo */
+.pj[data-pj="mercader"] { --gana-g: mercader-gana-g calc(1.7s * var(--ritmo, 1)) ease-out; --pierde-g: mercader-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
 @keyframes mercader-gana-g { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-8deg) scale(1.04); } 45% { transform: translateY(-3px) rotate(6deg) scale(1.05); }
   65% { transform: translateY(2px) scale(1.02, .94); } }
 @keyframes mercader-pierde-g { 0%, 100% { transform: none; } 25% { transform: rotate(-4deg) scale(1.03); } 45% { transform: scale(1.04, 1.03); }
   70%, 88% { transform: translateY(3px) scale(.96); } }
 /* mago: alza el báculo y un remolino de chispas lo rodea; al perder el báculo se apaga, se encoge y sale un hilo de humo */
-.pj[data-pj="mago"] { --gana-g: mago-gana-g 1.9s ease-in-out; --pierde-g: mago-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="mago"] { --gana-g: mago-gana-g calc(1.9s * var(--ritmo, 1)) ease-in-out; --pierde-g: mago-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
 .pj[data-pj="mago"] .pj-reac.g { width: 46%; background: repeating-conic-gradient(#e6eeff 0 7deg, transparent 7deg 30deg);
   mask: radial-gradient(closest-side, transparent 52%, #000 58% 76%, transparent 82%); }
-.pj[data-pj="mago"].gana.grande .pj-reac.g { animation: fx-remolino 1.6s ease-out .25s backwards; }
+.pj[data-pj="mago"].gana.grande .pj-reac.g { animation: fx-remolino calc(1.6s * var(--ritmo, 1)) ease-out calc(.25s * var(--ritmo, 1)) backwards; }
 @keyframes mago-gana-g { 0%, 100% { transform: none; } 30%, 70% { transform: translateY(-7px) rotate(-5deg) scale(1.06); } }
 @keyframes mago-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: translateY(4px) scale(.93); } }
 /* rey (Joseph): sonrisa satisfecha y saludo real, la corona destella; al perder suspira, baja la mirada y la corona se apaga */
-.pj[data-pj="rey"] { --gana-g: rey-gana-g 1.9s ease-out; --pierde-g: rey-pierde-g 2s ease-in-out; }
+.pj[data-pj="rey"] { --gana-g: rey-gana-g calc(1.9s * var(--ritmo, 1)) ease-out; --pierde-g: rey-pierde-g calc(2s * var(--ritmo, 1)) ease-in-out; }
 @keyframes rey-gana-g { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) scale(1.08); } 50% { transform: translateY(-4px) scale(1.08) rotate(-2deg); }
   70% { transform: translateY(-3px) scale(1.07) rotate(1.5deg); } }
 @keyframes rey-pierde-g { 0%, 100% { transform: none; } 25% { transform: scale(1.03, 1.04); } 55%, 85% { transform: translateY(3px) scale(.96) rotate(2deg); } }
 /* dragones: SOLO en una victoria grande escupen una llamarada corta y barren con la cola; al perder se les apagan las
    brasas, resoplan humo y encogen la cola */
-.pj[data-pj="dragon"] { --gana-g: dragon-gana-g 1.8s ease-in-out; --pierde-g: dragon-pierde-g 1.9s ease-in-out; }
-.pj[data-pj="wyrm"] { --gana-g: wyrm-gana-g 1.8s ease-in-out; --pierde-g: wyrm-pierde-g 1.9s ease-in-out; }
+.pj[data-pj="dragon"] { --gana-g: dragon-gana-g calc(1.8s * var(--ritmo, 1)) ease-in-out; --pierde-g: dragon-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
+.pj[data-pj="wyrm"] { --gana-g: wyrm-gana-g calc(1.8s * var(--ritmo, 1)) ease-in-out; --pierde-g: wyrm-pierde-g calc(1.9s * var(--ritmo, 1)) ease-in-out; }
 .pj[data-pj="dragon"] .pj-reac.g, .pj[data-pj="wyrm"] .pj-reac.g { aspect-ratio: auto; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
   background: radial-gradient(ellipse 50% 60% at 50% 100%, #fff7d0, #ffc14d 30%, #ff6a1f 60%, transparent 76%); }
 .pj[data-pj="dragon"] .pj-reac.g { width: 30%; height: 46%; translate: -50% -100%; transform-origin: 50% 100%; }
 .pj[data-pj="wyrm"] .pj-reac.g { width: 46%; height: 30%; translate: 0 -50%; transform-origin: 0 50%; border-radius: 30% 70% 70% 30% / 45% 50% 50% 45%;
   background: radial-gradient(ellipse 60% 50% at 0 50%, #fff7d0, #ffc14d 30%, #ff6a1f 60%, transparent 76%); }
-.pj[data-pj="dragon"].gana.grande .pj-reac.g { animation: fx-fuego 1.3s ease-out .3s backwards; }
-.pj[data-pj="wyrm"].gana.grande .pj-reac.g { animation: fx-fuego-lado 1.3s ease-out .3s backwards; }
+.pj[data-pj="dragon"].gana.grande .pj-reac.g { animation: fx-fuego calc(1.3s * var(--ritmo, 1)) ease-out calc(.3s * var(--ritmo, 1)) backwards; }
+.pj[data-pj="wyrm"].gana.grande .pj-reac.g { animation: fx-fuego-lado calc(1.3s * var(--ritmo, 1)) ease-out calc(.3s * var(--ritmo, 1)) backwards; }
 @keyframes dragon-gana-g { 0%, 100% { transform: none; } 15% { transform: scale(1.1, .96); } 40% { transform: scale(1.08) rotate(-7deg); }
   60% { transform: scale(1.08) rotate(7deg); } 80% { transform: scale(1.04) rotate(-2deg); } }
 @keyframes dragon-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: translateY(3px) scale(.92, .88) rotate(-2deg); } }
@@ -864,9 +893,9 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @keyframes wyrm-pierde-g { 0%, 100% { transform: none; } 35%, 80% { transform: rotate(5deg) translateY(3px) scale(.93); } }
 /* tabernero (retrato con el muslo de pavo): alza el muslo como en un brindis y le brillan los ojos; al perder da un
    golpe cómico con él en la mesa y vuelve a acomodarse */
-.pj[data-pj="tabernero"] { --gana-g: tabernero-gana-g 1.8s ease-out; --pierde-g: tabernero-pierde-g 1.7s cubic-bezier(.5,0,.3,1); --fx: #ffd27a; }
+.pj[data-pj="tabernero"] { --gana-g: tabernero-gana-g calc(1.8s * var(--ritmo, 1)) ease-out; --pierde-g: tabernero-pierde-g calc(1.7s * var(--ritmo, 1)) cubic-bezier(.5,0,.3,1); --fx: #ffd27a; }
 .pj[data-pj="tabernero"] .pj-reac.p { width: 60%; mix-blend-mode: screen; background: radial-gradient(closest-side, rgba(255,236,190,.95), rgba(255,200,120,.4) 55%, transparent); }
-.pj[data-pj="tabernero"].pierde.grande .pj-reac.p { animation: pj-golpe .6s ease-out .5s backwards; }
+.pj[data-pj="tabernero"].pierde.grande .pj-reac.p { animation: pj-golpe calc(.6s * var(--ritmo, 1)) ease-out calc(.5s * var(--ritmo, 1)) backwards; }
 @keyframes tabernero-gana-g { 0%, 100% { transform: none; } 30%, 70% { transform: translateY(-7px) scale(1.06);
   filter: brightness(1.18) drop-shadow(0 0 8px var(--fx)) drop-shadow(0 6px 5px rgba(0,0,0,.65)); } }
 @keyframes tabernero-pierde-g { 0%, 100% { transform: none; } 25% { transform: translateY(-4px) rotate(-3deg); } 34% { transform: translateY(4px) scale(1.03, .95); }
@@ -888,7 +917,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 @media (max-width: 640px) { #personajes { --tam: 64px; } }
 @media (prefers-reduced-motion: reduce) {  /* sin movimiento: personajes quietos; el turno y el resultado se ven por el halo y el color */
   .pj-cuerpo, .pj.turno .pj-cuerpo, .pj.gana .pj-cuerpo, .pj.pierde .pj-cuerpo, .pj.turno .pj-aura, .pj.gana .pj-fx,
-  .pj-ojo, .pj-brillo, .pj-pavo, .pj.pierde .pj-pavo, .pj.pierde .pj-golpe { animation: none; }
+  .pj-ojo, .pj-brillo { animation: none; }
   /* reacción grande sin movimiento: nada se mueve; queda el halo del resultado */
   .pj.gana.grande .pj-cuerpo, .pj.pierde.grande .pj-cuerpo, .pj.gana.grande .pj-reac.g, .pj.pierde.grande .pj-reac.p,
   .pj.gana.grande .pj-brillo, .pj.pierde.grande .pj-brillo, .pj[data-pj="verdugo"].pierde.grande .pj-ojo,
@@ -918,6 +947,14 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 
 /* ---------- crupier: recoge las cartas retiradas y acepta propinas */
 .recogida { position: absolute; inset: 0; pointer-events: none; }
+/* al levantarte: la mesa se desvanece y encoge un poco antes de volver al lobby (SALIDA_MS en sala.js) */
+#view-mesa.saliendo { opacity: 0; transform: scale(.985); transition: opacity .45s ease, transform .45s ease; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #view-mesa.saliendo { transition: none; } }
+/* fichas de camino al bote o hacia quien cobra (las mueve lanzarFichas en sala.js con la Web Animations API) */
+.ficha-vuelo { position: absolute; padding: 2px 7px 2px 19px; border-radius: 99px; background: rgba(0,0,0,.5); color: var(--ivory);
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
+.ficha-vuelo::before { content: ""; position: absolute; left: 3px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 50%;
+  background: radial-gradient(circle, var(--gold-300) 30%, var(--gold-600) 32% 60%, var(--gold-300) 62%); box-shadow: 0 1px 3px rgba(0,0,0,.6); }
 /* crupier: sentado en su silla enfrente de ti, tras el borde de la mesa; su placa y la propina, justo delante, en el paño */
 .crupier-figura { position: absolute; left: var(--crx, 50%); top: var(--cry, 6%); width: 96px; height: auto; translate: -50% -60%;
   z-index: 1; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.55)); }
@@ -942,8 +979,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .bot-esquina-txt { font-size: 10px; font-weight: 400; letter-spacing: .04em; color: var(--text-3); }
 
 /* ---------- intro de arranque: vídeo de la marca a pantalla completa; barra y avisos en la franja vacía de abajo */
-.intro { position: fixed; inset: 0; z-index: 1000; background: #1a1512 url(intro/reyes_poker_intro.webp) center / cover no-repeat;
+/* el fondo es el color del primer fotograma (sin póster: el logo no aparece antes de la animación);
+   la imagen del logo solo se ve si el vídeo no se reproduce (error o «reducir movimiento») */
+.intro { position: fixed; inset: 0; z-index: 1000; background: #09090a center / cover no-repeat;
   transition: opacity .35s var(--ease); }
+.intro.sin-video { background-image: url(intro/iron_crown_poker_intro.webp); }
 .intro.fuera { opacity: 0; pointer-events: none; }
 .intro video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .intro.sin-video video { visibility: hidden; }
@@ -955,7 +995,27 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .intro-barra span { display: block; height: 100%; width: var(--progreso, 0%); background: var(--gold-500); transition: width .2s linear; }
 .intro-aviso { margin: 0; font-size: 11px; font-weight: 700; line-height: 1.5; text-align: center; color: var(--ivory);
   text-shadow: 0 1px 3px rgba(0,0,0,.9); }
-@media (prefers-reduced-motion: reduce) { .intro { transition: none; } }
+/* «Entrar»: joya de granate oscuro con doble filete de oro, línea grabada por dentro (sombras interiores) y dos rombos;
+   late despacio: crece un 4 % y su halo dorado se aviva, 2,6 s por latido */
+.intro-entrar { position: relative; min-width: 210px; min-height: 46px; padding: 11px 44px; border-radius: 8px;
+  font-family: var(--serif); font-size: 17px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--gold-300); text-shadow: 0 1px 0 rgba(0,0,0,.85), 0 0 10px rgba(245,215,122,.25);
+  background: radial-gradient(120% 140% at 50% 0%, #7a1d24 0%, #4a0f16 45%, #24060b 100%);
+  border: 2px solid var(--gold-500);
+  box-shadow: 0 0 0 1px #3a2a12, 0 0 0 3px var(--gold-600), inset 0 0 0 3px rgba(36,6,11,.9), inset 0 0 0 4px rgba(232,211,163,.38),
+    inset 0 1px 6px rgba(255,214,150,.25), inset 0 -10px 18px rgba(0,0,0,.45), 0 6px 20px rgba(0,0,0,.65), 0 0 18px rgba(245,215,122,.18);
+  animation: entrar-late 2.6s ease-in-out infinite; }
+.intro-entrar::before, .intro-entrar::after { content: "\25C6"; position: absolute; top: 50%; translate: 0 -50%;
+  font-size: 9px; letter-spacing: 0; color: var(--gold-500); pointer-events: none; }
+.intro-entrar::before { left: 15px; }
+.intro-entrar::after { right: 15px; }
+.intro-entrar:hover { filter: brightness(1.12); }
+.intro-entrar:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; }
+@keyframes entrar-late { 0%, 100% { scale: 1; box-shadow: 0 0 0 1px #3a2a12, 0 0 0 3px var(--gold-600), inset 0 0 0 3px rgba(36,6,11,.9), inset 0 0 0 4px rgba(232,211,163,.38),
+    inset 0 1px 6px rgba(255,214,150,.25), inset 0 -10px 18px rgba(0,0,0,.45), 0 6px 20px rgba(0,0,0,.65), 0 0 18px rgba(245,215,122,.18); }
+  50% { scale: 1.04; box-shadow: 0 0 0 1px #3a2a12, 0 0 0 3px var(--gold-600), inset 0 0 0 3px rgba(36,6,11,.9), inset 0 0 0 4px rgba(232,211,163,.38),
+    inset 0 1px 6px rgba(255,214,150,.25), inset 0 -10px 18px rgba(0,0,0,.45), 0 6px 20px rgba(0,0,0,.65), 0 0 32px rgba(245,215,122,.45); } }
+@media (prefers-reduced-motion: reduce) { .intro { transition: none; } .intro-entrar { animation: none; } }
 
 /* enlace que abre un diálogo: botón (es una acción, no una página) con aspecto de enlace */
 .enlace { font: inherit; color: var(--gold-300); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -989,9 +1049,36 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* barra superior del lobby: marca grande en oro, saldo y nombre en cápsulas, Tienda y Salir en rojo */
 #view-lobby .topbar { background: linear-gradient(#17141b, rgba(14,12,16,.94)); border-bottom-color: rgba(201,164,92,.35); }
 #view-lobby .emblema { width: 52px; height: 52px; }
-#view-lobby .marca span { font-size: clamp(20px, 2.4vw, 32px); font-weight: 700; letter-spacing: .04em; color: transparent;
-  background: linear-gradient(#fff1c4, #e3b552 55%, #a8742a); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 0 #3b2206); }
-#view-lobby .marca strong { color: inherit; font-size: inherit; }
+/* rótulo «TEXAS HOLD’EM» en la barra, como un letrero de casino: letra de cartel, metal con brillo, halo de neón de su color
+   y un destello que la recorre de vez en cuando. Centrado si cabe; si no, entre la marca y los botones, y más pequeño (tamaño según su hueco) */
+#view-lobby .topbar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 360px) minmax(max-content, 1fr); }
+#view-lobby .topbar-der { justify-self: end; }
+.titulo-juego { container-type: inline-size; margin: 0; text-align: center; white-space: nowrap; line-height: 1;
+  font-family: Impact, Haettenschweiler, "Franklin Gothic Heavy", "Arial Narrow Bold", sans-serif; font-weight: 400; letter-spacing: .045em; }
+.titulo-juego span { display: inline-block; font-size: min(42px, 13.2cqi); color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.9) 50%, transparent 58%), var(--metal);
+  background-size: 300% 100%, 100% 100%; background-position: 130% 0, 0 0; background-repeat: no-repeat;
+  -webkit-text-stroke: .6px rgba(255,255,255,.35);
+  filter: drop-shadow(0 2px 0 #050505) drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 9px var(--neon)) drop-shadow(0 0 18px var(--halo));
+  animation: letrero-destello 5.5s ease-in-out infinite; }
+.tj-texas { --metal: linear-gradient(#e3edff, #78acff 30%, #2a6af0 55%, #1440b8 78%, #5f95ff); --neon: rgba(70,140,255,.95); --halo: rgba(40,100,255,.55);
+  margin-right: .24em; }  /* el espacio entre palabras va a la letra pequeña del párrafo */
+.tj-hold { --metal: linear-gradient(#ffffff, #f3f5fa 40%, #c4cad6 56%, #eef1f6 80%, #ffffff); --neon: rgba(255,255,255,.85); --halo: rgba(200,220,255,.4);
+  animation-delay: .3s; }
+.tj-em { --metal: linear-gradient(#ffe0e0, #ff6a6a 30%, #e0182b 55%, #a80c1a 78%, #ff5a5a); --neon: rgba(255,60,70,.95); --halo: rgba(255,30,50,.55);
+  animation-delay: .55s; }
+@keyframes letrero-destello { 0%, 62% { background-position: 130% 0, 0 0; } 82%, 100% { background-position: -30% 0, 0 0; } }
+@container (max-width: 190px) { .titulo-juego span { display: none; } }  /* sin hueco suficiente: mejor nada que ilegible */
+@media (max-width: 980px) {  /* barra estrecha: sin rótulo y la barra de siempre (flex), para no desbordar */
+  #view-lobby .topbar { display: flex; } .titulo-juego { display: none; } }
+@media (prefers-reduced-motion: reduce) { .titulo-juego span { animation: none; } }
+/* nombre en letra gótica (UnifrakturMaguntia, OFL: sala/fuentes/OFL.txt); en minúsculas porque las mayúsculas góticas seguidas no se leen */
+@font-face { font-family: "Unifraktur"; src: url(fuentes/UnifrakturMaguntia-Book.ttf) format("truetype"); font-display: swap; }
+#view-lobby .marca-gotica { font-family: "Unifraktur", var(--serif); font-weight: 400; font-size: clamp(22px, 2.5vw, 34px); letter-spacing: .02em;
+  white-space: nowrap; line-height: 1; padding-bottom: .08em; color: transparent; background: linear-gradient(#e6cc8e, #b88a3c 55%, #7a531c);
+  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 1px 0 #2a1604) drop-shadow(0 0 1px #2a1604) drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+/* «Iron» en acero forjado, las mismas letras que el logo (herramientas/intro/hierro.py) */
+#view-lobby .marca-iron { height: 1.05em; width: auto; vertical-align: -.16em; }
 #view-lobby .saldo, #view-lobby .usuario { padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(201,164,92,.35); background: rgba(0,0,0,.4); }
 #view-lobby .saldo { font-size: 18px; color: #fff3d6; }
 #view-lobby .saldo::before { width: 22px; height: 22px; vertical-align: -5px; }
@@ -1129,6 +1216,21 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .placa .placa-av svg, .placa .placa-av .av { position: static; transform: none; }
 .nivel-tag { font-size: 9px; line-height: 1; font-weight: 700; color: var(--gold-300); white-space: nowrap; letter-spacing: .02em; }
 .nivel-tag.bot { color: var(--text-3); font-weight: 600; }
+/* rango del jugador (profile.rank_of): color de su placa y título junto al «Nv», en la línea bajo las fichas.
+   Paje oro (1-9), Escudero azul (10-39), Caballero verde (40-69), Conde rojo (70-99), Lord blanco brillante (100+) */
+.rango-paje { --rango: #f3d27a; --rango-borde: #d4a640; --rango-fondo: linear-gradient(rgba(64,47,12,.94), rgba(24,17,5,.94)); }
+.rango-escudero { --rango: #a9c8ff; --rango-borde: #4f86e8; --rango-fondo: linear-gradient(rgba(18,40,92,.94), rgba(7,15,40,.94)); }
+.rango-caballero { --rango: #95e6ad; --rango-borde: #3fae62; --rango-fondo: linear-gradient(rgba(14,62,32,.94), rgba(5,26,13,.94)); }
+.rango-conde { --rango: #ffa3a8; --rango-borde: #d2404a; --rango-fondo: linear-gradient(rgba(84,14,22,.94), rgba(34,5,9,.94)); }
+.rango-lord { --rango: #ffffff; --rango-borde: #f4f6ff; --rango-fondo: linear-gradient(rgba(74,80,98,.94), rgba(26,28,38,.94)); }
+.asiento .placa[class*="rango-"] { background: var(--rango-fondo); border-color: var(--rango-borde); }
+.rango { font-size: 9px; line-height: 1.2; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--rango); }
+.perfil-nivel-n .rango { font-size: 14px; margin-left: 8px; vertical-align: 3px; }
+/* Lord: un faro suave que se enciende y se apaga (por encima del brillo de turno, sin tocarlo) */
+.placa.rango-lord::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.9), 0 0 16px 3px rgba(255,255,255,.55); opacity: .25; animation: faro-lord 3.2s ease-in-out infinite; }
+@keyframes faro-lord { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .placa.rango-lord::after { animation: none; opacity: .6; } }
 
 /* ---------------------------------------------------------------- perfil */
 .perfil-btn { display: inline-flex; align-items: center; gap: 6px; }
@@ -1142,6 +1244,8 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .perfil-nombre label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
 .perfil-fila { display: flex; gap: 8px; flex-wrap: wrap; }
 .perfil-fila input { flex: 1 1 180px; min-width: 0; }
+/* botón de desarrollo: granate, distinto de Guardar */
+.perfil-dev { color: #f4ecdc; background: linear-gradient(#7a1f2b, #4a0f18); border: 1px dashed var(--gold-500); }
 .perfil-nivel { margin-top: 14px; }
 .perfil-nivel-n { font-size: 22px; font-weight: 700; color: var(--gold-300); }
 .perfil-barra { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(201,164,92,.35); overflow: hidden; margin-top: 6px; }
@@ -1204,6 +1308,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .regalo-enviar { font: inherit; font-size: 11.5px; font-weight: 600; color: #1a1408; background: var(--gold-600); border: 0;
   border-radius: 99px; padding: 2px 12px; min-height: 26px; cursor: pointer; }
 .regalo-enviar:disabled { opacity: .45; cursor: default; }
+.regalo-precio { font-size: 10.5px; font-weight: 700; color: var(--gold-300); }
 .regalos-destino:focus-visible, .regalos-tab:focus-visible, .regalo-enviar:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 .regalos-aviso { margin: 4px 0 0; font-size: 11.5px; color: var(--gold-300); }
 .regalos .nota { font-size: 10.5px; margin: 5px 0 0; }
@@ -1285,4 +1390,412 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .regalo .regalo-dice { animation: none; opacity: 1; }
   .regalo-egg .regalo-fx::after, .regalo-tomato .regalo-fx::after { display: none; }
   .regalo-muestra { animation: none; }
+  .regalo-fijo.llega, .regalo-adios { animation: none; }
+  .regalo-adios { display: none; }
+}
+
+/* regalo fijo: se queda a la izquierda del avatar (fuera de la placa: no tapa cartas, nombre ni fichas) durante
+   3 manos; los puntos son las manos que le quedan. Al llegar aparece cuando termina el viaje; al irse, regalo-adios. */
+.regalo-fijo { position: absolute; left: -15px; top: 50%; translate: -50% -50%; z-index: 3; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 25px; line-height: 1;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)); }
+.regalo-fijo-icono svg { display: block; }
+.regalo-manos { display: flex; gap: 2px; }
+.regalo-manos i { width: 5px; height: 5px; border-radius: 50%; background: rgba(244,236,220,.25); border: 1px solid rgba(26,20,8,.8); }
+.regalo-manos i.on { background: var(--gold-300); }
+.regalo-fijo.llega { animation: rg-fijo-llega .45s .7s cubic-bezier(.3,1.6,.5,1) both; }
+.regalo-adios { position: absolute; translate: -50% -50%; font-size: 25px; line-height: 1; animation: rg-adios .55s ease-in both; }
+@keyframes rg-fijo-llega { from { transform: scale(0) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rg-adios { 0% { transform: scale(1); opacity: 1; } 35% { transform: scale(1.3); } 100% { transform: scale(0) rotate(40deg); opacity: 0; } }
+@media (max-width: 640px) { .regalo-fijo { font-size: 19px; left: -11px; } }
+
+/* ficha del jugador que tocaste en la mesa: sus datos y, dentro, «Enviar regalo» (el catálogo solo se abre desde ahí) */
+.ficha-jugador { position: absolute; z-index: 32; width: 230px; translate: -50% calc(-100% - 30px); padding: 12px 12px 10px;
+  background: linear-gradient(180deg, rgba(24,32,58,.98), rgba(10,15,30,.98)); border: 1px solid var(--gold-600); border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.6); color: var(--text); animation: rg-fijo-llega .18s ease-out both; }
+.ficha-jugador.abajo { translate: -50% 34px; }
+.fj-cerrar { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; cursor: pointer;
+  font: inherit; font-size: 13px; color: var(--text-2); background: transparent; }
+.fj-cerrar:hover { color: var(--text); background: rgba(255,255,255,.08); }
+.fj-cerrar:focus-visible, .fj-regalar:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+.fj-cabeza { display: flex; align-items: center; gap: 10px; padding-right: 22px; }
+.fj-av { position: relative; flex: none; width: 40px; height: 40px; }
+.fj-av svg, .fj-av .av { width: 40px; height: 40px; }
+.fj-nombre { font-weight: 700; font-size: 14px; color: var(--gold-300); overflow-wrap: anywhere; }
+.fj-datos { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+.fj-regalo { margin: 8px 0 0; font-size: 11.5px; color: var(--text-2); }
+.fj-regalar { width: 100%; margin-top: 10px; min-height: 36px; }
+@media (pointer: coarse) { .fj-regalar, .fj-cerrar { min-height: 44px; min-width: 44px; } }
+
+/* confirmar el regalo antes de enviarlo */
+.regalos-confirma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding: 8px 10px;
+  border: 1px solid var(--gold-600); border-radius: 10px; background: rgba(201,164,92,.08); font-size: 12.5px; }
+.regalos-confirma > span { flex: 1 1 180px; }
+
+/* aviso dentro del juego (sustituye a alert()): arriba al centro, se va solo */
+.aviso-juego { position: fixed; z-index: 1000; top: 14px; left: 50%; translate: -50% 0; max-width: min(92vw, 520px);
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; font-size: 14px; line-height: 1.35;
+  color: var(--text); background: linear-gradient(180deg, rgba(24,32,58,.98), rgba(10,15,30,.98)); border: 1px solid #c0392b;
+  box-shadow: 0 10px 26px rgba(0,0,0,.55); animation: aviso-baja .25s ease-out both; }
+.aviso-juego.ok { border-color: var(--gold-600); }
+.aj-icono { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 800; font-size: 13px;
+  color: #fff; background: #c0392b; }
+.aviso-juego.ok .aj-icono { color: #1a1408; background: var(--gold-300); }
+@keyframes aviso-baja { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ficha-jugador, .aviso-juego { animation: none; } }
+
+/* música del lobby: columna pequeña bajo «Salir» (nota = solo la música; altavoz = todo el sonido del juego; barra = volumen de la música) */
+.panel-musica { position: absolute; z-index: 4; margin-top: 10px; right: 16px;  /* sin top: justo bajo la barra, y se va con el scroll */
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 6px; border-radius: 24px; background: rgba(14,12,16,.8); border: 1px solid rgba(201,164,92,.35); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.pm-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(201,164,92,.5); background: #1d1a22; color: #e9c877; transition: background .15s, color .15s; }
+.pm-btn:hover { background: #2a2530; }
+.pm-btn:focus-visible, #musica-volumen:focus-visible { outline: 2px solid #e9c877; outline-offset: 2px; }
+.pm-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pm-btn .tachado { position: absolute; left: 50%; top: 50%; translate: -50% -50%; stroke: #ff6b6b; stroke-width: 2.4; }
+.pm-btn[aria-pressed="true"] { color: #8d8576; }
+.pm-btn[aria-pressed="true"] .ondas { display: none; }
+#musica-volumen { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 84px; margin: 2px 0; accent-color: #e3b552; cursor: pointer; }
+@media (pointer: coarse) { .pm-btn { width: 44px; height: 44px; } #musica-volumen { width: 32px; height: 100px; } }
+/* sin hueco libre a la derecha (la antorcha y el lobby ocupan el margen por debajo de 1480 px, con barra de scroll): fila bajo «Salir» y el lobby baja un poco, para no tapar nada */
+@media (max-width: 1479px) {
+  .panel-musica { flex-direction: row; right: 12px; margin-top: 8px; padding: 5px 10px; }
+  #musica-volumen { writing-mode: horizontal-tb; direction: ltr; width: 96px; height: 24px; margin: 0 2px; }
+  #view-lobby .lobby { padding-top: 76px; } .lobby-deco .antorcha { top: 204px; } }  /* las antorchas bajan lo mismo que el lobby */
+
+/* ---------------------------------------------------------------- Cash: seis tarjetas sobre el arte de la sala (cash/*.webp)
+   En escritorio el fondo es la ilustración completa y cada tarjeta se coloca encima, en su sitio (% de 1672×941);
+   en pantallas estrechas las tarjetas pasan a una rejilla bajo la cabecera. Los textos se escriben encima del arte limpio. */
+.modal-mesas[data-cat="cash"] { width: min(96vw, 1500px, calc(94vh * 1672 / 941)); max-height: 96vh; padding: 0; overflow: auto;
+  background: #0b0d18; }
+.modal-mesas[data-cat="cash"] .modal-mesas-cabecera { position: absolute; top: 10px; right: 12px; z-index: 6; margin: 0; padding: 0; border: 0; }
+.modal-mesas[data-cat="cash"] .modal-mesas-cabecera > div,
+.modal-mesas[data-cat="cash"] .filtros, .modal-mesas[data-cat="cash"] .categoria-desc { display: none; }
+.modal-mesas[data-cat="cash"] .modal-mesas-cabecera .btn { background: rgba(10,8,14,.72); }
+
+.cash-escenario { position: relative; display: block; aspect-ratio: 1672 / 941; background: url(cash/fondo.webp) 0 0 / 100% 100%; }
+.carta-cash { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); container-type: inline-size;
+  background: 0 0 / 100% 100% no-repeat; cursor: pointer; isolation: isolate; user-select: none; -webkit-user-select: none;
+  transition: transform .32s var(--ease), filter .32s var(--ease), opacity .32s var(--ease); }
+.carta-cash[data-mesa="cash-1"] { --x: 1.675%; --y: 25.29%; --w: 32.54%; --h: 33.37%; --ar: 544 / 314; --brillo: #ff6a2a; background-image: url(cash/cash-1.webp);
+  --tx: 59.7%; --ty: 23.9%; --ex: 55.9%; --ey: 43.2%; --dx: 50%; --dy: 63.9%; --bx: 51.2%; --by: 86.6%; }
+.carta-cash[data-mesa="cash-2"] { --x: 34.21%; --y: 25.29%; --w: 32.06%; --h: 33.37%; --ar: 536 / 314; --brillo: #4aa8ff; background-image: url(cash/cash-2.webp);
+  --tx: 50.4%; --ty: 25.5%; --ex: 53.2%; --ey: 43.9%; --dx: 44.4%; --dy: 65.9%; --bx: 49.6%; --by: 87.6%; }
+.carta-cash[data-mesa="cash-3"] { --x: 66.27%; --y: 25.29%; --w: 33.13%; --h: 33.37%; --ar: 554 / 314; --brillo: #4dff6a; background-image: url(cash/cash-3.webp);
+  --tx: 53.8%; --ty: 25.5%; --ex: 53.6%; --ey: 43.9%; --dx: 44.6%; --dy: 65.3%; --bx: 49.1%; --by: 87.6%; }
+.carta-cash[data-mesa="cash-4"] { --x: 1.196%; --y: 58.66%; --w: 33.01%; --h: 34.01%; --ar: 552 / 320; --brillo: #c46bff; background-image: url(cash/cash-4.webp);
+  --tx: 54.3%; --ty: 21.7%; --ex: 54.3%; --ey: 39.4%; --dx: 44.4%; --dy: 61.9%; --bx: 51.8%; --by: 85.3%; }
+.carta-cash[data-mesa="cash-5"] { --x: 34.21%; --y: 58.66%; --w: 32.06%; --h: 34.01%; --ar: 536 / 320; --brillo: #ffc23d; background-image: url(cash/cash-5.webp);
+  --tx: 53.4%; --ty: 22.2%; --ex: 53.2%; --ey: 39.4%; --dx: 44.4%; --dy: 61.9%; --bx: 49.6%; --by: 85.3%; }
+.carta-cash[data-mesa="cash-6"] { --x: 66.27%; --y: 58.66%; --w: 33.13%; --h: 34.01%; --ar: 554 / 320; --brillo: #4fe3ff; background-image: url(cash/cash-6.webp);
+  --tx: 55.1%; --ty: 22.2%; --ex: 54.2%; --ey: 39.4%; --dx: 45.9%; --dy: 61.9%; --bx: 49.6%; --by: 85.3%; }
+
+.carta-cash > * { position: absolute; margin: 0; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+.cc-nombre { left: var(--tx); top: var(--ty); max-width: 60%; overflow: hidden; text-overflow: ellipsis;
+  font: 700 5cqw/1.15 var(--serif); color: #ffe9a8;
+  text-shadow: 0 .25cqw 0 #3a1d02, 0 0 .5cqw #000, 0 0 1.4cqw rgba(0,0,0,.7); }
+.cc-estado { left: var(--ex); top: var(--ey); display: flex; align-items: center; gap: 1.6cqw; color: #fff; text-align: left;
+  text-shadow: 0 .2cqw .4cqw #000; }
+.cc-estado b { display: block; font: 600 calc(4cqw * var(--k, 1))/1.15 var(--serif); }
+.cc-estado small { display: block; font: 500 calc(2.9cqw * var(--k, 1))/1.2 var(--serif); color: #f1e6cf; }
+.cc-icono svg { display: block; width: 6.2cqw; height: auto; filter: drop-shadow(0 .3cqw .4cqw rgba(0,0,0,.7)); }
+.carta-cash:not(.bloqueada) .cc-icono svg { width: 7.4cqw; }
+.cc-datos { left: var(--dx); top: var(--dy); display: flex; flex-direction: column; gap: .5cqw; color: #fff;
+  font: 500 calc(3.9cqw * var(--k, 1))/1.15 var(--serif); text-shadow: 0 .2cqw .4cqw #000; }
+.cc-datos i { font-style: normal; margin: 0 1.6cqw; color: #d8c7a0; }
+.cc-juego { color: #ffd44d; font-weight: 700; text-shadow: 0 .2cqw 0 #3a1d02, 0 0 .6cqw rgba(0,0,0,.8); }
+/* ENTRAR: el botón dibujado está en el arte; encima va el botón real, del mismo tamaño */
+.cc-entrar { left: var(--bx); top: var(--by); width: 44%; height: 14%; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 3cqw; background: transparent; cursor: pointer; text-decoration: none; text-transform: uppercase;
+  font: 700 calc(6cqw * var(--k, 1))/1 var(--serif); letter-spacing: .04em; color: #ffe27a;
+  text-shadow: 0 .3cqw 0 #3a1d02, 0 0 .5cqw #000, 0 0 1cqw rgba(0,0,0,.6);
+  transition: transform .32s var(--ease), text-shadow .32s var(--ease); }
+.cc-entrar::before { content: ""; position: absolute; inset: -8% -4%; z-index: -1; border-radius: inherit; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brillo) 55%, transparent), transparent);
+  transition: opacity .32s var(--ease); }
+.cc-entrar:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; }
+
+@media (hover: hover) {
+  .carta-cash:hover { z-index: 2; transform: scale(1.045); filter: brightness(1.12) drop-shadow(0 0 14px var(--brillo)); }
+  .carta-cash:hover .cc-entrar { transform: translate(-50%, -50%) scale(1.08);
+    text-shadow: 0 .3cqw 0 #3a1d02, 0 0 .5cqw #000, 0 0 2cqw var(--brillo); }
+  .carta-cash:hover .cc-entrar::before { opacity: 1; }
+  .carta-cash.bloqueada:hover { transform: scale(1.02); filter: saturate(.8) brightness(.98) drop-shadow(0 0 8px var(--brillo)); }
+}
+.carta-cash:focus-within { z-index: 2; filter: brightness(1.12) drop-shadow(0 0 14px var(--brillo)); }
+
+/* bloqueada: más apagada, sin perder su color; el candado y el nivel están en la tarjeta */
+.carta-cash.bloqueada { cursor: not-allowed; filter: saturate(.72) brightness(.84); }
+.carta-cash.bloqueada .cc-entrar { cursor: not-allowed; color: #cdbb93; opacity: .8; }
+.carta-cash.sacude { animation: cc-sacude .42s ease-in-out; }
+@keyframes cc-sacude { 20% { translate: -1.2% 0; } 45% { translate: 1% 0; } 70% { translate: -.6% 0; } 100% { translate: 0 0; } }
+.carta-cash.sentado .cc-entrar { color: #fff4c4; }
+
+/* clic: la elegida crece y brilla, el resto se apaga; al sentarse, crece y se desvanece hacia la mesa */
+.lista-mesas.eligiendo .carta-cash:not(.elegida) { filter: brightness(.42) saturate(.55); transform: scale(.98); }
+.lista-mesas.eligiendo .carta-cash.elegida { z-index: 3; transform: scale(1.08); filter: brightness(1.2) drop-shadow(0 0 22px var(--brillo)); }
+.lista-mesas.eligiendo:has(.entrando) .carta-cash:not(.elegida) { opacity: 0; }
+/* velo que oscurece el fondo mientras la elegida se agranda (el fondo tiene las tarjetas sin textos) */
+.cash-escenario::after { content: ""; position: absolute; inset: 0; z-index: 1; background: #07060b; opacity: 0; pointer-events: none;
+  transition: opacity .45s var(--ease); }
+.lista-mesas.eligiendo:has(.entrando)::after { opacity: 1; }
+.lista-mesas.eligiendo .carta-cash.entrando { animation: cc-entra .62s var(--ease) forwards; }
+@keyframes cc-entra { to { transform: scale(1.45); opacity: 0; filter: brightness(1.6) drop-shadow(0 0 40px var(--brillo)); } }
+
+/* pantallas estrechas: cabecera del arte arriba y las tarjetas en rejilla (2 columnas; 1 en móvil) */
+@media (max-width: 900px) {
+  .modal-mesas[data-cat="cash"] { width: 96vw; }
+  .cash-escenario { aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; padding: 0 8px 14px;
+    background: radial-gradient(ellipse 90% 40% at 50% 0, rgba(70,90,170,.25), transparent 70%), linear-gradient(#0d1124, #121018 60%, #0b0a0f); }
+  .cash-escenario::before { content: ""; grid-column: 1 / -1; margin: 0 -8px; aspect-ratio: 1672 / 240;
+    background: url(cash/fondo.webp) 50% 0 / 100% auto no-repeat; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+  .carta-cash { position: relative; left: auto; top: auto; width: auto; height: auto; aspect-ratio: var(--ar); }
+}
+@media (max-width: 560px) {
+  .cash-escenario { grid-template-columns: minmax(0, 1fr); --k: 1.1; padding-top: 48px; }  /* letra algo mayor; franja para «Cerrar» */
+  .cash-escenario::before { aspect-ratio: 700 / 245; background-size: 239% auto; }  /* solo el escudo con el título */
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta-cash, .cc-entrar, .cc-entrar::before, .cash-escenario::after { transition: none; }
+  .carta-cash:hover, .carta-cash.bloqueada:hover, .lista-mesas.eligiendo .carta-cash.elegida, .lista-mesas.eligiendo .carta-cash:not(.elegida) { transform: none; }
+  .carta-cash:hover .cc-entrar { transform: translate(-50%, -50%); }
+  .carta-cash.sacude, .lista-mesas.eligiendo .carta-cash.entrando { animation: none; }
+}
+
+/* ---------------------------------------------------------------- ventana de buy-in
+   Selector común (también en Omaha y Sit & Go): cifra con flechas; la ✕ solo aparece con arte. */
+.v-caja { position: relative; display: flex; align-items: center; }
+.v-caja input { width: 130px; padding-right: 28px; }
+.v-flechas { position: absolute; right: 4px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; }
+.v-flechas button { font: 9px/1 sans-serif; padding: 1px 4px; border: 0; background: none; color: var(--gold-300); cursor: pointer; }
+.v-flechas button:disabled { opacity: .35; cursor: default; }
+.v-cerrar { display: none; }
+
+/* Cash: el arte de la mesa es la ventana; cada texto y control va en su caja (variables de cash/ventanas.css, en % del arte) */
+#dlg-entrar.tematica { width: min(92vw, 430px, calc(92vh * var(--ar))); aspect-ratio: var(--ar); max-height: none; padding: 0; border: 0;
+  border-radius: 0; overflow: visible; background-color: transparent; background-repeat: no-repeat; background-position: 0 0;
+  background-size: 100% 100%; container-type: inline-size; color: #fff;
+  filter: drop-shadow(0 18px 40px rgba(0,0,0,.65)); }
+#dlg-entrar.tematica::backdrop { background: rgba(4,3,8,.74); backdrop-filter: blur(3px); }
+#dlg-entrar.tematica form { position: absolute; inset: 0; }
+#dlg-entrar.tematica .buyin, #dlg-entrar.tematica .acciones { display: contents; }
+#dlg-entrar.tematica form > *, #dlg-entrar.tematica .buyin > *, #dlg-entrar.tematica .acciones > * { position: absolute; margin: 0; }
+.tematica .v-titulo { left: var(--titulo-x); top: var(--titulo-y); width: var(--titulo-w); height: var(--titulo-h);
+  display: grid; place-items: center; text-align: center; text-wrap: balance;
+  font: 700 var(--titulo-letra, 7.4cqw)/1.02 var(--serif); letter-spacing: .01em; color: #ffe39a;
+  background: linear-gradient(#fff6cf, #f4cf6a 45%, #c98b26); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 .35cqw 0 #3b1d03) drop-shadow(0 0 .6cqw rgba(0,0,0,.8)); }
+#dlg-entrar[data-mesa="cash-1"] { --titulo-letra: 6.4cqw; }
+#dlg-entrar[data-mesa="cash-2"] { --titulo-letra: 9.4cqw; }
+#dlg-entrar[data-mesa="cash-2"] .v-info { font-size: 3.1cqw; line-height: 1.2; }  /* la Torre tiene poco sitio entre título y barra */
+.tematica .v-info { left: var(--info-x); top: var(--info-y); width: var(--info-w); height: var(--info-h);
+  display: grid; place-items: center; text-align: center; color: #f3ead6; font: 500 3.45cqw/1.3 system-ui, "Segoe UI", sans-serif;
+  text-shadow: 0 .2cqw .5cqw #000, 0 0 .3cqw #000; }
+.tematica .v-etiqueta { left: var(--etiqueta-x); top: var(--etiqueta-y); width: var(--etiqueta-w); height: var(--etiqueta-h);
+  display: grid; place-items: center; text-align: center; font: 700 5cqw/1.05 var(--serif); color: #f7dfa0;
+  text-shadow: 0 .3cqw 0 #2a1402, 0 0 .8cqw #000; }
+#dlg-entrar[data-mesa="cash-1"] .v-etiqueta, #dlg-entrar[data-mesa="cash-2"] .v-etiqueta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tematica .v-nota { left: var(--nota-x); top: var(--nota-y); width: var(--nota-w); height: var(--nota-h);
+  display: grid; place-items: center start; color: #eef0f6; font: 500 2.95cqw/1.25 system-ui, "Segoe UI", sans-serif;
+  text-shadow: 0 .2cqw .5cqw #000, 0 0 .3cqw #000; }
+.tematica .v-error { left: 8%; right: 8%; top: calc(var(--cancelar-y) - 6.2%); min-height: 0; text-align: center; z-index: 2;
+  font: 600 3.1cqw/1.25 system-ui, "Segoe UI", sans-serif; color: #ffd2c8; }
+.tematica .v-error:not(:empty) { padding: .8cqw 2cqw; border-radius: 2cqw; background: rgba(60,6,6,.88); border: 1px solid #c0392b; }
+
+/* barra: dorada hasta el punto elegido, con la bola dorada */
+.tematica .v-deslizador { left: var(--deslizador-x); top: var(--deslizador-y); width: var(--deslizador-w); height: var(--deslizador-h);
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.tematica .v-deslizador::-webkit-slider-runnable-track { height: 2.4cqw; border-radius: 2cqw; border: .35cqw solid #6b4410;
+  background: linear-gradient(#fff0b0, #e3a93a 55%, #9b6612) 0 0 / var(--pct, 100%) 100% no-repeat, linear-gradient(#141a2c, #0a0d18);
+  box-shadow: 0 0 .8cqw rgba(0,0,0,.7); }
+.tematica .v-deslizador::-moz-range-track { height: 2.4cqw; border-radius: 2cqw; border: .35cqw solid #6b4410; background: linear-gradient(#141a2c, #0a0d18); }
+.tematica .v-deslizador::-moz-range-progress { height: 2.4cqw; border-radius: 2cqw; background: linear-gradient(#fff0b0, #e3a93a 55%, #9b6612); }
+.tematica .v-deslizador::-webkit-slider-thumb { -webkit-appearance: none; width: 7cqw; height: 7cqw; margin-top: -2.65cqw; border-radius: 50%;
+  border: .35cqw solid #7a4e10; background: radial-gradient(circle at 35% 30%, #fffbe0, #f7c948 40%, #b27716 80%);
+  box-shadow: 0 .4cqw .8cqw rgba(0,0,0,.6), 0 0 1.2cqw rgba(255,210,90,.5); transition: transform .15s var(--ease); }
+.tematica .v-deslizador::-moz-range-thumb { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; border: .35cqw solid #7a4e10;
+  background: radial-gradient(circle at 35% 30%, #fffbe0, #f7c948 40%, #b27716 80%); }
+.tematica .v-deslizador:hover::-webkit-slider-thumb, .tematica .v-deslizador:active::-webkit-slider-thumb { transform: scale(1.12); }
+.tematica .v-deslizador:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; }
+
+/* cifra: caja oscura con marco dorado y flechas */
+.tematica .v-caja { left: var(--caja-x); top: var(--caja-y); width: var(--caja-w); height: var(--caja-h); }
+.tematica .v-caja input { width: 100%; height: 100%; padding: 0 6.4cqw 0 1.2cqw; text-align: center; font: 700 4.5cqw/1 var(--serif); color: #fff;
+  border: .55cqw solid #c9963a; border-radius: 2.6cqw; background: linear-gradient(#0e1428, #070a14);
+  box-shadow: inset 0 0 0 .35cqw #3a2606, inset 0 .6cqw 1.2cqw rgba(0,0,0,.6), 0 0 1cqw rgba(0,0,0,.6); }
+.tematica .v-caja input:focus-visible { outline: 2px solid #ffe27a; outline-offset: 1px; border-color: #ffe27a; }
+.tematica .v-flechas { right: 1.6cqw; gap: .4cqw; }
+.tematica .v-flechas button { font-size: 3.4cqw; padding: .2cqw .8cqw; color: #f4c95a; text-shadow: 0 .2cqw 0 #3a2404;
+  transition: transform .12s var(--ease), color .12s; }
+.tematica .v-flechas button:hover { color: #fff1b8; transform: scale(1.2); }
+.tematica .v-flechas button:active { transform: scale(.9); }
+
+/* botones: su propio trozo del arte (mismo sitio), así crecen y brillan enteros */
+.tematica .v-cancelar, .tematica .v-entrar, .tematica .v-cerrar { padding: 0; border: 0; border-radius: 0; box-shadow: none; cursor: pointer;
+  background-repeat: no-repeat; background-color: transparent;
+  transition: transform .16s var(--ease), filter .16s var(--ease); }
+.tematica .v-cancelar { left: var(--cancelar-x); top: var(--cancelar-y); width: var(--cancelar-w); height: var(--cancelar-h); }
+.tematica .v-cancelar, .tematica .v-entrar { display: grid; place-items: center; font: 700 6.2cqw/1 var(--serif); color: #fbe7b0;
+  text-shadow: 0 .35cqw 0 #2b1203, 0 0 .6cqw rgba(0,0,0,.8); }
+.tematica .v-entrar { left: var(--entrar-x); top: var(--entrar-y); width: var(--entrar-w); height: var(--entrar-h); }
+.tematica .v-cerrar { display: grid; place-items: center; left: var(--cerrar-x); top: var(--cerrar-y); width: var(--cerrar-w); height: var(--cerrar-h);
+  border-radius: 50%; font-size: 0; }
+#dlg-entrar[data-mesa="cash-1"] .v-cerrar, #dlg-entrar[data-mesa="cash-2"] .v-cerrar {  /* sin ✕ en el arte: se dibuja con su estilo */
+  font: 700 5.6cqw/1 var(--serif); color: #ffe6b0; background: radial-gradient(circle at 40% 35%, #e0453a, #8f130f 70%);
+  border: .6cqw solid #d6a440; box-shadow: 0 0 0 .3cqw #4a2c06, 0 .6cqw 1.2cqw rgba(0,0,0,.6); }
+.tematica .v-cancelar:hover, .tematica .v-entrar:hover, .tematica .v-cerrar:hover { transform: scale(1.05); filter: brightness(1.15) drop-shadow(0 0 1.6cqw var(--brillo-v, #ffd36a)); }
+.tematica .v-entrar { --brillo-v: #5dff8a; } .tematica .v-cancelar, .tematica .v-cerrar { --brillo-v: #ff6a55; }
+.tematica .v-cancelar:active, .tematica .v-entrar:active, .tematica .v-cerrar:active { transform: scale(.95); filter: brightness(.95); }
+.tematica .v-entrar:disabled { filter: grayscale(.6) brightness(.7); cursor: not-allowed; transform: none; }
+.tematica .v-cancelar:focus-visible, .tematica .v-entrar:focus-visible, .tematica .v-cerrar:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; }
+
+/* abrir y cerrar */
+#dlg-entrar.tematica[open] { animation: ventana-abre .34s var(--ease); }
+#dlg-entrar.tematica[open]::backdrop { animation: velo-abre .3s ease-out; }
+#dlg-entrar.tematica.cerrando { animation: ventana-cierra .17s ease-in forwards; }
+#dlg-entrar.tematica.cerrando::backdrop { animation: velo-abre .17s ease-in reverse forwards; }
+@keyframes ventana-abre { from { opacity: 0; transform: translateY(14px) scale(.9); } }
+@keyframes ventana-cierra { to { opacity: 0; transform: translateY(8px) scale(.94); } }
+@keyframes velo-abre { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #dlg-entrar.tematica[open], #dlg-entrar.tematica[open]::backdrop, #dlg-entrar.tematica.cerrando, #dlg-entrar.tematica.cerrando::backdrop { animation: none; }
+  .tematica .v-cancelar, .tematica .v-entrar, .tematica .v-cerrar, .tematica .v-flechas button, .tematica .v-deslizador::-webkit-slider-thumb { transition: none; }
+}
+@media (pointer: coarse) { .panel-accion .btn.accion { min-height: 44px; } }
+
+/* ---------- anuncio de quien gana la mano (ganador.js): «Nombre» en acero forjado como IRON del logo y «WINS» en oro
+   natural como CROWN (mismos tonos que herramientas/intro: hierro.py y oro_natural), en una línea como «IRON CROWN» del
+   logo: el nombre, mediano; WINS, grande. Encima de las cartas comunitarias
+   (--tope lo pone sala.js), sin tapar asientos; dura hasta la mano siguiente y se funde al empezarla. */
+.anuncio-ganador { position: absolute; left: 50%; top: var(--tope, 50%); z-index: 6; pointer-events: none;
+  display: flex; align-items: baseline; justify-content: center; gap: .35em; line-height: 1; white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 6px)); opacity: 0; transition: opacity .6s ease; }
+.anuncio-ganador.visible { opacity: 1; }
+.mesa:has(.anuncio-ganador.visible) .bote-zona { opacity: 0; transition: opacity .2s; }  /* el bote ya se repartió */
+.ganador-velo { position: absolute; inset: -30% -22%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(6,5,3,.72), rgba(6,5,3,.45) 55%, rgba(255,226,150,.08) 78%, transparent); }
+.ganador-nombre { font-family: "Unifraktur", var(--serif); font-size: clamp(18px, 2.6vw, 38px); letter-spacing: .03em;
+  max-width: min(14vw, 250px); overflow: hidden; text-overflow: ellipsis; padding: .06em .12em .1em;
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(#fbfcfd 0%, #c9cdd2 24%, #82868e 46%, #44474e 52%, #8e939a 64%, #dfe2e6 84%, #7b5157 100%);
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #0d0e10) drop-shadow(0 2px 1px rgba(0,0,0,.8))
+    drop-shadow(0 0 7px rgba(226,234,244,.45)); }
+.ganador-wins { position: relative; font-family: "Rockwell Extra Bold", Rockwell, "Clarendon", Georgia, serif;
+  font-weight: 900; font-size: clamp(34px, 4.8vw, 84px); letter-spacing: .06em; padding: 0 .06em .04em;
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(#f6e3ac 0%, #e8c97f 22%, #c99a47 46%, #8f6121 52%, #b9873a 60%, #e0bd70 82%, #f0d696 100%);
+  filter: drop-shadow(0 0 .7px #2b1906) drop-shadow(0 0 .7px #2b1906) drop-shadow(0 2px 0 #7a5016) drop-shadow(0 4px 0 #4a2f0b)
+    drop-shadow(0 7px 8px rgba(0,0,0,.65)) drop-shadow(0 0 16px rgba(255,214,120,.35)); }
+/* reflejo que cruza las letras de vez en cuando, como la luz sobre el metal */
+.ganador-wins::after { content: attr(data-texto); position: absolute; inset: 0; padding: inherit; color: transparent;
+  -webkit-background-clip: text; background-clip: text; background-size: 300% 100%; background-position: 120% 0;
+  background-image: linear-gradient(105deg, transparent 42%, rgba(255,250,228,.9) 50%, transparent 58%);
+  animation: ganador-brillo 3.6s ease-in-out .9s infinite; }
+@keyframes ganador-brillo { 0% { background-position: 120% 0; } 45%, 100% { background-position: -20% 0; } }
+.anuncio-ganador.visible .ganador-wins { animation: ganador-entra .8s cubic-bezier(.2,1.4,.4,1) both; }
+.anuncio-ganador.visible .ganador-nombre { animation: ganador-nombre .6s ease-out .15s both; }
+.anuncio-ganador.visible .ganador-velo { animation: ganador-velo .6s ease-out both; }
+@keyframes ganador-entra { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes ganador-nombre { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ganador-velo { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 640px) {  /* mesa estrecha: el nombre encima de WINS */
+  .anuncio-ganador { flex-direction: column; align-items: center; gap: .05em; }
+  .ganador-nombre { max-width: 72vw; }
+}
+/* halo celeste tras el avatar de quien gana: rayos que giran despacio, aro de luz oro y plata, chispas que suben */
+.halos-ganador { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.halos-ganador.visible { opacity: 1; }
+.halo-ganador { position: absolute; width: calc(var(--t, 30px) * 4.4); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.halo-rayos { position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255,238,180,0) 0deg 8deg, rgba(255,238,180,.5) 11deg, rgba(225,232,245,.25) 13deg, rgba(255,238,180,0) 16deg 22.5deg);
+  -webkit-mask: radial-gradient(closest-side, #000 18%, rgba(0,0,0,.6) 55%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 18%, rgba(0,0,0,.6) 55%, transparent 100%);
+  animation: halo-gira 24s linear infinite; }
+.halo-aro { position: absolute; inset: 18%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,250,232,.85), rgba(246,214,138,.45) 50%, rgba(214,224,242,.2) 74%, transparent);
+  animation: halo-late 2.6s ease-in-out infinite alternate; }
+.chispa-celeste { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%;
+  background: #fffaf0; box-shadow: 0 0 5px 2px rgba(255,224,150,.85), 0 0 10px 3px rgba(210,222,245,.4);
+  transform: rotate(var(--a)) translateY(calc(var(--t, 30px) * -1.55)); opacity: 0;
+  animation: chispa-sube 2.4s ease-in-out var(--d) infinite; }
+.chispa-celeste:nth-child(3n) { width: 3px; height: 3px; }
+@keyframes halo-gira { to { rotate: 360deg; } }
+@keyframes halo-late { from { opacity: .7; scale: .94; } to { opacity: 1; scale: 1.04; } }
+@keyframes chispa-sube { 0% { opacity: 0; translate: 0 6px; } 40% { opacity: 1; } 100% { opacity: 0; translate: 0 -14px; } }
+/* el avatar de quien gana brilla sobre su placa (sin animación: el asiento se repinta con cada estado) */
+.asiento.celeste .placa-av { filter: drop-shadow(0 0 3px #fff6d8) drop-shadow(0 0 9px rgba(255,214,120,.85)) drop-shadow(0 0 16px rgba(214,226,246,.45)); }
+@media (prefers-reduced-motion: reduce) {
+  .anuncio-ganador.visible .ganador-wins, .anuncio-ganador.visible .ganador-nombre, .anuncio-ganador.visible .ganador-velo,
+  .ganador-wins::after, .halo-rayos, .halo-aro { animation: none; }
+  .chispa-celeste { animation: none; opacity: .8; }
+  .anuncio-ganador, .halos-ganador { transition: none; }
+}
+
+/* ---------- tus cartas tras retirarte: en su sitio, oscurecidas, con «Retirada»; un clic o toque las gira (3D, eje
+   vertical) y enseña el dorso de tu baraja (.carta.dorso + el dorso equipado en body). La cara de atrás va girada 180°:
+   tras el giro se ve derecha, nunca en espejo; backface-visibility evita ver las dos caras a la vez. */
+.retiradas { all: unset; position: relative; display: flex; gap: 3px; cursor: pointer; perspective: 520px;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.retiradas:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 3px; border-radius: 7px; }
+.retiradas .giro { position: relative; display: block; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,.7,.25,1); }
+.retiradas .giro + .giro { transition-delay: .06s; }  /* la segunda, un pelín después: se ven girar juntas sin ser un bloque */
+.retiradas.vuelta .giro { transform: rotateY(180deg); }
+.retiradas .carta { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.retiradas .carta.cara { filter: grayscale(.55) brightness(.6) contrast(.9); }
+.retiradas .carta.reverso { position: absolute; inset: 0; transform: rotateY(180deg); filter: brightness(.68) saturate(.7); }
+.marca-retirada { position: absolute; left: 50%; bottom: -3px; translate: -50% 0; z-index: 2; padding: 1px 6px; border-radius: 99px;
+  font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; pointer-events: none;
+  color: #e9e1cf; background: rgba(12,10,8,.82); border: 1px solid rgba(201,164,92,.45); }
+/* tu asiento retirado: la placa se apaga como la de los demás, pero tus cartas y el medidor de tu mano siguen legibles */
+.asiento.heroe.retirado:has(.retiradas) { opacity: 1; }
+.asiento.heroe.retirado:has(.retiradas) .placa, .asiento.heroe.retirado:has(.retiradas) .ultima { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .retiradas .giro { transition: none; } }
+
+/* ---------- salas Cash con arte propio (salas.js): la imagen de referencia es la mesa y el salón, tal cual, a su
+   proporción; la .mesa del juego coincide con la mesa de madera del dibujo (asientos, cartas y bote, encima, como
+   siempre). Alrededor, la misma imagen difuminada continúa el salón hasta el borde de la pantalla. En el móvil la
+   imagen se gira 90°: la mesa queda en vertical, como la de siempre. Fuego vivo sobre cada antorcha pintada. */
+.salon[data-sala] .salon-deco, .salon[data-sala] .tablero { display: none; }
+.salon[data-sala] .fieltro { filter: none; }  /* la mesa es el dibujo: solo quedan encima el bote y las cartas comunes */
+/* la mesa, del mismo tamaño; abajo y arriba, sitio para los asientos que ahora van fuera de la madera */
+.salon[data-sala] .mesa { aspect-ratio: var(--ar); width: min(88.5%, (100vw - 120px) / 1.2, (100dvh - 476px) * 1.18 * var(--ar)); min-width: min(100%, 660px, (100vw - 120px) / 1.2);
+  margin: 96px auto 150px; }  /* (100vw - 120px) / 1.2: en tablet, los asientos de los lados caben en pantalla */
+.sala-arte { display: none; }
+.salon[data-sala] .sala-arte { display: block; position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none;
+  width: var(--aw); height: var(--ah); transform: translate(-50%, -50%) translate(calc(-1 * var(--dx)), calc(-1 * var(--dy)));
+  container-type: inline-size; }
+/* detrás, los muros continuados en espejo (media imagen por lado) hasta el borde de la pantalla, sin difuminar;
+   encima, la imagen buena. Las llamas (hijos) quedan sobre las dos. */
+.salon[data-sala] .sala-arte::before, .salon[data-sala] .sala-arte::after { content: ""; position: absolute; z-index: -1; }
+.salon[data-sala] .sala-arte::before { inset: -50%; background: var(--muros) center / 100% 100% no-repeat; }
+.salon[data-sala] .sala-arte::after { inset: 0; background: var(--arte) center / 100% 100% no-repeat; }
+@media (max-width: 640px) {
+  .salon[data-sala] .mesa { aspect-ratio: calc(1 / var(--ar)); width: 74%; min-width: 0; margin: 60px auto 110px; }
+  .salon[data-sala] .sala-arte { width: calc(var(--aw) * var(--ar)); height: calc(var(--ah) / var(--ar));
+    transform: translate(-50%, -50%) rotate(90deg) translate(calc(-1 * var(--dx)), calc(-1 * var(--dy))); }
+}
+/* fuego vivo: tres llamas que cambian de altura y forma a ritmos distintos, chispas y luz cálida que tiembla sobre la
+   piedra. Medidas en cqw (ancho de la imagen): crece y mengua con ella. Cada antorcha arde con su propio desfase. */
+.fuego-sala { position: absolute; width: 0; height: 0; scale: var(--s, 1); }  /* las antorchas de los muros, agrandados */
+.fuego-sala .luz { position: absolute; width: 21cqw; aspect-ratio: 1; left: -10.5cqw; top: -10.5cqw; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,176,80,.42) 0, rgba(255,126,44,.17) 36%, transparent 68%); mix-blend-mode: screen;
+  animation: luz-viva 2.3s ease-in-out var(--d) infinite; }
+.fuego-sala .llamas { position: absolute; left: 0; top: 0; rotate: var(--giro); }
+.fuego-sala .llamas > i { position: absolute; left: 0; bottom: -1.3cqw; transform-origin: 50% 100%; mix-blend-mode: screen;
+  border-radius: 50% 50% 46% 46% / 64% 64% 36% 36%; }
+.fuego-sala .l1 { width: 2.3cqw; height: 4.1cqw; margin-left: -1.15cqw; filter: blur(.12cqw);
+  background: radial-gradient(ellipse at 50% 80%, #ffb347 0, #ff6a1a 45%, rgba(200,40,10,0) 72%); animation: llama-a .9s ease-in-out var(--d) infinite alternate; }
+.fuego-sala .l2 { width: 1.5cqw; height: 3cqw; margin-left: -.75cqw;
+  background: radial-gradient(ellipse at 50% 80%, #fff0a8 0, #ffc23d 45%, rgba(255,120,20,0) 75%); animation: llama-b .63s ease-in-out var(--d) infinite alternate; }
+.fuego-sala .l3 { width: .8cqw; height: 1.6cqw; margin-left: -.4cqw;
+  background: radial-gradient(ellipse at 50% 75%, #fff 0, #fff6d0 50%, rgba(255,230,150,0) 80%); animation: llama-c .41s ease-in-out var(--d) infinite alternate; }
+.fuego-sala .chispa { width: 3px; height: 3px; margin-left: -1.5px; bottom: 1.6cqw; border-radius: 50%; background: #ffd27a;
+  box-shadow: 0 0 4px #ff9a3c; mix-blend-mode: normal; opacity: 0; animation: chispa 1.8s ease-out infinite; }
+.fuego-sala .c2 { animation-delay: .6s; animation-duration: 2.1s; --deriva: -10px; }
+.fuego-sala .c3 { animation-delay: 1.2s; animation-duration: 1.6s; --deriva: 7px; }
+@media (prefers-reduced-motion: reduce) {  /* sin movimiento: fuego quieto y sin chispas */
+  .fuego-sala .luz, .fuego-sala .l1, .fuego-sala .l2, .fuego-sala .l3 { animation: none; }
+  .fuego-sala .chispa { display: none; }
 }
