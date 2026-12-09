@@ -13,11 +13,11 @@ BRILLO = {"omaha-1": "#ff6a2a", "omaha-2": "#4aa8ff", "omaha-3": "#4fe3ff",  # p
           "omaha-4": "#c46bff", "omaha-5": "#ffc23d", "omaha-6": "#4dff6a"}
 
 
-def recortar(bgr):
-    """RGBA sin el negro exterior y recortada al contenido."""
+def recortar(bgr, fondo=0):
+    """RGBA sin el fondo oscuro exterior (negro, o el gris `fondo`) y recortada al contenido."""
     bgr = bgr.astype(np.float32)
     h, w, _ = bgr.shape
-    m = bgr.max(axis=2)
+    m = np.clip(bgr.max(axis=2) - fondo, 0, None)
     solido = cv2.morphologyEx((m >= 45).astype(np.uint8) * 255, cv2.MORPH_CLOSE,
                               cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
     cv2.floodFill(solido, np.zeros((h + 2, w + 2), np.uint8), (0, 0), 128)  # lo unido a la esquina es el exterior

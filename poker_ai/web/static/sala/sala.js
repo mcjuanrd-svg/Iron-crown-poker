@@ -591,12 +591,13 @@ $("#lista-mesas").addEventListener("click", e => {
 });
 function abrirSentarse(id) {
   const t = mesaElegida = LOBBY.tables.find(x => x.id === id);
-  const dlg = $("#dlg-entrar"), tematica = t.category === "cash";  // las de Cash llevan el arte de su mesa
+  const dlg = $("#dlg-entrar"), omaha = t.category === "omaha", tematica = t.category === "cash" || omaha;  // llevan el arte de su mesa
   dlg.classList.toggle("tematica", tematica);
+  dlg.classList.toggle("omaha", omaha);
   if (tematica) dlg.dataset.mesa = t.id; else delete dlg.dataset.mesa;
   $("#dlg-titulo").textContent = nombreMesa(t);
   const detalle = $("#dlg-detalle");
-  if (tematica) detalle.innerHTML = `${esc(tr("entrar.info", {sb: miles(t.small_blind), bb: miles(t.big_blind), n: t.seats}))}<br>`
+  if (tematica) detalle.innerHTML = `${esc(tr("entrar.info", {sb: miles(t.small_blind), bb: miles(t.big_blind), n: t.seats}))}${omaha ? " · " : "<br>"}`
     + esc(tr("entrar.bots", {nombre: t.level_name, dificultad: t.level_label})
       + (t.min_player_level > 1 ? tr("entrar.nivel", {nivel: t.min_player_level}) : ""));  // el requisito solo si lo hay
   else detalle.textContent = t.mode === "sitgo"
