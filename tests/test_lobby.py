@@ -13,10 +13,10 @@ class CatalogTest(unittest.TestCase):
 
     def test_all_formats_are_joinable_with_the_right_rules(self):
         self.assertTrue(all(t["playable"] for t in L.TABLES))
-        self.assertEqual({t["variant"] for t in L.TABLES if t["category"] == "omaha"}, {"omaha"})
+        self.assertEqual({t["variant"] for t in L.TABLES if t["category"] == "omaha"}, {"omaha", "omaha5"})
         self.assertEqual({(t["variant"], t["mode"]) for t in L.TABLES if t["category"] == "sitgo"}, {("holdem", "sitgo")})
         # el Cerebro solo juega Hold'em: ninguna mesa de Omaha lo usa
-        self.assertTrue(all("engine" not in L.bot_profiles(t) for t in L.TABLES if t["variant"] == "omaha"))
+        self.assertTrue(all("engine" not in L.bot_profiles(t) for t in L.TABLES if t["variant"].startswith("omaha")))
         self.assertEqual(L.validate_join("sitgo-1", 500)["starting_stack"], 500)
         with self.assertRaises(ValueError):
             L.validate_join("sitgo-1", 400)  # la inscripción es fija

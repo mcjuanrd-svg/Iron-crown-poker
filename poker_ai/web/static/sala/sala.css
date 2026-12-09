@@ -114,6 +114,12 @@ label.check input { margin-top: 3px; accent-color: var(--gold-500); width: 18px;
 .fila-mesa.sentado { border-color: var(--gold-500); }
 .fila-mesa .nombre { font-weight: 600; }
 .fila-mesa .sub { font-size: 12px; color: var(--text-3); }
+/* PLO5 en el móvil: las cinco cartas se solapan un poco para no salirse de la mesa */
+@media (max-width: 640px) {
+  .asiento .cartas.cinco { gap: 0; }
+  .asiento .cartas.cinco .carta + .carta { margin-left: -12px; }
+  .asiento .cartas.cinco .carta.mini + .carta.mini { margin-left: -16px; }
+}
 .dato { font-variant-numeric: tabular-nums; }
 .asientos-barra { display: flex; gap: 3px; margin-top: 4px; }
 .asientos-barra i { width: 12px; height: 6px; border-radius: 2px; background: rgba(185,191,211,.18); }
@@ -214,6 +220,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .carta.hueco { background: transparent; border: 1px dashed rgba(244,236,220,.2); box-shadow: none; }
 .carta.mini { width: 28px; height: 40px; font-size: 12px; }
 .carta.omaha { width: 34px; height: 48px; font-size: 13px; }
+.carta.omaha5 { width: 30px; height: 43px; font-size: 12px; }
 /* ---------- reparto: cada carta vuela desde el mazo del crupier (--dx/--dy) con un breve escalonado (--retardo, de
    reparto.js); las que se ven boca arriba llegan de dorso y se giran. Al terminar, la carta queda tal cual. */
 .carta.reparto, .carta.reparto-boca, .carta.revela { position: relative; }
@@ -342,6 +349,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .carta { width: 38px; height: 54px; font-size: 15px; }
   .carta.mini { width: 28px; height: 40px; font-size: 12px; }
   .carta.omaha { width: 32px; height: 46px; font-size: 13px; }
+  .carta.omaha5 { width: 28px; height: 40px; font-size: 12px; }
   /* en el móvil las acciones suben justo bajo la mesa: con los paneles apilados quedarían fuera de la pantalla */
   .mesa-vista .mesa-main { display: flex; flex-direction: column; }
   .mesa-vista .panel-accion { order: 1; margin-bottom: 10px; }
@@ -1476,12 +1484,13 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 /* ---------------------------------------------------------------- Cash: seis tarjetas sobre el arte de la sala (cash/*.webp)
    En escritorio el fondo es la ilustración completa y cada tarjeta se coloca encima, en su sitio (% de 1672×941);
    en pantallas estrechas las tarjetas pasan a una rejilla bajo la cabecera. Los textos se escriben encima del arte limpio. */
-.modal-mesas[data-cat="cash"] { width: min(96vw, 1500px, calc(94vh * 1672 / 941)); max-height: 96vh; padding: 0; overflow: auto;
+/* Omaha usa la misma ventana, el mismo escenario y los mismos efectos (su fondo y sus tarjetas van más abajo) */
+.modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) { width: min(96vw, 1500px, calc(94vh * 1672 / 941)); max-height: 96vh; padding: 0; overflow: auto;
   background: #0b0d18; }
-.modal-mesas[data-cat="cash"] .modal-mesas-cabecera { position: absolute; top: 10px; right: 12px; z-index: 6; margin: 0; padding: 0; border: 0; }
-.modal-mesas[data-cat="cash"] .modal-mesas-cabecera > div,
-.modal-mesas[data-cat="cash"] .filtros, .modal-mesas[data-cat="cash"] .categoria-desc { display: none; }
-.modal-mesas[data-cat="cash"] .modal-mesas-cabecera .btn { background: rgba(10,8,14,.72); }
+.modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) .modal-mesas-cabecera { position: absolute; top: 10px; right: 12px; z-index: 6; margin: 0; padding: 0; border: 0; }
+.modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) .modal-mesas-cabecera > div,
+.modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) :is(.filtros, .categoria-desc) { display: none; }
+.modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) .modal-mesas-cabecera .btn { background: rgba(10,8,14,.72); }
 
 .cash-escenario { position: relative; display: block; aspect-ratio: 1672 / 941; background: url(cash/fondo.webp) 0 0 / 100% 100%; }
 .carta-cash { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); container-type: inline-size;
@@ -1554,7 +1563,7 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 
 /* pantallas estrechas: cabecera del arte arriba y las tarjetas en rejilla (2 columnas; 1 en móvil) */
 @media (max-width: 900px) {
-  .modal-mesas[data-cat="cash"] { width: 96vw; }
+  .modal-mesas:is([data-cat="cash"], [data-cat="omaha"]) { width: 96vw; }
   .cash-escenario { aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; padding: 0 8px 14px;
     background: radial-gradient(ellipse 90% 40% at 50% 0, rgba(70,90,170,.25), transparent 70%), linear-gradient(#0d1124, #121018 60%, #0b0a0f); }
   .cash-escenario::before { content: ""; grid-column: 1 / -1; margin: 0 -8px; aspect-ratio: 1672 / 240;
@@ -1570,6 +1579,36 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .carta-cash:hover, .carta-cash.bloqueada:hover, .lista-mesas.eligiendo .carta-cash.elegida, .lista-mesas.eligiendo .carta-cash:not(.elegida) { transform: none; }
   .carta-cash:hover .cc-entrar { transform: translate(-50%, -50%); }
   .carta-cash.sacude, .lista-mesas.eligiendo .carta-cash.entrando { animation: none; }
+}
+
+/* ---------------------------------------------------------------- Omaha: el escenario de Cash con el arte de Omaha
+   Fondo omaha/fondo.webp (misma proporción que el de Cash) y seis tarjetas del mismo tamaño que las de Cash: el arte
+   definitivo de cada mesa (omaha/omaha-N.webp, con sus textos y su ENTRAR) encajado sin recortar en la caja.
+   Las filas van algo más bajas que en Cash para dejar a la vista el rótulo OMAHA / IRON CROWN del fondo.
+   Imagen, color del brillo y posición del ENTRAR de cada mesa: omaha/tarjetas.css (generado). */
+.omaha-escenario { background-image: url(omaha/fondo.webp); }
+.carta-omaha { --w: 32.5%; --h: 33.4%; --ar: 544 / 314; background: var(--img) 50% 50% / contain no-repeat; }
+.carta-omaha:nth-child(-n+4) { --y: 33%; } .carta-omaha:nth-child(n+5) { --y: 66.6%; }  /* el 1.º hijo es el título */
+.carta-omaha:nth-child(3n+2) { --x: 1.675%; } .carta-omaha:nth-child(3n) { --x: 34.21%; } .carta-omaha:nth-child(3n+1) { --x: 66.27%; }
+/* zona de clic sobre el ENTRAR de la imagen: lleva su mismo recorte, así crece y brilla como el de Cash */
+.co-entrar { left: var(--bx); top: var(--by); width: 30%; height: 13%; padding: 0; border: 0; border-radius: 3cqw; cursor: pointer;
+  background: var(--img) var(--bp) / var(--bs) no-repeat; transition: transform .32s var(--ease); }
+.co-entrar::before { content: ""; position: absolute; inset: -8% -4%; z-index: -1; border-radius: inherit; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brillo) 55%, transparent), transparent);
+  transition: opacity .32s var(--ease); }
+.co-entrar:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; }
+@media (hover: hover) {
+  .carta-cash:hover .co-entrar { transform: translate(-50%, -50%) scale(1.08); }
+  .carta-cash:hover .co-entrar::before { opacity: 1; }
+}
+@media (max-width: 900px) {
+  .omaha-escenario { background: linear-gradient(#0d1124, #121018 60%, #0b0a0f); }
+  .omaha-escenario::before { aspect-ratio: 1672 / 376; background-image: url(omaha/fondo.webp); }  /* con la cinta IRON CROWN */
+}
+@media (max-width: 560px) { .omaha-escenario::before { aspect-ratio: 700 / 345; } }
+@media (prefers-reduced-motion: reduce) {
+  .co-entrar, .co-entrar::before { transition: none; }
+  .carta-cash:hover .co-entrar { transform: translate(-50%, -50%); }
 }
 
 /* ---------------------------------------------------------------- ventana de buy-in

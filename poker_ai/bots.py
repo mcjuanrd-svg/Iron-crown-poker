@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .agents import PROFILE_PARAMS, EngineAgent, ProfileBot, QAgent, TabularQ
 
-KINDS = {"profile": {"holdem", "omaha"}, "engine": {"holdem"}, "qlearning": {"holdem"}}
+KINDS = {"profile": {"holdem", "omaha", "omaha5"}, "engine": {"holdem"}, "qlearning": {"holdem"}}
 
 # Identificadores = nombres de perfil del simulador, para que las mesas y el lobby sigan igual.
 DEFAULT_ROSTER = {

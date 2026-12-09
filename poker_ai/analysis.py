@@ -101,26 +101,28 @@ def chen_score(hole):
 # Puntuación Chen mínima con la que un rival de ese perfil entra al bote.
 # "strong" es el rango con el que se paga una apuesta grande (TT+, AQs+, AK).
 def omaha_rank(hole, board):
-    """Mejor mano de Omaha: exactamente 2 de las 4 cartas propias y exactamente 3 del board (60 combinaciones).
+    """Mejor mano de Omaha (PLO4 o PLO5): exactamente 2 de las 4 o 5 cartas propias y exactamente 3 del board
+    (60 combinaciones con 4 cartas, 100 con 5).
 
     No usa la mejor mano de 7+ cartas de Hold'em: en Omaha un color o una escalera del board no cuentan
     si no se completan con dos cartas propias.
     """
-    if len(hole) != 4 or not 3 <= len(board) <= 5:
-        raise ValueError("Omaha necesita 4 cartas propias y de 3 a 5 comunitarias")
+    if len(hole) not in (4, 5) or not 3 <= len(board) <= 5:
+        raise ValueError("Omaha necesita 4 o 5 cartas propias y de 3 a 5 comunitarias")
     return max(hand_rank([*h, *b]) for h in itertools.combinations(hole, 2)
                for b in itertools.combinations(board, 3))
 
 
 def omaha_preflop_strength(hole):
-    """Fuerza preflop aproximada de 4 cartas, 0..1: mejor pareja de Chen + doble palo - tríos (manos muertas).
+    """Fuerza preflop aproximada de 4 o 5 cartas, 0..1: mejor pareja de Chen + doble palo - tríos (manos muertas).
 
     shortcut: heurística sencilla para los bots por perfil; un modelo de equity de Omaha la afinaría.
     """
     best = max(chen_score(list(p)) for p in itertools.combinations(hole, 2))
     suits = Counter(s for _, s in hole)
     ranks = Counter(r for r, _ in hole)
-    bonus = 2 if sorted(suits.values()) == [2, 2] else 1 if 2 in suits.values() else 0
+    pairs = sum(1 for v in suits.values() if v == 2)  # palos con 2 cartas: colores con dos propias (PLO4 igual que antes)
+    bonus = 2 if pairs >= 2 else 1 if pairs else 0
     penalty = 3 if max(ranks.values()) >= 3 else 0
     return max(0.0, min(1.0, (best + bonus - penalty + 1) / 21))
 
@@ -212,6 +214,8 @@ def hand_meter(hole, board, omaha=False):
     "gutshot", "flush_straight"), o None. hole y board: tuplas de cartas (rank, palo).
     """
     def rank(b):
+        if omaha and not b and len(hole) == 5:  # PLO5 preflop: 5 cartas propias no forman color ni escalera
+            return max(hand_rank(list(c)) for c in itertools.combinations(hole, 4))
         return omaha_rank(hole, b) if omaha and b else hand_rank([*hole, *b])
 
     made = rank(board)

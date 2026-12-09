@@ -1,4 +1,5 @@
-"""Motor del juego de 2 a 9 jugadores: Texas Hold'em No-Limit y Omaha Pot-Limit de 4 cartas (PLO-4).
+"""Motor del juego de 2 a 9 jugadores: Texas Hold'em No-Limit y Omaha High Pot-Limit
+de 4 cartas (PLO4) y de 5 cartas (PLO5).
 
 Incluye ciegas, cuatro calles, mínimos de subida, límite de bote, all-in corto que no reabre la acción,
 devolución de apuestas no igualadas, side pots, reparto de botes con fichas impares, asientos sin fichas
@@ -22,17 +23,17 @@ class Action(str, Enum):
 
 STREET_CARDS = (("preflop", 0), ("flop", 3), ("turn", 4), ("river", 5))
 EV_BUDGET = 2500  # evaluaciones de mano por all-in para el EV ajustado (exacto si cabe, Monte Carlo si no)
-OMAHA_EV_BUDGET = 400  # cada evaluación de Omaha son 60 combinaciones: se reduce el presupuesto
+OMAHA_EV_BUDGET = 400  # cada evaluación de Omaha son 60 combinaciones (100 en PLO5): se reduce el presupuesto
 
 # variante: (cartas propias, límite de apuesta)
-VARIANTS = {"holdem": (2, "no_limit"), "omaha": (4, "pot_limit")}
+VARIANTS = {"holdem": (2, "no_limit"), "omaha": (4, "pot_limit"), "omaha5": (5, "pot_limit")}
 
 
 def holdem_rank(hole, board):
     return A.hand_rank(list(hole) + list(board))
 
 
-RANKERS = {"holdem": holdem_rank, "omaha": A.omaha_rank}
+RANKERS = {"holdem": holdem_rank, "omaha": A.omaha_rank, "omaha5": A.omaha_rank}
 # Asientos entre la BB y el botón: los primeros se cuentan desde UTG y los últimos (hasta 3) hacia atrás desde el botón.
 # 6-max: UTG HJ CO · 7: UTG LJ HJ CO · 8: UTG UTG+1 LJ HJ CO · 9: UTG UTG+1 UTG+2 LJ HJ CO · 10: … UTG+2 MP LJ HJ CO
 EARLY_ORDER = ["UTG", "UTG+1", "UTG+2", "MP"]
@@ -174,7 +175,7 @@ class Game:
         """Juega una mano. agents[i].act(Observation) -> (Action, fichas a poner ahora).
 
         deck: baraja ya mezclada. Los asientos con fichas reciben las cartas en orden de asiento
-        (Hold'em 2, Omaha 4); el board son las 5 cartas siguientes. Un asiento con 0 fichas no recibe
+        (Hold'em 2, Omaha 4, Omaha de 5 cartas 5); el board son las 5 cartas siguientes. Un asiento con 0 fichas no recibe
         cartas ni actúa (jugador eliminado de un torneo).
         """
         n = len(agents)

@@ -7,8 +7,8 @@ que está en juego en el servidor, nunca de cifras inventadas.
 CATEGORIES = [
     {"id": "cash", "name": "Salón del Trono", "kind": "Cash", "game": "Texas Hold'em No-Limit",
      "blurb": "Entra y sal cuando quieras: la corte siempre tiene una silla libre."},
-    {"id": "omaha", "name": "Alquimia del Farol", "kind": "Omaha", "game": "Pot-Limit Omaha · 4 cartas",
-     "blurb": "Cuatro cartas propias, dos se usan. Convierte una mano débil en oro."},
+    {"id": "omaha", "name": "Alquimia del Farol", "kind": "Omaha", "game": "Pot-Limit Omaha · 4 y 5 cartas",
+     "blurb": "Cuatro o cinco cartas propias: siempre se usan dos. Convierte una mano débil en oro."},
     {"id": "sitgo", "name": "Justa Real", "kind": "Sit & Go", "game": "Texas Hold'em · 3 jugadores",
      "blurb": "Ciegas que se duplican cada 2 manos. Solo el ganador se lleva el premio."},
 ]
@@ -49,14 +49,25 @@ _CASH = (("cash-1", "Mesa del León Valiente", 100, 200, 1_000, 10_000, 1, 1),
          ("cash-5", "El Salón del Rey", 25_000, 50_000, 500_000, 5_000_000, 2, 25),
          ("cash-6", "El Castillo Fantasma", 125_000, 250_000, 1_000_000, 20_000_000, 3, 40))
 
+# Omaha High de 5 cartas (PLO5): mismas reglas que PLO4 (2 propias + 3 del board, Pot-Limit) con 5 cartas propias.
+_OMAHA5 = (("omaha-4", "ROYAL ARENA", 100, 200, 5_000, 50_000, 2, 1),
+           ("omaha-5", "FIVE KINGDOMS", 250, 500, 20_000, 100_000, 1, 1),
+           ("omaha-6", "HIGH STAKES HALL", 500, 1_000, 50_000, 500_000, 2, 1))
+
 TABLES = [
     {"id": tid, "category": "cash", "name": name, "stakes": None, "stakes_name": name,
      "small_blind": sb, "big_blind": bb, "min_buy_in": lo, "max_buy_in": hi, "seats": 6, "level": bots,
      "min_player_level": need, "playable": True, "pending_reason": None, "variant": "holdem", "mode": "cash"}
     for tid, name, sb, bb, lo, hi, bots, need in _CASH
 ] + [
-    _table("omaha-1", "omaha", "iniciacion", 1, 6), _table("omaha-2", "omaha", "medio", 2, 6),
-    _table("omaha-3", "omaha", "alto", 2, 6),  # el Cerebro (nivel III) solo juega Hold'em
+    {**_table(tid, "omaha", stakes, bots, 6), "name": name}
+    for tid, name, stakes, bots in (("omaha-1", "THE ROYAL FORGE", "iniciacion", 1), ("omaha-2", "GOLDEN KEEP", "medio", 2),
+                                    ("omaha-3", "THE IRON VAULT", "alto", 2))  # el Cerebro (nivel III) solo juega Hold'em
+] + [
+    {"id": tid, "category": "omaha", "name": name, "stakes": None, "stakes_name": name,
+     "small_blind": sb, "big_blind": bb, "min_buy_in": lo, "max_buy_in": hi, "seats": 6, "level": bots,
+     "min_player_level": need, "playable": True, "pending_reason": None, "variant": "omaha5", "mode": "cash"}
+    for tid, name, sb, bb, lo, hi, bots, need in _OMAHA5
 ]
 # Sit & Go: inscripción en fichas virtuales, stack de 500, ciegas 10/20 dobles cada 2 manos, premio de 2 a 5 inscripciones
 # (el múltiplo exacto lo sortea cada torneo al crearse: tournament.draw_prize_multiplier).
@@ -95,7 +106,7 @@ def validate_join(table_id, buy_in):
         raise KeyError(f"No existe la mesa {table_id!r}")
     if not table["playable"]:
         raise ValueError(table["pending_reason"])
-    if table["variant"] == "omaha" and "engine" in bot_profiles(table):
+    if table["variant"].startswith("omaha") and "engine" in bot_profiles(table):
         raise ValueError("El Cerebro solo juega Hold'em")  # defensa: ninguna mesa de Omaha debe usarlo
     if not table["min_buy_in"] <= buy_in <= table["max_buy_in"]:
         raise ValueError(f"El buy-in debe estar entre {table['min_buy_in']} y {table['max_buy_in']} fichas")

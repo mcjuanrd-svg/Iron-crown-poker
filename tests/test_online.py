@@ -385,6 +385,113 @@ class OnlineTest(unittest.TestCase):
         finally:
             self.registry.settings.sitgo_fill_seconds = 0.2
 
+    def test_omaha_plo4_and_plo5_tables(self):
+        """Dos personas en FIVE KINGDOMS (PLO5) y otra en THE ROYAL FORGE (PLO4) a la vez: cada una con sus cartas,
+        mesas independientes, buy-in comprobado por el servidor y reconexión al mismo asiento."""
+        antes, self.registry.settings.max_timeouts = self.registry.settings.max_timeouts, 1000
+        try:
+            a, b, c = self.client(), self.client(), self.client()
+            with db.transaction(self.db_path) as conn:  # base de pruebas temporal: fichas para el buy-in de 20.000
+                for x in (a, b):
+                    ledger.post(conn, x.me["id"], 30_000, "dev_adjust", idem_key=f"plo5:{x.me['id']}")
+            # buy-in fuera de límites o mayor que la cartera: rechazado sin cobrar nada
+            for tid, buy in (("omaha-4", 4_999), ("omaha-4", 50_001), ("omaha-6", 50_000)):
+                self.assertEqual(a.post(f"/api/tables/{tid}/join", json={"buy_in": buy}).status_code, 400)
+            for buy in (19_999, 100_001):
+                self.assertEqual(a.post("/api/tables/omaha-5/join", json={"buy_in": buy}).status_code, 400)
+            self.assertEqual(self.balance(a), ledger.WELCOME_BONUS + 30_000)  # nada cobrado en los rechazos
+
+            ra = a.post("/api/tables/omaha-5/join", json={"buy_in": 20_000})
+            rb = b.post("/api/tables/omaha-5/join", json={"buy_in": 25_000})
+            rc = c.post("/api/tables/omaha-1/join", json={"buy_in": 1_000})
+            for r in (ra, rb, rc):
+                self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(ra.json()["table_id"], rb.json()["table_id"])
+            self.assertNotEqual(ra.json()["table_id"], rc.json()["table_id"])
+
+            with self.ws(a) as wa, self.ws(b) as wb, self.ws(c) as wc:
+                sb = self.until(wb, lambda m: m.get("my_seat") is not None and m["hand_number"] >= 1
+                                and m["players"][m["my_seat"]]["hole"])
+                sa = self.until(wa, lambda m: m["hand_number"] == sb["hand_number"] and m["players"][m["my_seat"]]["hole"])
+                sc = self.until(wc, lambda m: m.get("my_seat") is not None and m["players"][m["my_seat"]]["hole"])
+                for s, k, variant in ((sa, 5, "omaha5"), (sb, 5, "omaha5"), (sc, 4, "omaha")):
+                    self.assertEqual((s["variant"], s["hole_cards"], s["pot_limit"]), (variant, k, True))
+                    self.assertEqual(len(s["players"][s["my_seat"]]["hole"]), k)
+                self.assertEqual(sa["blinds"], [250, 500])
+                self.assertEqual(sc["blinds"], [5, 10])
+                # mismas manos en la misma mesa, sin cartas repetidas entre las dos personas
+                self.assertFalse(set(sa["players"][sa["my_seat"]]["hole"]) & set(sb["players"][sb["my_seat"]]["hole"]))
+                # una acción de A llega sincronizada a B (mismo action_id avanza en los dos)
+                turn = self.until(wa, lambda m: m["your_turn"])
+                wa.send(json.dumps({"type": "action", "action_id": turn["action_id"],
+                                    "action": "check" if not turn["to_call"] else "call"}))
+                self.until(wb, lambda m: any(h["seat"] == sa["my_seat"] for h in m.get("history") or [])
+                           or m["hand_number"] > turn["hand_number"])
+
+                # las tres juegan a la vez; cada una sigue leyendo hasta que todas acaban (un socket sin leer frena la mesa)
+                done, fin, errores = {k: set() for k in "abc"}, threading.Event(), []
+                fuera = set()
+                def jugar(nombre, sock):
+                    end = time.time() + 90
+                    while not fin.is_set() and time.time() < end:
+                        try:
+                            msg = json.loads(sock.recv(timeout=0.5))
+                        except TimeoutError:
+                            continue
+                        except Exception as exc:
+                            errores.append(f"{nombre}: {exc!r}")
+                            return
+                        if msg.get("type") != "state":
+                            continue
+                        if msg.get("my_seat") is None:  # se quedó sin fichas (pagar siempre puede costarlas todas)
+                            fuera.add(nombre)
+                        if not msg.get("started"):
+                            continue
+                        if msg.get("result"):
+                            done[nombre].add(msg["hand_number"])
+                        if all(len(v) >= 2 or k in fuera for k, v in done.items()):
+                            fin.set()
+                        if nombre in fuera:
+                            continue
+                        if msg.get("your_turn"):
+                            sock.send(json.dumps({"type": "action", "action_id": msg["action_id"],
+                                                  "action": "check" if not msg["to_call"] else "call"}))
+                hilos = [threading.Thread(target=jugar, args=args) for args in (("a", wa), ("b", wb), ("c", wc))]
+                for h in hilos:
+                    h.start()
+                for h in hilos:
+                    h.join(100)
+                self.assertFalse(errores, errores)
+                mesas = {t.id: (t.status, t.hand_no, t.pending and (t.pending["seat"], round(t.pending["deadline"] - time.monotonic(), 1)), [s and (s.is_bot, s.stack) for s in t.seats])
+                         for t in self.registry.tables.values()}
+                self.assertTrue(all(len(v) >= 2 or k in fuera for k, v in done.items()), (done, mesas))
+                self.assertTrue(len(done["a"]) >= 2 or len(done["b"]) >= 2)  # en la mesa PLO5 se jugaron manos
+
+            # reconexión: socket nuevo, misma mesa y mismo asiento (con quien siga sentado en cada mesa)
+            for nombre, x, antes_, variant in (("a", a, sa, "omaha5"), ("b", b, sb, "omaha5"), ("c", c, sc, "omaha")):
+                if nombre in fuera:
+                    continue
+                with self.ws(x) as again_ws:
+                    again = self.until(again_ws, lambda m: m.get("started"))
+                    self.assertEqual((again["my_seat"], again["variant"]), (antes_["my_seat"], variant))
+
+            for x in (a, b, c):
+                self.leave_and_settle(x)
+            with db.connect(self.db_path) as conn:
+                for nombre, x in (("a", a), ("b", b), ("c", c)):
+                    s = conn.execute("SELECT buy_in, stack FROM table_sessions WHERE user_id = ? ORDER BY id DESC",
+                                     (x.me["id"],)).fetchone()
+                    if nombre in fuera:
+                        self.assertEqual(s["stack"], 0)  # solo sale de la mesa sola si se queda sin fichas
+                    extra = 30_000 if x is not c else 0
+                    self.assertEqual(self.balance(x), ledger.WELCOME_BONUS + extra - s["buy_in"] + s["stack"])
+                variants = {r[0] for r in conn.execute(
+                    "SELECT DISTINCT h.variant FROM hands h JOIN hand_players hp ON hp.hand_id = h.id WHERE hp.user_id IN (?, ?)",
+                    (a.me["id"], c.me["id"]))}
+            self.assertEqual(variants, {"omaha", "omaha5"})
+        finally:
+            self.registry.settings.max_timeouts = antes
+
     def test_restart_recovers_chips(self):
         # una sesión abierta (servidor caído a mitad de mesa) se devuelve a la cartera al arrancar
         path = os.path.join(tempfile.mkdtemp(), "crash.db")

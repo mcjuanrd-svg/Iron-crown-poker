@@ -108,8 +108,8 @@ OMAHA_CATEGORY_STRENGTH = [0.05, 0.25, 0.5, 0.65, 0.78, 0.86, 0.93, 0.98, 1.0]
 
 
 def quick_strength(obs):
-    """Fuerza 0..1 sin Monte Carlo: Chen preflop, categoría + proyectos postflop. Entiende Omaha (4 cartas)."""
-    if len(obs.hole) == 4:
+    """Fuerza 0..1 sin Monte Carlo: Chen preflop, categoría + proyectos postflop. Entiende Omaha (4 o 5 cartas)."""
+    if len(obs.hole) >= 4:
         if not obs.board:
             return A.omaha_preflop_strength(obs.hole)
         # shortcut: sin proyectos de color/escalera en Omaha; contarlos haría a los bots más precisos

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from .. import analysis as A
 from .. import lobby as LOBBY
-from ..engine import Game, deal, format_history, seat_positions, shuffled_deck
+from ..engine import VARIANTS, Game, deal, format_history, seat_positions, shuffled_deck
 from .. import bots as BOTS
 from ..interactive import legal_actions, validate_action
 from ..simulator import replay_json
@@ -198,6 +198,8 @@ class OnlineTable:
     def __init__(self, table_id, catalog, settings, db_path, registry):
         self.id, self.catalog, self.settings, self.db_path, self.registry = table_id, catalog, settings, db_path, registry
         self.mode, self.variant = catalog["mode"], catalog["variant"]
+        self.hole_count, limit = VARIANTS[self.variant]  # PLO4 = 4 cartas, PLO5 = 5: lo fija la mesa, no el cliente
+        self.omaha, self.pot_limit = self.variant.startswith("omaha"), limit == "pot_limit"
         self.n = catalog["seats"]
         self.seats = [None] * self.n
         self.cond = threading.Condition(threading.RLock())
@@ -566,7 +568,7 @@ class OnlineTable:
             for i, seat in enumerate(self.seats):
                 if seat and not seat.is_bot and self.hand_start[i] > 0:
                     # jugada con la que ganó en el enfrentamiento final (sin enfrentamiento no se enseña: no cuenta)
-                    rank = (A.hand_meter(tuple(res.holes[i]), tuple(res.board), self.variant == "omaha")["made"]
+                    rank = (A.hand_meter(tuple(res.holes[i]), tuple(res.board), self.omaha)["made"]
                             if res.showdown and res.net[i] > 0 and not res.folded[i] and res.holes[i]
                             and len(res.board) == 5 else None)
                     conn.execute("INSERT INTO hand_players (hand_id, user_id, seat, net, won_rank) VALUES (?, ?, ?, ?, ?)",
@@ -632,8 +634,8 @@ class OnlineTable:
                     "rank": profile.rank_of(seat.user["level"]) if seat and seat.user and seat.user.get("level") else None})
             return {
                 "started": True, "table_id": self.id, "catalog_id": self.catalog["id"], "mode": self.mode,
-                "variant": self.variant, "hole_cards": 4 if self.variant == "omaha" else 2,
-                "pot_limit": self.variant == "omaha", "blinds": list(self.blinds), "hand_number": self.hand_no,
+                "variant": self.variant, "hole_cards": self.hole_count,
+                "pot_limit": self.pot_limit, "blinds": list(self.blinds), "hand_number": self.hand_no,
                 "status": self.status, "my_seat": me, "queued": queued, "players": players,
                 "board": [A.card_str(c) for c in board],
                 "pot": (p["obs"].pot if p else event["pot"] if event and not res else 0),
@@ -648,13 +650,13 @@ class OnlineTable:
                              "street": e["street"], "action": e["action"], "chips": e["chips"],
                              # all-in confirmado: puso fichas y se quedó sin ninguna (subida, igualada o ciega)
                              "all_in": e["chips"] > 0 and e["stacks"][e["seat"]] == 0} for e in self.events],
-                "result": {"net": res.net, "showdown": res.showdown, **hand_summary(res, self.variant == "omaha"),
+                "result": {"net": res.net, "showdown": res.showdown, **hand_summary(res, self.omaha),
                            "next_votes": len(self.next_votes),
-                           "moments": hand_moments(res, self.hand_start, self.blinds[1], self.variant == "omaha",
+                           "moments": hand_moments(res, self.hand_start, self.blinds[1], self.omaha,
                                                    self.settings)} if res else None,
                 # medidor de tu mano (lo que tienes ahora, no la probabilidad de ganar); solo para ti. Si te retiraste sigue
                 # con cada carta común: lo que habrías tenido (solo informa; no te devuelve a la mano ni cambia nada)
-                "hand_meter": A.hand_meter(tuple(self.holes[me]), tuple(board), self.variant == "omaha")
+                "hand_meter": A.hand_meter(tuple(self.holes[me]), tuple(board), self.omaha)
                 if me is not None and me in self.holes and self.hand_start[me] > 0 else None,
                 "tournament": self._tournament_view(user_id) if self.mode == "sitgo" else None,
                 "chat": [m for m in self.chat if m["user_id"] not in blocked and m["id"] not in hidden],

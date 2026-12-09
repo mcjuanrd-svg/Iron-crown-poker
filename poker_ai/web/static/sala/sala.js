@@ -369,6 +369,8 @@ function pintarModalidad() {
   pintarMesas();
 }
 
+const VARIANTE_OMAHA = {omaha: "omaha.4cartas", omaha5: "omaha.5cartas"};
+
 function nombreMesa(t) {
   if (t.name) return t.name;  // las mesas de Cash tienen nombre propio
   const c = LOBBY.categories.find(x => x.id === t.category);
@@ -376,8 +378,10 @@ function nombreMesa(t) {
 }
 
 function pintarMesas() {
-  $("#lista-mesas").className = categoria === "cash" ? "lista-mesas cash-escenario" : "lista-mesas";
+  $("#lista-mesas").className = categoria === "cash" ? "lista-mesas cash-escenario"
+    : categoria === "omaha" ? "lista-mesas cash-escenario omaha-escenario" : "lista-mesas";
   if (categoria === "cash") return pintarCash();
+  if (categoria === "omaha") return pintarOmaha();
   const ciegas = $("#f-ciegas").value, nivel = $("#f-nivel").value, abiertas = $("#f-abiertas").checked;
   const mesas = LOBBY.tables.filter(t => t.category === categoria
     && (!ciegas || (t.stakes || t.stakes_name) === ciegas) && (!nivel || String(t.level) === nivel)
@@ -393,7 +397,7 @@ function pintarMesas() {
       : `<button class="btn gold small llamada" data-unirse="${t.id}">${t.mode === "sitgo" ? "Inscribirse" : "Entrar"}</button>`;
     return `<div class="fila-mesa ${t.you_are_seated ? "sentado" : ""}">
       <div><div class="nombre">${esc(nombreMesa(t))}</div><div class="sub">${t.category === "sitgo" ? "Ciegas dobles cada 2 manos" : `Mesa ${esc(t.id.split("-")[1])}`}</div></div>
-      <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant === "omaha" ? "Pot-Limit" : "No-Limit"}</div></div>
+      <div class="dato">Ciegas ${t.small_blind}/${t.big_blind}<div class="sub">${t.category === "sitgo" ? `Stack inicial ${fmt(t.starting_stack)}` : t.variant.startsWith("omaha") ? "Pot-Limit" : "No-Limit"}</div></div>
       <div class="dato">${buyin}</div>
       <div class="dato" aria-label="${gente}">${gente}<div class="asientos-barra" aria-hidden="true">${barra}</div></div>
       <div>${esc(t.level_name)}<div class="sub">${esc(t.level_label)}</div></div>
@@ -435,6 +439,29 @@ function pintarCash() {
       <p class="cc-datos"><span><b class="cc-juego">NLH</b><i aria-hidden="true">|</i>${esc(tr("cash.ciegas", {sb: miles(t.small_blind), bb: miles(t.big_blind)}))}</span>
         <span>${esc(tr("cash.buyin", {min: miles(t.min_buy_in), max: miles(t.max_buy_in)}))}</span></p>
       ${boton}
+    </article>`;
+  }).join("");
+}
+
+// ---------------------------------------------------------------- Omaha: seis tarjetas sobre su fondo, como Cash
+// El arte definitivo (omaha/omaha-N.webp) ya lleva nombre, variante, ciegas, buy-in y su botón ENTRAR: la página solo
+// pone la zona de clic sobre ese ENTRAR y los datos reales para lectores de pantalla. Mismos efectos y misma entrada
+// que Cash (elegirCarta); el nivel lo vuelve a comprobar el servidor al sentarse.
+function pintarOmaha() {
+  cartaElegida = null; entrandoMesa = false;
+  const tuyo = LOBBY.player_level ?? 1;
+  $("#lista-mesas").innerHTML = `<h3 class="sr-only">${esc(tr("omaha.titulo"))}</h3>` + LOBBY.tables.filter(t => t.category === "omaha").map(t => {
+    const bloqueada = tuyo < t.min_player_level, nombre = nombreMesa(t);
+    const datos = [tr(VARIANTE_OMAHA[t.variant]), "Pot-Limit", tr("cash.ciegas", {sb: miles(t.small_blind), bb: miles(t.big_blind)}),
+      tr("cash.buyin", {min: miles(t.min_buy_in), max: miles(t.max_buy_in)}),
+      tr("cash.jugadores_aria", {n: Math.min(t.humans, t.seats), total: t.seats})].join(" · ");
+    const boton = t.you_are_seated
+      ? `<a class="co-entrar" href="#/mesa" aria-label="${esc(tr("cash.volver"))}: ${esc(nombre)}"></a>`
+      : `<button class="co-entrar" type="button" data-carta="${esc(t.id)}" ${bloqueada
+          ? `aria-disabled="true" aria-label="${esc(tr("cash.bloqueada_aria", {mesa: nombre, n: t.min_player_level, tuyo}))}"`
+          : `aria-label="${esc(tr("cash.entrar_aria", {mesa: nombre}))}"`}></button>`;
+    return `<article class="carta-cash carta-omaha${bloqueada ? " bloqueada" : ""}${t.you_are_seated ? " sentado" : ""}" data-mesa="${esc(t.id)}">
+      <h4 class="sr-only">${esc(nombre)}</h4><p class="sr-only">${esc(datos)}</p>${boton}
     </article>`;
   }).join("");
 }
@@ -574,7 +601,7 @@ function abrirSentarse(id) {
       + (t.min_player_level > 1 ? tr("entrar.nivel", {nivel: t.min_player_level}) : ""));  // el requisito solo si lo hay
   else detalle.textContent = t.mode === "sitgo"
     ? `Hold'em · 3 jugadores · stack ${fmt(t.starting_stack)} · ciegas ${t.small_blind}/${t.big_blind} que se duplican cada 2 manos · bots ${t.level_name}. Un solo ganador se lleva el premio, que se sortea al crear el torneo: ${fmt(t.prize_min)} fichas virtuales (2× la inscripción, 75 %) o 3×, 4× o 5× (hasta ${fmt(t.prize_max)}). Si faltan personas, los bots completan la mesa.`
-    : `${t.variant === "omaha" ? "Pot-Limit Omaha · " : ""}Ciegas ${t.small_blind}/${t.big_blind} · ${t.seats} asientos · bots ${t.level_name} (${t.level_label})`;
+    : `${VARIANTE_OMAHA[t.variant] ? `${tr(VARIANTE_OMAHA[t.variant])} · Pot-Limit · ` : ""}Ciegas ${t.small_blind}/${t.big_blind} · ${t.seats} asientos · bots ${t.level_name} (${t.level_label})`;
   const saldo = YO?.balance ?? 0, tope = Math.min(t.max_buy_in, saldo);
   buyin = {min: t.min_buy_in, max: Math.max(t.min_buy_in, tope), paso: t.big_blind, saldo};
   const fija = t.min_buy_in === t.max_buy_in;  // Sit & Go: la inscripción no se elige
@@ -806,7 +833,7 @@ function pintarMesa(t) {
     ? (t.status === "waiting" ? `Esperando jugadores: ${torneo.registered}/${torneo.seats}`
       : `Nivel ${torneo.level} · ciegas ${torneo.blinds.join("/")} · suben a ${torneo.next_blinds.join("/")} en ${torneo.hands_to_next_level} ${torneo.hands_to_next_level === 1 ? "mano" : "manos"}`)
       + ` · ${tr("sitgo.premio.linea", {n: fmt(torneo.prize), m: torneo.prize_multiplier})}`
-    : `${t.pot_limit ? "Pot-Limit · " : ""}Ciegas ${t.blinds[0]}/${t.blinds[1]}`;
+    : `${VARIANTE_OMAHA[t.variant] ? `${tr(VARIANTE_OMAHA[t.variant])} · ` : ""}${t.pot_limit ? "Pot-Limit · " : ""}Ciegas ${t.blinds[0]}/${t.blinds[1]}`;
   avisarPremioSitgo(t);
   montarSala(t);
   $("#mesa-info").innerHTML = `<strong>${esc(def ? nombreMesa(def) : "Mesa")}</strong>${ciegas}${def ? ` · ${esc(def.level_name)} <span class="bot-esquina-txt">bots</span>` : ""} · Mano ${t.hand_number}`;
@@ -831,7 +858,7 @@ function pintarMesa(t) {
     // la silla vacía solo donde no hay personaje sentado
     const silla = p.empty || p.out ? `<span class="silla" style="--sx:${g.silla[0]}%;--sy:${g.silla[1]}%;--sr:${g.silla[2]}deg"></span>` : "";
     if (p.empty) return `${silla}<div class="asiento vacio" style="--x:${g.x}%;--y:${g.y}%"><div class="placa"><div class="n">Libre</div></div></div>`;
-    const tam = p.hero ? (t.hole_cards === 4 ? "omaha" : "") : "mini";
+    const tam = p.hero ? (t.hole_cards === 5 ? "omaha5" : t.hole_cards === 4 ? "omaha" : "") : "mini";
     const enMano = t.status !== "waiting" && t.hand_number > 0;
     const cartas = p.hero && p.folded && enMano && !p.out && p.hole?.length
       ? cartasRetiradasHTML(p.hole, tam, volteoActivo(t))  // las tuyas siguen a la vista, oscurecidas (solo tú las recibes)
@@ -851,7 +878,7 @@ function pintarMesa(t) {
     const celeste = ganaMano?.asientos.includes(i) ? "celeste" : "";
     return `${silla}${dealer}<div class="asiento ${cobra} ${celeste} ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         data-asiento="${i}" style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas${fijo ? `, ${esc(tr("regalos.fijo", {regalo: tr(`regalo.${fijo.key}`), de: fijo.from_name, n: fijo.hands_left}))}` : ""}">
-      <div class="cartas${cel.clase}"${cel.estilo}>${cartas}</div>
+      <div class="cartas${t.hole_cards === 5 ? " cinco" : ""}${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${p.acting && t.seconds_left != null ? ledTiempo(t) : ""}${regaloFijo}${!p.hero && !p.empty && t.my_seat != null ? `<button type="button" class="regalo-rapido" data-regalo-rapido aria-label="${esc(tr("regalos.para_nombre", {nombre: p.name}))}"><img src="/sala/iconos/regalo.png" alt="" draggable="false"></button>` : ""}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
         <div class="n">${esc(p.name)}</div>
         ${p.bot ? `<div class="estilo"><span class="bot-marca">bot</span> · ${esc(p.style)}</div>` : ""}
