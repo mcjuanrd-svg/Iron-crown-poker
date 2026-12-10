@@ -63,9 +63,10 @@ test("cuenta atrás: sin barra aparte; el LED de la placa sigue el tiempo que da
   assert.match(ledTiempo({seconds_left: 0, turn_seconds: 10}), /--resto:0\.000/);
 });
 
-test("sin botón de all-in: el deslizador vertical llega a tu stack y en el tope exacto se manda all_in, una vez", () => {
+test("all-in: la marca del tope es un botón que sube la perilla al máximo; en el tope exacto se manda all_in, una vez", () => {
   const html = turnoHTML(turno());
-  assert.ok(!acciones(html).includes("all_in"));
+  assert.ok(!acciones(html).includes("all_in"));  // la marca no juega: lleva la perilla arriba y se confirma con el botón dorado
+  assert.match(html, /<button type="button" class="marca-todo" data-preset="1000" aria-label="All-in 1\.?000">All-in<\/button>/);
   assert.match(html, /id="subida-rango" min="20" max="1000"[^>]*aria-orientation="vertical"/);
   assert.match(html, /class="marca-todo"/);
   assert.deepStrictEqual(mensajeAccion("raise", turno(), "1000"), {type: "action", action_id: 7, action: "all_in", amount: 0});

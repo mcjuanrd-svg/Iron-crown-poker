@@ -297,7 +297,13 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .subida input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 26px; flex: 1 1 0; min-height: 50px; margin: 0;
   accent-color: var(--tono, #a33a48); cursor: pointer; }
 .marca-todo { white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-300); opacity: .6;
-  border-bottom: 2px solid currentColor; line-height: 1.3; }
+  border-bottom: 2px solid currentColor; line-height: 1.3;
+  font-family: inherit; padding: 0; margin: 0; background: none; border-top: 0; border-left: 0; border-right: 0; border-radius: 0;  /* botón: sube la perilla al tope (all-in) */
+  cursor: pointer; touch-action: manipulation; transition: opacity .12s, color .12s, text-shadow .12s; }
+.marca-todo:hover:not(:disabled) { opacity: 1; color: var(--gold-bright, #f3d27a); text-shadow: 0 0 6px rgba(243,210,122,.7); }
+.marca-todo:active:not(:disabled) { transform: scale(.92); }
+.marca-todo:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; opacity: 1; }
+.marca-todo:disabled { opacity: .3; cursor: default; }
 .subida.todo .marca-todo { opacity: 1; color: var(--gold-bright, #f3d27a); text-shadow: 0 0 6px rgba(243,210,122,.7); }
 :is(.panel-accion, .mando) .btn.accion { min-width: 0; min-height: 26px; padding: 3px 10px; font-size: 12px; font-weight: 700; line-height: 1.2;
   color: #f4ecdc; background: linear-gradient(#7a1f2b, #4a0f18); border: 1px solid #a33a48; border-radius: 6px;
@@ -714,8 +720,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   .mesa-vista .topbar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "volver sonido salir" "info info info"; gap: 6px 8px; }
   .mesa-vista .topbar > a { grid-area: volver; }
   .mesa-vista .topbar .btn { white-space: nowrap; }
-  .sonido-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }  /* solo el icono; el nombre sigue para lectores */
-  .sonido .btn { min-width: 44px; padding: 6px 10px; }
   .mesa-vista .topbar .sonido { grid-area: sonido; justify-self: center; margin: 0; }
   .mesa-vista .topbar #levantarse { grid-area: salir; }
   .mesa-vista .mesa-info { grid-area: info; font-size: 11.5px; line-height: 1.3; }
@@ -1472,7 +1476,9 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .pm-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pm-btn .tachado { position: absolute; left: 50%; top: 50%; translate: -50% -50%; stroke: #ff6b6b; stroke-width: 2.4; }
 .pm-btn[aria-pressed="true"] { color: #8d8576; }
-.pm-btn[aria-pressed="true"] .ondas { display: none; }
+.pm-icono { position: relative; display: inline-grid; place-items: center; vertical-align: -3px; }  /* la onda en el botón de la rueda */
+.pm-icono svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.pm-icono .tachado { position: absolute; inset: 0; stroke: #ff6b6b; stroke-width: 2.4; }
 #musica-volumen { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 84px; margin: 2px 0; accent-color: #e3b552; cursor: pointer; }
 @media (pointer: coarse) { .pm-btn { width: 44px; height: 44px; } #musica-volumen { width: 32px; height: 100px; } }
 /* sin hueco libre a la derecha (la antorcha y el lobby ocupan el margen por debajo de 1480 px, con barra de scroll): fila bajo «Salir» y el lobby baja un poco, para no tapar nada */

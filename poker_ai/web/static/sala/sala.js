@@ -1188,13 +1188,14 @@ function celebrarAllIn(t) {
 }
 // ---------------------------------------------------------------- música del lobby (en bucle; nunca en la mesa ni durante la intro)
 // Suena si la intro ya terminó, hay sesión, no estás en una mesa y no está silenciada ni ella ni todo el juego.
-let musica = leerSonido(localStorage.getItem("rp_musica"));  // solo cuenta el volumen: se calla con el altavoz (todo el sonido)
+let musica = leerSonido(localStorage.getItem("rp_musica"));  // {silencio, volumen}: la música va aparte de los efectos
 // Se descarga al arrancar, mientras se ve la intro, para que empiece al instante al llegar al lobby.
 const pista = Object.assign(new Audio("/sala/audio/lobby.mp3"), {loop: true, preload: "auto"});
 let introHecha = false, rutaActual = "", sinPermiso = false;
-const ICONO_ALTAVOZ = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="ondas" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+const ICONO_NOTA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>`;
+const ICONO_ONDA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 9v6M10 5v14M14 8v8M18 4v16M22 12h-2"/></svg>`;  // onda de sonido: los efectos
 const TACHADO = `<svg class="tachado" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/></svg>`;
-const debeSonar = () => introHecha && YO && rutaActual !== "#/mesa" && rutaActual !== "#/entrar" && !sonido.silencio
+const debeSonar = () => introHecha && YO && rutaActual !== "#/mesa" && rutaActual !== "#/entrar" && !musica.silencio
   && !(rutaActual.startsWith("#/tienda") && (ruedaGirando || !musicaEnTienda));  // en la tienda, solo tras una tirada
 const FUNDIDO_MS = 1500;
 let fundido = null;
@@ -1235,30 +1236,34 @@ function desbloquearAudio() {
 }
 GESTOS.forEach(g => addEventListener(g, desbloquearAudio, true));
 function pintarMusica() {
-  const t = $("#todo-silencio");
-  const textoT = tr(sonido.silencio ? "musica.todo.activar" : "musica.todo.silenciar");
-  t.setAttribute("aria-pressed", String(sonido.silencio));
-  t.setAttribute("aria-label", textoT); t.title = textoT;
-  t.innerHTML = ICONO_ALTAVOZ + (sonido.silencio ? TACHADO : "");
+  for (const id of ["#musica-silencio", "#mesa-musica"]) pintarIcono($(id), ICONO_NOTA, musica.silencio, "musica");
+  pintarIcono($("#efectos-silencio"), ICONO_ONDA, sonido.silencio, "efectos");
   const v = $("#musica-volumen");
+// botón de icono: nota (música) u onda (efectos), tachado si está silenciado
+function pintarIcono(b, icono, silencio, clave) {
+  const texto = tr(`${clave}.${silencio ? "activar" : "silenciar"}`);
+  b.setAttribute("aria-pressed", String(silencio));
+  b.setAttribute("aria-label", texto); b.title = texto;
+  b.innerHTML = icono + (silencio ? TACHADO : "");
+}
   v.value = musica.volumen; v.title = `${tr("musica.volumen")}: ${musica.volumen} %`;
 }
 function guardarMusica() { localStorage.setItem("rp_musica", JSON.stringify(musica)); sonarMusica(); }
-$("#todo-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
-// tocar el volumen de la música quita el silencio del altavoz y suena al volumen elegido
-function activarMusica() { if (sonido.silencio) { sonido.silencio = false; guardarSonido(); } }
+for (const id of ["#musica-silencio", "#mesa-musica"])  // la nota: solo la música (en la mesa no suena; se guarda para el lobby)
+  $(id).addEventListener("click", () => { musica.silencio = !musica.silencio; guardarMusica(); pintarMusica(); });
+$("#efectos-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
+// tocar el volumen de la música quita su silencio y suena al volumen elegido (los efectos no se tocan)
+function activarMusica() { if (musica.silencio) { musica.silencio = false; guardarMusica(); } }
 $("#musica-volumen").addEventListener("pointerdown", activarMusica);  // también con un clic que no cambia el valor
 $("#musica-volumen").addEventListener("input", e => { musica.volumen = +e.target.value; activarMusica(); guardarMusica(); });
 
 function pintarSonido() {
-  const b = $("#sonido-silencio");
-  b.setAttribute("aria-pressed", String(sonido.silencio));
-  b.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> <span class="sonido-texto">${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}</span>`;
+  pintarIcono($("#sonido-silencio"), ICONO_ONDA, sonido.silencio, "efectos");
   $("#sonido-volumen").value = sonido.volumen;
   $("#sonido-volumen").disabled = sonido.silencio;
   const r = $("#rueda-sonido");  // el mismo ajuste, junto a la rueda (en la tienda no está la barra de la mesa)
   r.setAttribute("aria-pressed", String(sonido.silencio));
-  r.innerHTML = `<span aria-hidden="true">${sonido.silencio ? "🔇" : "🔊"}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
+  r.innerHTML = `<span class="pm-icono">${ICONO_ONDA}${sonido.silencio ? TACHADO : ""}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
   pintarMusica();
 }
 function guardarSonido() { localStorage.setItem("rp_sonido", JSON.stringify(sonido)); if (sonido.silencio) pararTics(); pintarSonido(); sonarMusica(); }

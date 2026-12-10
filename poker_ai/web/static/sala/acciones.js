@@ -56,7 +56,7 @@ function turnoHTML(t, fmt = fmtFichas) {
       ${t.to_call ? tr("turno.igualar_cuanto", {fichas: fmt(t.to_call)}) : tr("turno.puedes_pasar")}</span>
     ${subir ? `<div class="subida${todo ? " todo" : ""}" style="--tono:${tonoSubida(t, t.min_raise)}">
       <input type="number" id="subida-valor" min="${t.min_raise}" max="${tope}" value="${t.min_raise}" aria-label="${tr("accion.subir_fichas")}">
-      ${tope >= t.hero_stack ? `<span class="marca-todo" aria-hidden="true">${tr("accion.al_maximo")}</span>` : ""}
+      ${tope >= t.hero_stack ? `<button type="button" class="marca-todo" data-preset="${tope}" aria-label="${tr("accion.all_in", {fichas: fmt(t.hero_stack)})}">${tr("accion.al_maximo")}</button>` : ""}
       <input type="range" id="subida-rango" min="${t.min_raise}" max="${tope}" step="1" value="${t.min_raise}" aria-orientation="vertical" aria-label="${tr("accion.subir_fichas")}">
     </div>` : ""}
     <div class="botones-accion">

@@ -118,9 +118,10 @@
       <button class="btn rojo small" id="salir">Salir</button>
     </div>
   </header>
-  <!-- música del lobby (sala.js, musica): bajo «Salir». El altavoz calla todo el sonido del juego; la barra, el volumen de la música -->
+  <!-- música del lobby (sala.js, musica): bajo «Salir». La nota calla solo la música; la onda, solo los efectos; la barra, el volumen de la música -->
   <div class="panel-musica" role="group" data-i18n-aria="musica.grupo" aria-label="Música y sonido">
-    <button type="button" class="pm-btn" id="todo-silencio" aria-pressed="false"></button>
+    <button type="button" class="pm-btn" id="musica-silencio" aria-pressed="false"></button>
+    <button type="button" class="pm-btn" id="efectos-silencio" aria-pressed="false"></button>
     <input type="range" id="musica-volumen" min="0" max="100" step="5" data-i18n-aria="musica.volumen" aria-label="Volumen de la música del lobby">
   </div>
 
@@ -236,7 +237,8 @@
     <div class="mesa-info" id="mesa-info"></div>
     <div class="sonido" role="group" aria-labelledby="sonido-etiqueta">
       <span id="sonido-etiqueta" class="sr-only" data-i18n="sonido.grupo">Sonido</span>
-      <button type="button" class="btn ghost small" id="sonido-silencio" aria-pressed="false"></button>
+      <button type="button" class="pm-btn" id="mesa-musica" aria-pressed="false"></button>
+      <button type="button" class="pm-btn" id="sonido-silencio" aria-pressed="false"></button>
       <input type="range" id="sonido-volumen" min="0" max="100" step="5" data-i18n-aria="sonido.volumen">
     </div>
     <button class="btn ghost small" id="levantarse">Levantarse</button>
