@@ -1188,14 +1188,13 @@ function celebrarAllIn(t) {
 }
 // ---------------------------------------------------------------- música del lobby (en bucle; nunca en la mesa ni durante la intro)
 // Suena si la intro ya terminó, hay sesión, no estás en una mesa y no está silenciada ni ella ni todo el juego.
-let musica = leerSonido(localStorage.getItem("rp_musica"));  // {silencio, volumen}, como el sonido del juego
+let musica = leerSonido(localStorage.getItem("rp_musica"));  // solo cuenta el volumen: se calla con el altavoz (todo el sonido)
 // Se descarga al arrancar, mientras se ve la intro, para que empiece al instante al llegar al lobby.
 const pista = Object.assign(new Audio("/sala/audio/lobby.mp3"), {loop: true, preload: "auto"});
 let introHecha = false, rutaActual = "", sinPermiso = false;
-const ICONO_NOTA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>`;
 const ICONO_ALTAVOZ = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="ondas" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 const TACHADO = `<svg class="tachado" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/></svg>`;
-const debeSonar = () => introHecha && YO && rutaActual !== "#/mesa" && rutaActual !== "#/entrar" && !musica.silencio && !sonido.silencio
+const debeSonar = () => introHecha && YO && rutaActual !== "#/mesa" && rutaActual !== "#/entrar" && !sonido.silencio
   && !(rutaActual.startsWith("#/tienda") && (ruedaGirando || !musicaEnTienda));  // en la tienda, solo tras una tirada
 const FUNDIDO_MS = 1500;
 let fundido = null;
@@ -1236,11 +1235,7 @@ function desbloquearAudio() {
 }
 GESTOS.forEach(g => addEventListener(g, desbloquearAudio, true));
 function pintarMusica() {
-  const m = $("#musica-silencio"), t = $("#todo-silencio");
-  const textoM = tr(musica.silencio ? "musica.activar" : "musica.silenciar");
-  m.setAttribute("aria-pressed", String(musica.silencio));
-  m.setAttribute("aria-label", textoM); m.title = textoM;
-  m.innerHTML = ICONO_NOTA + (musica.silencio ? TACHADO : "");
+  const t = $("#todo-silencio");
   const textoT = tr(sonido.silencio ? "musica.todo.activar" : "musica.todo.silenciar");
   t.setAttribute("aria-pressed", String(sonido.silencio));
   t.setAttribute("aria-label", textoT); t.title = textoT;
@@ -1249,13 +1244,9 @@ function pintarMusica() {
   v.value = musica.volumen; v.title = `${tr("musica.volumen")}: ${musica.volumen} %`;
 }
 function guardarMusica() { localStorage.setItem("rp_musica", JSON.stringify(musica)); sonarMusica(); }
-$("#musica-silencio").addEventListener("click", () => { musica.silencio = !musica.silencio; guardarMusica(); });
 $("#todo-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
-// tocar el volumen de la música quita el silencio (el de la música y el de todo el juego) y suena al volumen elegido
-function activarMusica() {
-  if (sonido.silencio) { sonido.silencio = false; guardarSonido(); }
-  if (musica.silencio) { musica.silencio = false; guardarMusica(); }
-}
+// tocar el volumen de la música quita el silencio del altavoz y suena al volumen elegido
+function activarMusica() { if (sonido.silencio) { sonido.silencio = false; guardarSonido(); } }
 $("#musica-volumen").addEventListener("pointerdown", activarMusica);  // también con un clic que no cambia el valor
 $("#musica-volumen").addEventListener("input", e => { musica.volumen = +e.target.value; activarMusica(); guardarMusica(); });
 
