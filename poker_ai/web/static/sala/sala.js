@@ -1251,7 +1251,13 @@ function pintarMusica() {
 function guardarMusica() { localStorage.setItem("rp_musica", JSON.stringify(musica)); sonarMusica(); }
 $("#musica-silencio").addEventListener("click", () => { musica.silencio = !musica.silencio; guardarMusica(); });
 $("#todo-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
-$("#musica-volumen").addEventListener("input", e => { musica.volumen = +e.target.value; guardarMusica(); });
+// tocar el volumen de la música quita el silencio (el de la música y el de todo el juego) y suena al volumen elegido
+function activarMusica() {
+  if (sonido.silencio) { sonido.silencio = false; guardarSonido(); }
+  if (musica.silencio) { musica.silencio = false; guardarMusica(); }
+}
+$("#musica-volumen").addEventListener("pointerdown", activarMusica);  // también con un clic que no cambia el valor
+$("#musica-volumen").addEventListener("input", e => { musica.volumen = +e.target.value; activarMusica(); guardarMusica(); });
 
 function pintarSonido() {
   const b = $("#sonido-silencio");
