@@ -1608,6 +1608,8 @@ function pintarAcciones(t, geo) {
   const recarga = t.mode === "cash" && t.my_seat != null;  // AUTO RELOAD: siempre a mano, a la derecha de la apuesta
   mando.hidden = !t.your_turn && !recarga;
   mando.classList.toggle("reposo", !t.your_turn);
+  $("#recarga-movil").hidden = !recarga;
+  $("#recarga-movil").innerHTML = recarga ? recargaHTML(t) : "";
   if (recarga) mando.style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
   // fuera de tu turno, huecos invisibles del mismo ancho: el botón no se mueve de sitio
   const sinFichas = recarga && t.players[t.my_seat].no_chips;  // tu recompra, donde irían los botones de apuesta
@@ -1716,7 +1718,7 @@ function sincronizarRecarga(msg) {
   if (clave && clave !== avisoRecarga) avisar(tr(msg.reload_notice === "partial" ? "recarga.parcial" : "recarga.sin_saldo"));
   avisoRecarga = clave;
 }
-$("#mando").addEventListener("click", e => {
+function pulsarRecarga(e) {
   const b = e.target.closest("[data-recarga]");
   if (!b || !estado) return;
   const on = !estado.auto_reload;
@@ -1728,7 +1730,9 @@ $("#mando").addEventListener("click", e => {
     estado.auto_reload = !on;
     localStorage.setItem("rp_auto_reload", on ? "0" : "1");
   });
-});
+}
+$("#mando").addEventListener("click", pulsarRecarga);
+$("#recarga-movil").addEventListener("click", pulsarRecarga);
 $("#panel-accion").addEventListener("click", pulsarAccion);
 $("#mando").addEventListener("click", pulsarAccion);
 

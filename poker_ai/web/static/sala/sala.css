@@ -321,10 +321,11 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
   border-color: #f3d27a; box-shadow: 0 0 14px rgba(243,210,122,.45), 0 4px 14px rgba(0,0,0,.55); }
 .recompra-caja .sin-fichas-nota { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .recompra-btn { flex: 1; min-height: 32px; padding: 4px 10px; font-size: 13px; font-weight: 800; }
-@media (max-width: 640px) {  /* sin hueco a la derecha: AUTO RELOAD va encima de la barra, alineado a su borde derecho */
-  .mando { flex-wrap: wrap; width: 151px; justify-content: flex-end; }
-  .recarga-caja { order: -1; flex-basis: 100%; display: flex; justify-content: flex-end; }
-  .recarga { flex-direction: row; width: auto; min-height: 44px; padding: 4px 10px; }
+.recarga-movil { display: none; }
+@media (max-width: 640px) {  /* sin hueco a la derecha de la barra: AUTO RELOAD va a la esquina de arriba a la derecha */
+  .mando .recarga-caja { display: none; }
+  .recarga-movil:not([hidden]) { display: block; position: absolute; right: 6px; top: 6px; z-index: 6; }
+  .recarga { flex-direction: row; width: auto; min-height: 40px; padding: 4px 10px; }
   .mando .recompra-caja { flex-direction: column; gap: 4px; }
   .recompra-btn { min-height: 44px; font-size: 12px; }
 }
