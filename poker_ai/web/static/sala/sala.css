@@ -264,10 +264,25 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .asiento.heroe .placa { border-color: var(--gold-500); }
 /* tu asiento, un poco más abajo: más aire entre tus cartas y el centro de la mesa */
 .asiento.heroe { transform: translate(-50%, -38%); }
-.asiento.retirado { opacity: .45; }
+.asiento.retirado > :not(.ultima) { opacity: .45; }  /* la etiqueta «Se retira» se lee entera */
 .dealer { position: absolute; left: var(--dx); top: var(--dy); transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%;
   background: var(--ivory); color: #111; font-weight: 800; font-size: 10px; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .ultima { font-size: 11px; font-weight: 700; color: var(--gold-300); min-height: 15px; text-transform: uppercase; letter-spacing: .05em; }
+/* última decisión de cada jugador: etiqueta compacta en el hueco de .ultima, bajo su placa (no ocupa sitio nuevo).
+   Medidas = las de antes × 1,15. El fondo es la madera pintada de herramientas/etiquetas a su tamaño original
+   (background-size: auto): la etiqueta es una ventana que recorta el centro, nunca la estira */
+.accion-chip { display: inline-block; padding: 1.15px 5.75px; border-radius: 4.6px; font-size: 11.5px; font-weight: 800; line-height: 1.4;
+  letter-spacing: .02em; white-space: nowrap; border: 1px solid rgba(0,0,0,.5); pointer-events: none;
+  background: var(--madera) center / auto no-repeat; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 1px #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 3px rgba(0,0,0,.6); }
+.ac-pasa { --madera: url(/sala/etiquetas/amarilla.webp); color: #17120a; text-shadow: 0 1px 0 rgba(255,240,170,.7); }
+.ac-retira { --madera: url(/sala/etiquetas/roja.webp); }
+.ac-sube { --madera: url(/sala/etiquetas/verde.webp); }
+.ac-allin { --madera: url(/sala/etiquetas/verde.webp); border-color: #8ff0b4;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 6px rgba(76,240,138,.55); }
+.ac-ciega { --madera: url(/sala/etiquetas/negra.webp); color: #f4f1ea; border-color: rgba(255,255,255,.25); }
+/* móvil: sin hueco entre asientos; la etiqueta se aparta hacia el borde de la pantalla (lejos de la mesa y de tu placa) */
+@media (max-width: 640px) { .asiento.lado-izq .accion-chip { translate: -9px 0; } .asiento.lado-der .accion-chip { translate: 9px 0; } }
 .resultado-neto { font-size: 12px; font-weight: 700; }
 .resultado-neto.gana { color: var(--ok); }
 .resultado-neto.pierde { color: var(--danger); }
@@ -284,6 +299,35 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .mando > .subida, .mando > .botones-accion { flex: none; box-sizing: content-box; padding: 7px; border-radius: 10px;
   background: rgba(10,15,30,.86); border: 1px solid var(--gold-500); box-shadow: 0 4px 14px rgba(0,0,0,.55); }
 .mando[hidden] { display: none; }
+/* fuera de tu turno solo queda AUTO RELOAD; los huecos guardan el ancho de la barra para que no se mueva */
+.mando.reposo { pointer-events: none; }
+.mando.reposo > .hueco { visibility: hidden; height: 0; padding-block: 0; }
+.recarga-caja { flex: none; align-self: flex-start; pointer-events: auto; }
+.recarga { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 7px 4px; cursor: pointer;
+  font-family: inherit; font-size: 10px; font-weight: 800; line-height: 1.15; letter-spacing: .06em; color: var(--gold-300); touch-action: manipulation;
+  background: rgba(10,15,30,.86); border: 1px solid var(--gold-500); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.55);
+  transition: background .12s, color .12s, border-color .12s; }
+.recarga:hover { background: rgba(30,36,56,.92); color: #f3d27a; }
+.recarga:focus-visible { outline: 2px solid #ffe27a; outline-offset: 2px; }
+.recarga-luz { width: 10px; height: 10px; border-radius: 50%; background: #3a3f4c; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.recarga.activa { color: #f4ecdc; border-color: #3cbf6a; background: linear-gradient(rgba(20,60,36,.92), rgba(10,32,20,.92)); }
+.recarga.activa .recarga-luz { background: #4cf08a; box-shadow: 0 0 8px #4cf08a; }
+/* cash, sin fichas: sigue sentado, apagado y en gris (distinto de retirarse, que solo se atenúa) */
+.asiento.sin-fichas .placa, .pj.sin-fichas { filter: grayscale(1) brightness(.5); }
+.recompra-cuenta { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 800;
+  color: #2a1a05; background: radial-gradient(#f3d27a, #c99a3a); box-shadow: 0 0 10px rgba(243,210,122,.8); }
+.sin-fichas-nota { color: #b9b2a4; font-weight: 700; }
+.mando .recompra-caja { display: flex; align-items: center; gap: 10px; align-self: flex-start; pointer-events: auto;
+  border-color: #f3d27a; box-shadow: 0 0 14px rgba(243,210,122,.45), 0 4px 14px rgba(0,0,0,.55); }
+.recompra-caja .sin-fichas-nota { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.recompra-btn { flex: 1; min-height: 32px; padding: 4px 10px; font-size: 13px; font-weight: 800; }
+@media (max-width: 640px) {  /* sin hueco a la derecha: AUTO RELOAD va encima de la barra, alineado a su borde derecho */
+  .mando { flex-wrap: wrap; width: 151px; justify-content: flex-end; }
+  .recarga-caja { order: -1; flex-basis: 100%; display: flex; justify-content: flex-end; }
+  .recarga { flex-direction: row; width: auto; min-height: 44px; padding: 4px 10px; }
+  .mando .recompra-caja { flex-direction: column; gap: 4px; }
+  .recompra-btn { min-height: 44px; font-size: 12px; }
+}
 .botones-accion { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 212px; align-content: start; }
 .mando .basicas, .mando .presets { grid-column: 1 / -1; }
 .mando .basicas > * { flex: 1; }
@@ -1476,9 +1520,6 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
 .pm-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pm-btn .tachado { position: absolute; left: 50%; top: 50%; translate: -50% -50%; stroke: #ff6b6b; stroke-width: 2.4; }
 .pm-btn[aria-pressed="true"] { color: #8d8576; }
-.pm-icono { position: relative; display: inline-grid; place-items: center; vertical-align: -3px; }  /* la onda en el botón de la rueda */
-.pm-icono svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.pm-icono .tachado { position: absolute; inset: 0; stroke: #ff6b6b; stroke-width: 2.4; }
 #musica-volumen { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 84px; margin: 2px 0; accent-color: #e3b552; cursor: pointer; }
 @media (pointer: coarse) { .pm-btn { width: 44px; height: 44px; } #musica-volumen { width: 32px; height: 100px; } }
 /* sin hueco libre a la derecha (la antorcha y el lobby ocupan el margen por debajo de 1480 px, con barra de scroll): fila bajo «Salir» y el lobby baja un poco, para no tapar nada */

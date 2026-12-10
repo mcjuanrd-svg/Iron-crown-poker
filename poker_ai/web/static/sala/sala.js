@@ -23,6 +23,15 @@ const ARTE = Object.fromEntries(["cash", "omaha", "sitgo"].map(id =>
   [id, `<img src="/sala/lobby/entrada-${id}.webp" alt="" draggable="false"><img class="brillo-nombre" src="/sala/lobby/entrada-${id}-brillo.webp" alt="" draggable="false">`]));
 const ACCIONES = {fold: "Se retira", check: "Pasa", call: "Iguala", bet: "Apuesta", raise: "Sube", all_in: "All-in",
   small_blind: "Pone la SB", big_blind: "Pone la BB"};
+// etiqueta de color bajo la placa: amarillo pasa, rojo se retira, verde iguala/apuesta/sube, verde fuerte all-in,
+// negro las ciegas («BB 200»: la cantidad es la que puso, de la mesa)
+function etiquetaAccion(u) {
+  const ciega = {small_blind: "SB", big_blind: "BB"}[u.action];
+  const todo = u.action === "all_in" || u.all_in;
+  const clase = ciega ? "ac-ciega" : u.action === "fold" ? "ac-retira" : u.action === "check" ? "ac-pasa" : todo ? "ac-allin" : "ac-sube";
+  const texto = ciega ? `${ciega} ${fmt(u.chips)}` : (todo ? ACCIONES.all_in : ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "");
+  return `<span class="accion-chip ${clase}">${esc(texto)}</span>`;
+}
 const FASES = {preflop: "Preflop", flop: "Flop", turn: "Turn", river: "River"};
 
 // ---------------------------------------------------------------- sesión y navegación
@@ -731,6 +740,8 @@ function conectar() {
       if (inactivo) { inactivo = false; avisar(tr("mesa.inactivo_fuera")); }
       cargarYo(); ir("#/lobby"); return;
     }
+    for (const p of msg.players || []) p.rebuy_end = performance.now() + (p.rebuy_seconds || 0) * 1000;
+    sincronizarRecarga(msg);
     estado = msg;
     inactivo = msg.my_seat != null && !!msg.players[msg.my_seat].inactive;  // el servidor te levanta por inactividad
     pintarMesa(estado);
@@ -843,9 +854,9 @@ function pintarMesa(t) {
   // el crupier (no juega: sin cartas, sin asiento, sin acciones) se sienta enfrente de ti
   $("#mesa").style.setProperty("--crx", `${geo.crupier.x}%`);
   $("#mesa").style.setProperty("--cry", `${geo.crupier.y}%`);
-  const ultimas = {};
+  const ultimas = {};  // la última decisión de cada jugador en esta mano; la mano nueva llega con el historial vacío
   const calle = t.history.length ? t.history[t.history.length - 1].street : null;
-  for (const h of t.history) if (h.street === calle) ultimas[h.seat] = h;
+  for (const h of t.history) ultimas[h.seat] = h;
   const final = t.result;
   const celebrando = celebracion(t, Date.now(), memoriaCelebracion);
   const ganaMano = anuncioGanador(t);
@@ -870,14 +881,18 @@ function pintarMesa(t) {
     const u = ultimas[i];
     const neto = final ? final.net[i] : null;
     const dealer = enMano && p.position === "BTN" ? `<span class="dealer" style="--dx:${g.dealer[0]}%;--dy:${g.dealer[1]}%" aria-label="botón del dealer">D</span>` : "";
-    const nota = p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
+    // cash, sin fichas: cuenta atrás de la recompra (4 s) y luego «Sin fichas», apagado; sigue sentado
+    const quedan = p.no_chips ? Math.ceil((p.rebuy_end - performance.now()) / 1000) : 0;
+    const apagado = p.no_chips && quedan <= 0;
+    const recompra = p.no_chips ? cuentaRecompraHTML(p, quedan) : "";  // tu botón va junto a AUTO RELOAD
+    const nota = recompra || (p.out ? "Eliminado" : p.leaving ? "Se levanta" : neto ? `<span class="resultado-neto ${neto > 0 ? "gana" : "pierde"}">${neto > 0 ? "+" : ""}${fmt(neto)}</span>`
       : p.acting && !p.hero && t.seconds_left != null ? `<span class="reloj" data-reloj>${Math.ceil(t.seconds_left || 0)}</span>`
-      : u ? esc(ACCIONES[u.action] || u.action) + (u.chips ? ` ${fmt(u.chips)}` : "") : "";
+      : u ? etiquetaAccion(u) : "");
     const cobra = final?.winners?.some(w => w.seat === i) ? "gana-mano" : "";
     const fijo = (t.gifts_shown || []).find(g => g.seat === i);
     const regaloFijo = fijo ? regaloFijoHTML(fijo, (k, v) => esc(tr(k, v)), regaloLlega(fijo.id)) : "";
     const celeste = ganaMano?.asientos.includes(i) ? "celeste" : "";
-    return `${silla}${dealer}<div class="asiento ${cobra} ${celeste} ${p.hero ? "heroe" : ""} ${p.folded || p.out ? "retirado" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
+    return `${silla}${dealer}<div class="asiento ${cobra} ${celeste} ${p.hero ? "heroe" : ""} ${(p.folded && !p.no_chips) || p.out ? "retirado" : ""} ${apagado ? "sin-fichas" : ""} ${g.x < 45 ? "lado-izq" : g.x > 55 ? "lado-der" : ""} ${p.hero && t.your_turn ? "turno" : ""} ${p.acting && !p.hero ? "actuando" : ""}"
         data-asiento="${i}" style="--x:${g.x}%;--y:${g.y}%" aria-label="${esc(p.name)}${p.bot ? ", bot" : ""}${pos ? `, ${pos}` : ""}, ${fmt(p.stack)} fichas${fijo ? `, ${esc(tr("regalos.fijo", {regalo: tr(`regalo.${fijo.key}`), de: fijo.from_name, n: fijo.hands_left}))}` : ""}">
       <div class="cartas${t.hole_cards === 5 ? " cinco" : ""}${cel.clase}"${cel.estilo}>${cartas}</div>
       <div class="placa${p.rank ? ` rango-${p.rank}` : ""}">${p.acting && t.seconds_left != null ? ledTiempo(t) : ""}${regaloFijo}${!p.hero && !p.empty && t.my_seat != null ? `<button type="button" class="regalo-rapido" data-regalo-rapido aria-label="${esc(tr("regalos.para_nombre", {nombre: p.name}))}"><img src="/sala/iconos/regalo.png" alt="" draggable="false"></button>` : ""}<span class="placa-av">${avatar(p.cosmetics, p.bot)}${nivelHTML(p)}</span>
@@ -1166,7 +1181,8 @@ function pintarPersonajes(t, geo) {
     // comunes: sin personaje; su placa sigue con el avatar
     if (lado !== (x > 51 ? 1 : -1) && (y < 35 || $(".salon").dataset.sala)) { el.remove(); return; }
     el.style.cssText = `--px:${x}%;--py:${y}%;--lado:${lado};--i:${i};--giro:${d.giro}deg;--espejo:${d.espejo ? -1 : 1};--hacia:${d.hacia}deg;--alza:${d.alza}deg`;  // mismos valores: no reinicia nada
-    const clase = `${estado} ${momentoPersonaje(t, i, estado)}`.trim();
+    const sinFichas = p.no_chips && p.rebuy_end <= performance.now() ? " sin-fichas" : "";
+    const clase = `${estado} ${momentoPersonaje(t, i, estado)}${sinFichas}`.trim();
     if (el.dataset.estado !== clase) { el.className = `pj ${clase}`; el.dataset.estado = clase; }
   });
 }
@@ -1235,10 +1251,6 @@ function desbloquearAudio() {
   }, () => {});
 }
 GESTOS.forEach(g => addEventListener(g, desbloquearAudio, true));
-function pintarMusica() {
-  for (const id of ["#musica-silencio", "#mesa-musica"]) pintarIcono($(id), ICONO_NOTA, musica.silencio, "musica");
-  pintarIcono($("#efectos-silencio"), ICONO_ONDA, sonido.silencio, "efectos");
-  const v = $("#musica-volumen");
 // botón de icono: nota (música) u onda (efectos), tachado si está silenciado
 function pintarIcono(b, icono, silencio, clave) {
   const texto = tr(`${clave}.${silencio ? "activar" : "silenciar"}`);
@@ -1246,6 +1258,10 @@ function pintarIcono(b, icono, silencio, clave) {
   b.setAttribute("aria-label", texto); b.title = texto;
   b.innerHTML = icono + (silencio ? TACHADO : "");
 }
+function pintarMusica() {
+  for (const id of ["#musica-silencio", "#mesa-musica"]) pintarIcono($(id), ICONO_NOTA, musica.silencio, "musica");
+  pintarIcono($("#efectos-silencio"), ICONO_ONDA, sonido.silencio, "efectos");
+  const v = $("#musica-volumen");
   v.value = musica.volumen; v.title = `${tr("musica.volumen")}: ${musica.volumen} %`;
 }
 function guardarMusica() { localStorage.setItem("rp_musica", JSON.stringify(musica)); sonarMusica(); }
@@ -1261,14 +1277,10 @@ function pintarSonido() {
   pintarIcono($("#sonido-silencio"), ICONO_ONDA, sonido.silencio, "efectos");
   $("#sonido-volumen").value = sonido.volumen;
   $("#sonido-volumen").disabled = sonido.silencio;
-  const r = $("#rueda-sonido");  // el mismo ajuste, junto a la rueda (en la tienda no está la barra de la mesa)
-  r.setAttribute("aria-pressed", String(sonido.silencio));
-  r.innerHTML = `<span class="pm-icono">${ICONO_ONDA}${sonido.silencio ? TACHADO : ""}</span> ${esc(tr(sonido.silencio ? "sonido.silenciado" : "sonido.silenciar"))}`;
   pintarMusica();
 }
 function guardarSonido() { localStorage.setItem("rp_sonido", JSON.stringify(sonido)); if (sonido.silencio) pararTics(); pintarSonido(); sonarMusica(); }
 $("#sonido-silencio").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
-$("#rueda-sonido").addEventListener("click", () => { sonido.silencio = !sonido.silencio; guardarSonido(); });
 $("#sonido-volumen").addEventListener("input", e => { sonido.volumen = +e.target.value; guardarSonido(); });
 $("#sonido-volumen").addEventListener("change", () => tocarFanfarria(sonido));  // al soltar: se oye el nivel elegido
 pintarSonido();
@@ -1481,6 +1493,27 @@ function abrirFicha(i) {
   f.classList.toggle("abajo", d.y < 190);
   f.querySelector("[data-regalar]")?.focus();
 }
+// la cuenta atrás de la recompra; al llegar a cero el asiento se apaga sin esperar al servidor (el fin es el mismo)
+setInterval(() => {
+  for (const el of document.querySelectorAll("[data-recompra-fin]")) {
+    const s = Math.ceil((+el.dataset.recompraFin - performance.now()) / 1000);
+    if (s > 0) { if (el.textContent !== String(s)) { el.textContent = s; el.setAttribute("aria-label", tr("recompra.cuenta", {s})); } continue; }
+    const a = el.closest(".asiento");
+    a?.classList.add("sin-fichas");
+    $(`#personajes [data-asiento="${a?.dataset.asiento}"]`)?.classList.add("sin-fichas");
+    el.outerHTML = `<span class="sin-fichas-nota">${esc(tr("recompra.sin_fichas"))}</span>`;
+  }
+}, 250);
+$("#mando").addEventListener("click", async e => {
+  const b = e.target.closest("[data-recompra]");
+  if (!b) return;
+  e.stopPropagation();
+  b.disabled = true;  // una recompra por pulsación; el servidor rechaza además cualquier repetición
+  try {
+    const r = await api("/api/tables/rebuy", {method: "POST"});
+    avisar(tr("recompra.hecha", {fichas: fmt(r.amount)}), "ok");
+  } catch (err) { avisar(err.message); b.disabled = false; }
+});
 function cerrarFicha() { const f = $("#ficha-jugador"); if (f) f.hidden = true; fichaDe = null; }
 $("#asientos").addEventListener("click", e => {
   const a = e.target.closest(".asiento");
@@ -1572,15 +1605,20 @@ let votoSiguiente = null;  // mano en la que ya pulsaste «Siguiente mano»
 function pintarAcciones(t, geo) {
   const panel = $("#panel-accion"), mando = $("#mando");
   panel.classList.toggle("tu-turno", !!t.your_turn);
-  mando.hidden = !t.your_turn;
-  if (!t.your_turn) mando.innerHTML = "";
+  const recarga = t.mode === "cash" && t.my_seat != null;  // AUTO RELOAD: siempre a mano, a la derecha de la apuesta
+  mando.hidden = !t.your_turn && !recarga;
+  mando.classList.toggle("reposo", !t.your_turn);
+  if (recarga) mando.style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
+  // fuera de tu turno, huecos invisibles del mismo ancho: el botón no se mueve de sitio
+  const sinFichas = recarga && t.players[t.my_seat].no_chips;  // tu recompra, donde irían los botones de apuesta
+  if (!t.your_turn) mando.innerHTML = recarga ? `<div class="subida hueco"></div>${sinFichas ? recompraHTML(t) : `<div class="botones-accion hueco"></div>`}${recargaHTML(t)}` : "";
   $("#atajos").hidden = t.my_seat == null;  // regalos y reacciones, junto a tu placa
   if (t.my_seat != null) $("#atajos").style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
   const yo = t.my_seat != null ? t.players[t.my_seat] : null;
   let anuncio = "";
   if (t.your_turn) {
     mando.style.cssText = `--x:${geo[t.my_seat].x}%;--y:${geo[t.my_seat].y}%`;
-    mando.innerHTML = turnoHTML(t, fmt);
+    mando.innerHTML = turnoHTML(t, fmt) + (recarga ? recargaHTML(t) : "");
     panel.innerHTML = "";
     anuncio = turnoAnuncio(t);
   } else if (t.tournament && t.tournament.finished) {
@@ -1644,6 +1682,53 @@ async function pulsarAccion(e) {
   e.currentTarget.querySelectorAll("button").forEach(x => x.disabled = true);  // una sola acción por pulsación
   socket?.send(JSON.stringify(mensajeAccion(accion, estado, $("#subida-valor")?.value)));
 }
+// cuenta atrás de la recompra (4 s) o, ya pasada, «Sin fichas»
+function cuentaRecompraHTML(p, quedan) {
+  return quedan > 0
+    ? `<span class="recompra-cuenta" data-recompra-fin="${p.rebuy_end}" role="timer" aria-label="${esc(tr("recompra.cuenta", {s: quedan}))}">${quedan}</span>`
+    : `<span class="sin-fichas-nota">${esc(tr("recompra.sin_fichas"))}</span>`;
+}
+function recompraHTML(t) {
+  const p = t.players[t.my_seat], quedan = Math.ceil((p.rebuy_end - performance.now()) / 1000);
+  return `<div class="botones-accion recompra-caja" role="group" aria-label="${esc(tr("recompra.sin_fichas"))}">
+    ${cuentaRecompraHTML(p, quedan)}
+    <button type="button" class="btn gold recompra-btn" data-recompra aria-label="${esc(tr("recompra.boton_aria", {fichas: fmt(t.rebuy_amount)}))}">${esc(tr("recompra.boton"))} ${fmt(t.rebuy_amount)}</button>
+  </div>`;
+}
+// AUTO RELOAD: interruptor; lo guarda el servidor para tu asiento y el navegador para las próximas mesas
+function recargaHTML(t) {
+  const on = !!t.auto_reload;
+  const titulo = esc(tr(on ? "recarga.titulo_on" : "recarga.titulo_off", {fichas: fmt(t.rebuy_amount || 0)}));
+  return `<div class="recarga-caja"><button type="button" class="recarga${on ? " activa" : ""}" data-recarga aria-pressed="${on}" title="${titulo}" aria-label="${titulo}"><span class="recarga-luz" aria-hidden="true"></span>AUTO<br>RELOAD</button></div>`;
+}
+let recargaMesa = null, avisoRecarga = null;
+function sincronizarRecarga(msg) {
+  if (!msg.started || msg.mode !== "cash" || msg.my_seat == null) return;
+  if (recargaMesa !== msg.table_id) {  // al sentarte, tu preferencia guardada pasa a tu asiento
+    recargaMesa = msg.table_id;
+    const pref = localStorage.getItem("rp_auto_reload") === "1";
+    if (pref !== !!msg.auto_reload) {
+      msg.auto_reload = pref;
+      api("/api/tables/auto_reload", {method: "POST", body: {on: pref}}).catch(err => avisar(err.message));
+    }
+  }
+  const clave = msg.reload_notice && `${msg.table_id}:${msg.reload_notice}`;
+  if (clave && clave !== avisoRecarga) avisar(tr(msg.reload_notice === "partial" ? "recarga.parcial" : "recarga.sin_saldo"));
+  avisoRecarga = clave;
+}
+$("#mando").addEventListener("click", e => {
+  const b = e.target.closest("[data-recarga]");
+  if (!b || !estado) return;
+  const on = !estado.auto_reload;
+  estado.auto_reload = on;
+  localStorage.setItem("rp_auto_reload", on ? "1" : "0");
+  b.closest(".recarga-caja").outerHTML = recargaHTML(estado);
+  api("/api/tables/auto_reload", {method: "POST", body: {on}}).catch(err => {
+    avisar(err.message);
+    estado.auto_reload = !on;
+    localStorage.setItem("rp_auto_reload", on ? "0" : "1");
+  });
+});
 $("#panel-accion").addEventListener("click", pulsarAccion);
 $("#mando").addEventListener("click", pulsarAccion);
 

@@ -85,6 +85,10 @@ class ReactionIn(BaseModel):
     key: str = Field(max_length=40)
 
 
+class AutoReloadIn(BaseModel):
+    on: bool
+
+
 class GiftIn(BaseModel):
     type: str
     key: str = Field(max_length=40)
@@ -549,6 +553,18 @@ def create_app(db_path=None, settings=None, allowed_hosts=None, secure_cookies=N
         action_limit.check(("act", user["id"]))
         table = registry.table_of(user["id"])
         return {"ok": bool(table and table.vote_next(user["id"]))}
+
+    @app.post("/api/tables/rebuy", dependencies=[Depends(same_origin)])
+    def rebuy(user=Depends(current_user)):
+        """Cash, sin fichas: recompra el buy-in de entrada (o lo que alcance). Las fichas llegan para la siguiente mano."""
+        action_limit.check(("act", user["id"]))
+        return {"ok": True, "amount": registry.rebuy(user)}
+
+    @app.post("/api/tables/auto_reload", dependencies=[Depends(same_origin)])
+    def auto_reload(body: AutoReloadIn, user=Depends(current_user)):
+        action_limit.check(("act", user["id"]))
+        registry.set_auto_reload(user, body.on)
+        return {"ok": True}
 
     # ------------------------------------------------------------ tiempo real
     async def push(table_id, only_user=None):

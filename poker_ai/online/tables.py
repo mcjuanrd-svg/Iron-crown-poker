@@ -87,6 +87,7 @@ def hand_moments(res, hand_start, big_blind, omaha, settings):
     return out
 
 
+REBUY_SECONDS = 4.0  # cash: tiempo con el aviso de recompra al quedarte sin fichas; después sigues sentado, inactivo
 GIFT_TTL, GIFT_KEEP = 12.0, 12  # s que un regalo sigue en la vista (para animar su llegada); regalos guardados por mesa
 GIFT_HANDS = 3                  # manos seguidas que el regalo se queda delante del avatar de quien lo recibe
 HAND_KEYS = ["high_card", "pair", "two_pair", "trips", "straight", "flush", "full_house", "quads", "straight_flush"]
@@ -152,6 +153,12 @@ class Seat:
     def __init__(self, user=None, bot_id=None, agent=None, stack=0, session_id=None, entry_id=None):
         self.user, self.bot_id, self.agent, self.stack = user, bot_id, agent, stack
         self.session_id, self.entry_id = session_id, entry_id
+        self.buy_in = stack          # cash: el buy-in con el que entró; recompra y AUTO RELOAD vuelven a él
+        self.reload = 0              # fichas recompradas durante una mano: se suman al terminarla, nunca a la mano en juego
+        self.rebuys = 0              # recompras de esta sesión (clave de idempotencia del cargo)
+        self.rebuy_until = 0.0       # fin del aviso de recompra (reloj de la mesa)
+        self.auto_reload = False
+        self.reload_notice = None    # AUTO RELOAD sin saldo suficiente: "partial" o "none" (aviso en la mesa)
         self.leaving = False
         self.timeouts = 0         # manos seguidas en las que se le acabó el tiempo (inactividad)
         self.timeout_hand = None  # última mano contada: dos tiempos agotados en la misma mano cuentan una vez
@@ -250,7 +257,8 @@ class OnlineTable:
 
     def _everyone_ready(self):
         people = {s.user["id"] for s in self.humans() if s.user and s.stack > 0 and not s.leaving}
-        return bool(people) and people <= self.next_votes
+        rebuying = any(s.rebuy_until > self.clock.now() for s in self.humans())  # el aviso de recompra no se acorta
+        return bool(people) and people <= self.next_votes and not rebuying
 
     def vote_next(self, user_id):
         """«Siguiente mano»: solo entre manos y solo cuenta el de quien está sentado; nunca salta el resultado a los demás."""
@@ -338,6 +346,65 @@ class OnlineTable:
                 return self.seats[seat], "left"
             return None, "leaving"
 
+    def rebuy(self, user_id):
+        """Cash, sin fichas: recompra el buy-in con el que entraste (o lo que te alcance, con el mínimo de la mesa).
+        Con la mesa bloqueada y en una transacción: un doble clic o una reconexión no cobran dos veces. Durante una
+        mano las fichas se guardan aparte y llegan al terminarla: nunca entras en una mano empezada."""
+        with self.cond:
+            seat_no = self.seat_of(user_id)
+            seat = self.seats[seat_no] if seat_no is not None else None
+            if self.mode != "cash" or seat is None or seat.leaving:
+                raise GameError("No estás sentado en una mesa cash")
+            if seat.stack > 0 or seat.reload > 0:
+                raise GameError("Aún tienes fichas en la mesa")
+            amount = self._charge(seat, seat.buy_in, f"rebuy:{seat.session_id}:{seat.rebuys}", self.catalog["min_buy_in"])
+            if not amount:
+                raise GameError("No tienes fichas suficientes en la cartera para recomprar")
+            seat.rebuys += 1
+            if self.status == "playing":
+                seat.reload = amount
+            else:
+                seat.stack = amount
+            seat.rebuy_until, seat.reload_notice = 0.0, None
+            self.cond.notify_all()
+            self._notify()
+            return amount
+
+    def set_auto_reload(self, user_id, on):
+        with self.cond:
+            seat_no = self.seat_of(user_id)
+            if self.mode != "cash" or seat_no is None:
+                raise GameError("No estás sentado en una mesa cash")
+            self.seats[seat_no].auto_reload = bool(on)
+            self._notify()
+
+    def _charge(self, seat, want, idem_key, minimum=1):
+        """Pasa de la cartera a la mesa hasta `want` fichas (con cond tomado). Devuelve lo cobrado; 0 si no llega a
+        `minimum` o si esa clave ya se cobró. Cargo y sesión van en la misma transacción."""
+        with db.transaction(self.db_path) as conn:
+            amount = min(want, ledger.balance(conn, seat.user["id"]))
+            if amount < max(1, minimum):
+                return 0
+            if not ledger.post(conn, seat.user["id"], -amount, "buy_in", ref=self.catalog["id"], idem_key=idem_key):
+                return 0
+            conn.execute("UPDATE table_sessions SET buy_in = buy_in + ?, stack = stack + ? WHERE id = ?",
+                         (amount, amount, seat.session_id))
+        return amount
+
+    def _auto_reload(self):
+        """Entre manos (con cond tomado): AUTO RELOAD repone hasta el buy-in con el que entraste, aunque falte una
+        ficha. Una vez por paso de mano (la clave lleva el número de mano). Sin saldo: lo que alcance, y si te quedas
+        a cero, el aviso de recompra."""
+        for seat in self.humans():
+            if not seat.auto_reload or seat.leaving or seat.stack >= seat.buy_in:
+                continue
+            need = seat.buy_in - seat.stack
+            got = self._charge(seat, need, f"reload:{seat.session_id}:{self.hand_no}")
+            seat.stack += got
+            seat.reload_notice = None if got == need else "partial" if got else "none"
+            if seat.stack == 0:
+                seat.rebuy_until = self.clock.now() + REBUY_SECONDS
+
     def submit(self, user_id, action_id, action, amount=0):
         with self.cond:
             p = self.pending
@@ -384,9 +451,10 @@ class OnlineTable:
                         seat.leaving = True
         if self.mode == "cash":
             for i, seat in enumerate(self.seats):
-                if seat and not seat.is_bot and (seat.leaving or seat.stack <= 0):
+                if seat and not seat.is_bot and seat.leaving:  # sin fichas sigue sentado: puede recomprar
                     self.payouts.append(seat)
                     self.seats[i] = None
+            self._auto_reload()
             for seat in list(self.join_queue):  # una persona ocupa un asiento vacío o el de un bot
                 target = next((i for i, s in enumerate(self.seats) if s is None), None)
                 if target is None:
@@ -442,7 +510,11 @@ class OnlineTable:
                 with self.cond:
                     for i, seat in enumerate(self.seats):
                         if seat:
-                            seat.stack = stacks[i] + res.net[i]
+                            seat.stack = stacks[i] + res.net[i] + seat.reload  # + lo recomprado durante la mano
+                            seat.reload = 0
+                            if (self.mode == "cash" and not seat.is_bot and seat.stack == 0 and not seat.leaving
+                                    and not seat.auto_reload):
+                                seat.rebuy_until = self.clock.now() + REBUY_SECONDS
                     self.result, self.status, self.button = res, "between", res.button
                     self._hand_done()
                     if self.mode == "sitgo":
@@ -629,6 +701,11 @@ class OnlineTable:
                     "acting": bool(p and p["seat"] == i) or self.bot_seat == i, "hole": hole,
                     "player_id": seat.user["id"] if seat and seat.user else None,  # para bloquear o denunciar
                     "leaving": bool(seat and seat.leaving), "inactive": bool(seat and seat.inactive),
+                    # cash, sin fichas: sigue sentado; rebuy_seconds es lo que queda del aviso de recompra
+                    "no_chips": bool(self.mode == "cash" and seat and not seat.is_bot and seat.stack == 0
+                                     and not seat.reload),
+                    "rebuy_seconds": round(max(0.0, seat.rebuy_until - self.clock.now()), 1)
+                    if self.mode == "cash" and seat and not seat.is_bot and seat.stack == 0 else 0,
                     "cosmetics": seat.user.get("cosmetics") if seat and seat.user else None,
                     "level": seat.user.get("level") if seat and seat.user else None,
                     "rank": profile.rank_of(seat.user["level"]) if seat and seat.user and seat.user.get("level") else None})
@@ -637,6 +714,9 @@ class OnlineTable:
                 "variant": self.variant, "hole_cards": self.hole_count,
                 "pot_limit": self.pot_limit, "blinds": list(self.blinds), "hand_number": self.hand_no,
                 "status": self.status, "my_seat": me, "queued": queued, "players": players,
+                "auto_reload": bool(me is not None and self.seats[me].auto_reload),
+                "rebuy_amount": self.seats[me].buy_in if me is not None and self.mode == "cash" else None,
+                "reload_notice": self.seats[me].reload_notice if me is not None else None,
                 "board": [A.card_str(c) for c in board],
                 "pot": (p["obs"].pot if p else event["pot"] if event and not res else 0),
                 "your_turn": my_turn, "action_id": p["action_id"] if my_turn else None,
@@ -861,6 +941,21 @@ class Registry:
                     s.user.update(display_name=user["display_name"], avatar=user.get("avatar"), cosmetics=user["cosmetics"])
             if seats:
                 table._notify()
+
+    def rebuy(self, user):
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("No estás en ninguna mesa")
+        amount = table.rebuy(user["id"])
+        with db.transaction(self.db_path) as conn:
+            audit.log(conn, "game.rebuy", actor_user_id=user["id"], table_id=table.id, details={"amount": amount})
+        return amount
+
+    def set_auto_reload(self, user, on):
+        table = self.table_of(user["id"])
+        if table is None:
+            raise GameError("No estás en ninguna mesa")
+        table.set_auto_reload(user["id"], on)
 
     def table_of(self, user_id):
         with self.lock:
