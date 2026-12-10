@@ -1588,7 +1588,10 @@ dialog h2 { margin: 0 0 6px; color: var(--gold-300); }
    Imagen, color del brillo y posición del ENTRAR de cada mesa: omaha/tarjetas.css (generado). */
 .omaha-escenario { background-image: url(omaha/fondo.webp); }
 .carta-omaha { --w: 32.5%; --h: 33.4%; --ar: 544 / 314; background: var(--img) 50% 50% / contain no-repeat; }
-.carta-omaha:nth-child(-n+4) { --y: 33%; } .carta-omaha:nth-child(n+5) { --y: 66.6%; }  /* el 1.º hijo es el título */
+.carta-omaha:nth-child(-n+4) { --y: 33%; } .carta-omaha:nth-child(n+5) { --y: 66.6%; }
+/* la fila de abajo llega al borde de la sala: crece hacia arriba; si se saliera por debajo, la ventana
+   tendría barra de desplazamiento y el fondo se encogería */
+.carta-omaha:nth-child(n+5) { transform-origin: 50% 100%; }  /* el 1.º hijo es el título */
 .carta-omaha:nth-child(3n+2) { --x: 1.675%; } .carta-omaha:nth-child(3n) { --x: 34.21%; } .carta-omaha:nth-child(3n+1) { --x: 66.27%; }
 /* zona de clic sobre el ENTRAR de la imagen: lleva su mismo recorte, así crece y brilla como el de Cash */
 .co-entrar { left: var(--bx); top: var(--by); width: 30%; height: 13%; padding: 0; border: 0; border-radius: 3cqw; cursor: pointer;
